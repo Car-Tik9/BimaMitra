@@ -33,7 +33,7 @@ export function FamilyHomePage() {
 }
 
 function FamilyDashboard() {
-  const { messages, setLocale } = useLanguage()
+  const { messages } = useLanguage()
   const { session, setSession, ready } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
@@ -75,7 +75,7 @@ function FamilyDashboard() {
     void authenticationService.restoreSession().then((restored) => {
       if (!active || !restored) return
       setSession(restored)
-      if (restored.preferredLanguage) setLocale(restored.preferredLanguage)
+      // The language the person picked in the header stays. The account's saved language is applied only at sign-in.
     })
     return () => {
       active = false
