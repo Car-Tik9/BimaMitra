@@ -6,6 +6,7 @@ import { claimService } from '@/claims/ClaimService'
 import { saveOfflineDraft } from '@/fieldWorker/offlineDrafts'
 import type { ClaimPreparation } from '@/fieldWorker/types'
 import { useAuth } from '@/auth/AuthProvider'
+import { claimLabels } from '@/claims/labels'
 import { useLanguage } from '@/i18n/LanguageProvider'
 
 const INCIDENTS = [
@@ -33,7 +34,9 @@ export function FamilyClaimPreparationPage() {
 }
 
 function ClaimPreparationWizard() {
-  const { messages } = useLanguage()
+  const { messages, locale } = useLanguage()
+  const lang = locale === 'te' ? 'te' : 'en'
+  const [pendingConfirmation, setPendingConfirmation] = useState(0)
   const { session } = useAuth()
   const fw = messages.fieldWorker
   const navigate = useNavigate()
@@ -121,6 +124,7 @@ function ClaimPreparationWizard() {
       return
     }
     setSuggestions(result.value.items)
+    setPendingConfirmation(result.value.pendingConfirmation ?? 0)
     setDisclaimer(result.value.disclaimer)
     setStep(3)
   }
@@ -181,7 +185,7 @@ function ClaimPreparationWizard() {
                   incidentType === item ? 'border-forest bg-forest/10 text-forest' : 'border-line bg-white'
                 }`}
               >
-                {item.replaceAll('_', ' ')}
+                {claimLabels.incident(item, lang)}
               </button>
             ))}
             <button
@@ -209,6 +213,20 @@ function ClaimPreparationWizard() {
         {step === 3 ? (
           <div className="mt-6 space-y-3">
             <p className="text-sm text-muted">{disclaimer}</p>
+            {pendingConfirmation > 0 ? (
+              <p role="status" className="rounded-control border border-saffron/50 bg-saffron/10 p-3 text-sm font-semibold text-ink">
+                {lang === 'te'
+                  ? `${pendingConfirmation} పాలసీ(లు) కుటుంబ నిర్ధారణ కోసం వేచి ఉన్నాయి. కుటుంబం నిర్ధారించిన తర్వాత వాటిని ఇక్కడ ఎంచుకోవచ్చు.`
+                  : `${pendingConfirmation} ${pendingConfirmation === 1 ? 'policy is' : 'policies are'} waiting for the family to confirm. You can choose ${pendingConfirmation === 1 ? 'it' : 'them'} here after the family confirms.`}
+              </p>
+            ) : null}
+            {!suggestions.length ? (
+              <p className="text-sm text-muted">
+                {lang === 'te'
+                  ? 'నిర్ధారించిన పాలసీలు లేవు. అయినా పత్రాల జాబితాను సిద్ధం చేయవచ్చు.'
+                  : 'No confirmed policies yet. You can still prepare the document checklist.'}
+              </p>
+            ) : null}
             {suggestions.map((item) => (
               <button
                 key={item.id}
@@ -218,7 +236,7 @@ function ClaimPreparationWizard() {
                   policyId === item.id ? 'border-forest bg-forest/10' : 'border-line bg-white'
                 }`}
               >
-                <p className="font-bold text-ink">{item.insuranceType}</p>
+                <p className="font-bold text-ink">{claimLabels.insurance(item.insuranceType, lang)}</p>
                 <p className="text-sm text-muted">{item.insurerName || '—'}</p>
                 <p className="text-sm font-semibold text-forest">
                   {item.possiblyRelevant ? fw.maybeRelevant : fw.needsVerification}
@@ -256,16 +274,19 @@ function ClaimPreparationWizard() {
                 {claim.checklist.map((item) => (
                   <li key={item.id} className="rounded-control border border-line p-3">
                     <p className="font-semibold text-ink">{item.documentType}</p>
-                    <p className="text-sm text-muted">{item.status}</p>
+                    <p className="text-sm font-semibold text-muted">{claimLabels.checklist(item.status, lang)}</p>
                     <div className="mt-2 flex flex-wrap gap-2">
                       {['AVAILABLE', 'MISSING', 'TO_BE_COLLECTED', 'NOT_APPLICABLE'].map((status) => (
                         <button
                           key={status}
                           type="button"
                           onClick={() => void updateChecklist(item.id, status)}
-                          className="rounded-control border border-line px-2 py-1 text-xs font-bold"
+                          aria-pressed={item.status === status}
+                          className={`rounded-control border px-2 py-1 text-xs font-bold ${
+                            item.status === status ? 'border-forest bg-forest text-white' : 'border-line'
+                          }`}
                         >
-                          {status.replaceAll('_', ' ')}
+                          {claimLabels.checklist(status, lang)}
                         </button>
                       ))}
                     </div>
@@ -281,7 +302,7 @@ function ClaimPreparationWizard() {
             </div>
 
             <p className="text-base font-semibold text-forest">
-              {fw.status}: {claim.preparationStatus.replaceAll('_', ' ')}
+              {fw.status}: {claimLabels.preparation(claim.preparationStatus, lang)}
             </p>
 
             {session?.role === 'field-worker' ? (

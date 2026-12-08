@@ -42,7 +42,8 @@ export function keywordAnswer(
   if (/nominee|నామినీ/.test(q)) return field(t('Nominee', 'నామినీ'), policy.nomineeName)
   if (/expir|valid|renew|end date|గడువు/.test(q)) return field(t('Expiry date', 'గడువు తేదీ'), policy.expiryDate)
   if (/start|begin|ప్రారంభ/.test(q)) return field(t('Start date', 'ప్రారంభ తేదీ'), policy.startDate)
-  if (/premium|ప్రీమియం/.test(q))
+  // Paying questions ("how much do I pay") are about the premium, not the sum insured.
+  if (/premium|\bpay\b|\bpaying\b|\bcost\b|ప్రీమియం|చెల్లి/.test(q))
     return field(t('Premium (₹)', 'ప్రీమియం (₹)'), policy.premiumAmount)
   if (/sum|how much|amount|బీమా మొత్తం|ఎంత/.test(q)) return field(t('Sum insured (₹)', 'బీమా మొత్తం (₹)'), policy.sumInsured)
   if (/policy (number|no)|పాలసీ నంబర్/.test(q)) return field(t('Policy number', 'పాలసీ నంబర్'), policy.policyNumber)

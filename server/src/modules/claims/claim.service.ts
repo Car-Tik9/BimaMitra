@@ -428,7 +428,12 @@ export async function suggestPoliciesForIncident(input: {
     where: { userId: input.familyId, status: 'CONFIRMED' },
     orderBy: { updatedAt: 'desc' },
   })
+  // Draft policies (e.g. added by a field worker) cannot be chosen until the family confirms them.
+  const pendingConfirmation = await prisma.policyDocument.count({
+    where: { userId: input.familyId, status: 'DRAFT' },
+  })
   return {
+    pendingConfirmation,
     items: policies.map((policy) => ({
       id: policy.id,
       insuranceType: policy.insuranceType,

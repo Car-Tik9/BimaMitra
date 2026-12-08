@@ -95,6 +95,12 @@ export function createEmptyPolicyForm(type: InsuranceType): PolicyFormValues {
   }
 }
 
+/** Switches the policy type, keeping the common details and attached document. */
+export function changePolicyType(values: PolicyFormValues, type: InsuranceType): PolicyFormValues {
+  if (values.insuranceType === type) return values
+  return { ...values, insuranceType: type, categoryDetails: emptyCategoryDetails(type) }
+}
+
 export function policyToFormValues(policy: PolicyDocument): PolicyFormValues {
   const base = emptyCategoryDetails(policy.insuranceType)
   for (const key of Object.keys(base)) {

@@ -18,6 +18,35 @@ const BY_POLICY: Partial<Record<InsuranceType, string[]>> = {
   LIVESTOCK: ['Livestock identification or veterinary records'],
 }
 
+const STOP_WORDS = new Set(['and', 'or', 'of', 'the', 'if', 'required', 'copy', 'a', 'any'])
+const SYNONYMS: Record<string, string> = { identity: 'id', kyc: 'id', bills: 'bill', records: 'record' }
+
+function documentWords(name: string) {
+  return new Set(
+    name
+      .toLowerCase()
+      .split(/[^a-z]+/)
+      .filter((word) => word && !STOP_WORDS.has(word))
+      .map((word) => SYNONYMS[word] ?? word),
+  )
+}
+
+/**
+ * Removes items already covered by a more specific one, e.g. "Bank account details" when
+ * "Bank account details of nominee" is listed. Keeps the first of exact duplicates.
+ */
+export function dedupeDocumentTypes(items: string[]) {
+  const words = items.map(documentWords)
+  return items.filter((_, i) =>
+    !words.some(
+      (other, j) =>
+        j !== i &&
+        [...words[i]].every((word) => other.has(word)) &&
+        (other.size > words[i].size || (other.size === words[i].size && j < i)),
+    ),
+  )
+}
+
 export function buildChecklistDocumentTypes(input: {
   incidentType: IncidentType
   insuranceType?: InsuranceType | null
@@ -29,7 +58,7 @@ export function buildChecklistDocumentTypes(input: {
     ...(input.insuranceType ? BY_POLICY[input.insuranceType] ?? [] : []),
     ...(input.schemeDocuments ?? []),
   ])
-  return [...set]
+  return dedupeDocumentTypes([...set])
 }
 
 export const REQUIREMENTS_FALLBACK =

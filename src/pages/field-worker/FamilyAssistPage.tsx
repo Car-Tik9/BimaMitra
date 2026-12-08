@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { RoleGuard } from '@/components/auth/RoleGuard'
+import { InsuranceTypePicker } from '@/components/policies'
 import { PolicyForm } from '@/components/policies/PolicyForm'
 import { PageContainer } from '@/components/PageContainer'
 import { WorkerRenewalsPanel } from '@/components/renewals/WorkerRenewalsPanel'
 import { getInsuranceTypeVisual } from '@/policies/insuranceTypeVisuals'
-import { createEmptyPolicyForm, validatePolicyForm, type PolicyFormErrors, type PolicyFormValues } from '@/policies/form'
+import { changePolicyType, createEmptyPolicyForm, validatePolicyForm, type PolicyFormErrors, type PolicyFormValues } from '@/policies/form'
 import { fieldWorkerService } from '@/fieldWorker/FieldWorkerService'
 import type { FamilyProfile } from '@/fieldWorker/types'
 import { useLanguage } from '@/i18n/LanguageProvider'
@@ -233,6 +234,21 @@ function FamilyAssist() {
                 </section>
               </>
             ) : (
+              <div className="space-y-5">
+              <div>
+                <p id="assist-policy-type" className="mb-2 text-base font-semibold text-ink">
+                  {messages.policyUpload.insuranceType}
+                </p>
+                <InsuranceTypePicker
+                  value={values.insuranceType}
+                  labelledBy="assist-policy-type"
+                  disabled={busy}
+                  onChange={(type) => {
+                    setValues((current) => changePolicyType(current, type))
+                    setFormErrors({})
+                  }}
+                />
+              </div>
               <PolicyForm
                 values={values}
                 errors={formErrors}
@@ -242,6 +258,7 @@ function FamilyAssist() {
                 onSaveConfirm={() => void savePolicy('CONFIRMED')}
                 onCancel={() => setMode('overview')}
               />
+              </div>
             )}
           </div>
         ) : !error ? (

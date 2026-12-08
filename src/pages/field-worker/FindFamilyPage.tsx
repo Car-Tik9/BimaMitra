@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { RoleGuard } from '@/components/auth/RoleGuard'
 import { fieldInputClass, fieldBorder } from '@/components/auth/Field'
 import { PageContainer } from '@/components/PageContainer'
@@ -18,6 +18,7 @@ export function FindFamilyPage() {
 function FindFamily() {
   const { messages } = useLanguage()
   const fw = messages.fieldWorker
+  const notice = (useLocation().state as { notice?: string } | null)?.notice
   const [search, setSearch] = useState('')
   const [mobile, setMobile] = useState('')
   const [items, setItems] = useState<FamilySummary[]>([])
@@ -46,6 +47,11 @@ function FindFamily() {
         <p className="text-lg font-semibold text-forest">{messages.appName}</p>
         <h1 className="mt-2 text-3xl font-bold text-ink">{fw.findFamily}</h1>
         <p className="mt-3 text-base text-muted">{fw.findFamilyHelp}</p>
+        {notice ? (
+          <p role="status" className="mt-4 rounded-control border border-saffron/50 bg-saffron/10 p-3 text-base font-semibold text-ink">
+            {notice}
+          </p>
+        ) : null}
 
         <div className="mt-6 space-y-3">
           <input

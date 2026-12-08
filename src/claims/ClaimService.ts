@@ -77,6 +77,7 @@ export const claimService = {
         note: string
       }>
       disclaimer: string
+      pendingConfirmation?: number
     }>('/claim-preparations/suggest-policies', {
       method: 'POST',
       body: JSON.stringify({ incidentType, familyId }),

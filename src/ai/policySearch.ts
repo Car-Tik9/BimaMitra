@@ -3,7 +3,7 @@ import type { Scheme } from '@/coverage/types'
 import { policyService } from '@/policies/PolicyService'
 import type { PolicyDocument } from '@/policies/types'
 import { embed } from './embeddings'
-import { buildPolicyChunks, chunkText, rank, type Chunk, type Match } from './rag'
+import { buildPolicyChunks, chunkDocument, rank, type Chunk, type Match } from './rag'
 import { readDocumentText } from './readDocument'
 
 type Index = { chunks: Chunk[]; vectors: number[][] }
@@ -18,13 +18,13 @@ async function buildIndex(policy: PolicyDocument, scheme: Scheme | null): Promis
         const file = new File([blob.value], policy.originalFilename ?? 'policy', {
           type: policy.mimeType ?? blob.value.type,
         })
-        chunks.push(...chunkText(await readDocumentText(file), 'Your policy document'))
+        chunks.push(...chunkDocument(await readDocumentText(file), 'Your policy document'))
       }
     } catch {
       // Search still works on saved details and scheme guidance.
     }
   }
-  return { chunks, vectors: await embed(chunks.map((chunk) => chunk.text)) }
+  return { chunks, vectors: await embed(chunks.map((chunk) => chunk.embedText ?? chunk.text)) }
 }
 
 export async function searchPolicy(
