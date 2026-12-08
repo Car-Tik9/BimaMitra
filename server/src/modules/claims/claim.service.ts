@@ -14,6 +14,7 @@ import { ALLOWED_POLICY_MIME_TYPES, type AllowedPolicyMimeType } from '../polici
 import { assertWorkerCanAccessFamily, writeAudit } from '../field-worker/access.service.js'
 import { getSchemeByInsuranceType } from '../schemes/scheme.catalog.js'
 import { REQUIREMENTS_FALLBACK, buildChecklistDocumentTypes } from './claim.checklist.js'
+import { evaluateClaimHealth } from './claim.health.js'
 
 function sanitizeFilename(name: string) {
   const base = path.basename(name).replace(/[^\w.\-()\s]+/g, '_').trim()
@@ -235,6 +236,48 @@ export async function getClaimPreparation(input: {
 }) {
   const claim = await assertClaimAccess(input)
   return toClaimResponse(claim)
+}
+
+const isoDay = (d: Date | null | undefined) => d?.toISOString().slice(0, 10) ?? null
+
+/** Today's date in India (IST), as YYYY-MM-DD. */
+function todayInIndia() {
+  return new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10)
+}
+
+export async function getClaimHealthCheck(input: {
+  claimId: string
+  userId: string
+  role: Role
+}) {
+  const claim = await assertClaimAccess(input)
+  const family = await prisma.user.findUnique({
+    where: { id: claim.familyId },
+    select: { fullName: true },
+  })
+  const policy = claim.policy
+  return evaluateClaimHealth({
+    today: todayInIndia(),
+    incidentType: claim.incidentType,
+    incidentDate: isoDay(claim.incidentDate),
+    claimantName: family?.fullName ?? '',
+    policy: policy
+      ? {
+          insuranceType: policy.insuranceType,
+          status: policy.status,
+          lifecycleStatus: policy.lifecycleStatus,
+          policyholderName: policy.policyholderName,
+          nomineeName: policy.nomineeName,
+          startDate: isoDay(policy.startDate),
+          expiryDate: isoDay(policy.expiryDate),
+        }
+      : null,
+    checklist: claim.checklistItems.map((item) => ({
+      documentType: item.documentType,
+      status: item.status,
+      hasUpload: claim.documents.some((doc) => doc.checklistItemId === item.id),
+    })),
+  })
 }
 
 export async function updateClaimPreparation(input: {

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { RoleGuard } from '@/components/auth/RoleGuard'
 import { PageContainer } from '@/components/PageContainer'
-import { claimService } from '@/claims/ClaimService'
+import { claimService, type ClaimHealthReport } from '@/claims/ClaimService'
+import { ClaimHealthCheck } from '@/components/claims/ClaimHealthCheck'
 import { saveOfflineDraft } from '@/fieldWorker/offlineDrafts'
 import type { ClaimPreparation } from '@/fieldWorker/types'
 import { useAuth } from '@/auth/AuthProvider'
@@ -57,6 +58,8 @@ function ClaimPreparationWizard() {
   >([])
   const [disclaimer, setDisclaimer] = useState('')
   const [claim, setClaim] = useState<ClaimPreparation | null>(null)
+  const [health, setHealth] = useState<ClaimHealthReport | null>(null)
+  const [healthStamp, setHealthStamp] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -76,6 +79,24 @@ function ClaimPreparationWizard() {
       setStep(4)
     })
   }, [existingId, fw.loadError])
+
+  // Re-run the health check whenever the claim, its checklist or its documents change.
+  const claimId = claim?.id
+  const claimStamp = claim ? `${claim.updatedAt}|${claim.checklist.map((i) => i.status).join(',')}|${claim.documents.length}` : ''
+  useEffect(() => {
+    if (!claimId) return
+    let cancelled = false
+    void claimService.healthCheck(claimId).then((result) => {
+      if (cancelled) return
+      if (result.ok) {
+        setHealth(result.value)
+        setHealthStamp(claimStamp)
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [claimId, claimStamp])
 
   async function createClaim() {
     if (!familyId && session?.role === 'field-worker') {
@@ -256,6 +277,8 @@ function ClaimPreparationWizard() {
 
         {step >= 4 && claim ? (
           <div className="mt-6 space-y-5">
+            <ClaimHealthCheck report={health} lang={lang} loading={healthStamp !== claimStamp} />
+
             <div className="rounded-control border border-line bg-white p-4">
               <p className="font-bold text-ink">{fw.requirements}</p>
               {(claim.requirements.documentsNeeded.length

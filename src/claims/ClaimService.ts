@@ -2,6 +2,16 @@ import { authenticationService } from '@/auth/AuthenticationService'
 import type { ClaimPreparation } from '@/fieldWorker/types'
 import type { PolicyResult } from '@/policies/types'
 
+export type ClaimHealthLevel = 'RED' | 'AMBER' | 'GREEN'
+type LocalText = { en: string; te: string }
+export type ClaimHealthReport = {
+  overall: ClaimHealthLevel
+  headline: LocalText
+  checks: Array<{ id: string; level: ClaimHealthLevel; title: LocalText; detail: LocalText; action: LocalText | null }>
+  deadline: { text: LocalText; basis: 'OFFICIAL' | 'TYPICAL' } | null
+  disclaimer: LocalText
+}
+
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined)?.replace(/\/$/, '') || '/api/v1'
 
 type ApiErrorBody = { code?: string; message?: string }
@@ -43,6 +53,10 @@ export const claimService = {
 
   get(id: string) {
     return apiJson<ClaimPreparation>(`/claim-preparations/${id}`)
+  },
+
+  healthCheck(id: string) {
+    return apiJson<ClaimHealthReport>(`/claim-preparations/${id}/health-check`)
   },
 
   create(body: Record<string, unknown>) {
