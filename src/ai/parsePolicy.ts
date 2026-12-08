@@ -29,7 +29,7 @@ function toIsoDate(raw: string | undefined): string | undefined {
     ;[y, m, d] = [Number(match[1]), Number(match[2]), Number(match[3])]
   } else if ((match = raw.match(/\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\b/))) {
     ;[d, m, y] = [Number(match[1]), Number(match[2]), Number(match[3])] // Indian day-first order
-  } else if ((match = raw.match(/\b(\d{1,2})[ \-]([A-Za-z]{3,9})[ \-,]*(\d{4})\b/))) {
+  } else if ((match = raw.match(/\b(\d{1,2})[ \-]([A-Za-z]{3,9})[ ,-]*(\d{4})\b/))) {
     ;[d, m, y] = [Number(match[1]), months.indexOf(match[2].slice(0, 3).toLowerCase()) + 1, Number(match[3])]
   } else {
     return undefined

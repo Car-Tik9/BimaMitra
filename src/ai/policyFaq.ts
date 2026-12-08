@@ -9,21 +9,25 @@ export const FAQ_SUGGESTIONS: Record<Lang, string[]> = {
   te: ['గడువు ఎప్పుడు ముగుస్తుంది?', 'ఏమి కవర్ అవుతుంది?', 'ఏమి కవర్ కాదు?', 'క్లెయిమ్ ఎలా చేయాలి?', 'ఏ పత్రాలు కావాలి?', 'నామినీ ఎవరు?'],
 }
 
-export function answerPolicyQuestion(
+export function unknownAnswer(lang: Lang) {
+  return lang === 'te'
+    ? 'మీ సేవ్ చేసిన పాలసీలో ఈ సమాచారం లేదు. దయచేసి బీమా కంపెనీ లేదా బ్యాంకును అడగండి.'
+    : "I don't know that from your saved policy. Please check with the insurer or bank."
+}
+
+/** A direct answer from saved fields or scheme lists, or null if no keyword matched. */
+export function keywordAnswer(
   question: string,
   policy: PolicyDocument,
   scheme: Scheme | null,
   lang: Lang,
-): string {
+): string | null {
   const q = question.toLowerCase()
   const t = (en: string, te: string) => (lang === 'te' ? te : en)
-  const unknown = t(
-    "I don't know that from your saved policy. Please check with the insurer or bank.",
-    'మీ సేవ్ చేసిన పాలసీలో ఈ సమాచారం లేదు. దయచేసి బీమా కంపెనీ లేదా బ్యాంకును అడగండి.',
-  )
-  const field = (label: string, value: string | number | null) =>
+  const unknown = null
+  const field = (label: string, value: string | number | null): string | null =>
     value == null || value === '' ? unknown : `${label}: ${value}`
-  const list = (items: { en: string; te: string }[] | undefined, note = true) =>
+  const list = (items: { en: string; te: string }[] | undefined, note = true): string | null =>
     items?.length
       ? items.map((i) => `• ${i[lang]}`).join('\n') +
         (note ? '\n' + t('General information for this insurance type. Check your policy wording.', 'ఇది ఈ బీమా రకానికి సాధారణ సమాచారం. మీ పాలసీ నిబంధనలు చూడండి.') : '')
@@ -45,4 +49,13 @@ export function answerPolicyQuestion(
   if (/insurer|company|కంపెనీ/.test(q)) return field(t('Insurer', 'బీమా కంపెనీ'), policy.insurerName)
   if (/cover|benefit|కవర్/.test(q)) return list(scheme?.covered)
   return unknown
+}
+
+export function answerPolicyQuestion(
+  question: string,
+  policy: PolicyDocument,
+  scheme: Scheme | null,
+  lang: Lang,
+): string {
+  return keywordAnswer(question, policy, scheme, lang) ?? unknownAnswer(lang)
 }

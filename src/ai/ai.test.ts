@@ -43,3 +43,26 @@ describe('answerPolicyQuestion', () => {
     expect(answerPolicyQuestion('Will my claim be approved?', policy, null, 'en')).toContain('insurer')
   })
 })
+
+import { buildPolicyChunks, chunkText, rank } from './rag'
+
+describe('rag', () => {
+  it('chunks text into limited, overlapping passages', () => {
+    const text = 'One sentence here. Two sentence here. Three sentence here. Four sentence here.'
+    const chunks = chunkText(text, 'doc', 40)
+    expect(chunks.length).toBeGreaterThan(1)
+    expect(chunks.every((c) => c.text.length <= 60 && c.source === 'doc')).toBe(true)
+    expect(chunks[1].text.startsWith('Two sentence here.')).toBe(true)
+  })
+  it('turns saved fields into labelled passages and skips empty ones', () => {
+    const chunks = buildPolicyChunks({ nomineeName: 'Ravi Kumar', insurerName: null } as PolicyDocument, null)
+    expect(chunks).toEqual([
+      { source: 'Saved policy details', text: expect.stringContaining('nominee') },
+    ])
+  })
+  it('ranks by similarity and drops weak matches', () => {
+    const chunks = [{ source: 'a', text: 'A' }, { source: 'b', text: 'B' }, { source: 'c', text: 'C' }]
+    const result = rank([1, 0], [[0.2, 0.98], [0.99, 0.1], [0.6, 0.8]], chunks)
+    expect(result.map((m) => m.source)).toEqual(['b', 'c'])
+  })
+})
