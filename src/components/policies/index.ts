@@ -1,0 +1,7 @@
+export { InsuranceTypeIcon, type InsuranceTypeIconProps } from '@/components/policies/InsuranceTypeIcon'
+export { InsuranceTypePicker } from '@/components/policies/InsuranceTypePicker'
+export { OcrInsuranceTypeCorrection } from '@/components/policies/OcrInsuranceTypeCorrection'
+export { PolicyDetailsInsuranceType } from '@/components/policies/PolicyDetailsInsuranceType'
+export { PolicyForm } from '@/components/policies/PolicyForm'
+export { PolicyInsuranceType } from '@/components/policies/PolicyInsuranceType'
+export { RenewalInsuranceType } from '@/components/policies/RenewalInsuranceType'

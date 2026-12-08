@@ -1,0 +1,144 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Noto Sans", "Noto Sans Telugu", "Nirmala UI", "Segoe UI", sans-serif;
+  --font-telugu: "Noto Sans Telugu", "Noto Sans", "Nirmala UI", "Segoe UI", sans-serif;
+
+  --color-forest: #075c43;
+  --color-leaf: #12a66a;
+  --color-saffron: #f28c00;
+  --color-ivory: #fff9ee;
+  --color-ink: #15231e;
+  --color-muted: #65736c;
+  --color-line: #e8ede8;
+  --color-white: #ffffff;
+
+  --radius-card: 1.125rem;
+  --radius-control: 0.875rem;
+
+  --shadow-soft: 0 10px 28px -20px rgb(21 35 30 / 0.28);
+
+  --spacing-section: 3.5rem;
+}
+
+html {
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  min-height: 100svh;
+  overflow-x: hidden;
+  background:
+    radial-gradient(1200px 480px at 12% -8%, rgb(18 166 106 / 0.08), transparent 58%),
+    radial-gradient(900px 420px at 92% 4%, rgb(242 140 0 / 0.06), transparent 52%),
+    var(--color-ivory);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+html[lang="te"] body {
+  font-family: var(--font-telugu);
+}
+
+#root {
+  min-height: 100svh;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+  line-height: 1.3;
+  font-weight: 700;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-ivory);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px var(--color-forest);
+}
+
+main:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+::selection {
+  background: var(--color-saffron);
+  color: var(--color-ink);
+}
+
+@keyframes mic-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.28);
+    opacity: 0;
+  }
+}
+
+@keyframes hero-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes hero-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.mic-ring {
+  animation: mic-ring 2.4s ease-out infinite;
+}
+
+.mic-ring[data-active="true"] {
+  animation-duration: 1.1s;
+}
+
+.hero-copy {
+  animation: hero-rise 0.7s ease-out both;
+}
+
+.hero-media {
+  animation: hero-fade 0.9s ease-out 0.12s both;
+}
+
+.home-auth-card {
+  animation: hero-rise 0.7s ease-out 0.1s both;
+}
+
+.footer-wave-svg {
+  display: block;
+  width: 100%;
+  height: 2.75rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mic-ring {
+    animation: none;
+    opacity: 0.9;
+  }
+
+  .hero-copy,
+  .hero-media,
+  .home-auth-card {
+    animation: none;
+  }
+}

@@ -1,0 +1,451 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  FAMILY
+  FIELD_WORKER
+}
+
+enum PreferredLanguage {
+  EN
+  TE
+  HI
+}
+
+enum OtpPurpose {
+  FAMILY_LOGIN
+  FAMILY_REGISTER
+  WORKER_LOGIN
+  ASSISTED_FAMILY_REGISTER
+  ASSISTED_FAMILY_ACCESS
+}
+
+enum InsuranceType {
+  HEALTH
+  LIFE
+  MOTOR
+  CROP
+  LIVESTOCK
+  OTHER
+}
+
+enum PolicyStatus {
+  DRAFT
+  CONFIRMED
+}
+
+enum PolicyLifecycleStatus {
+  ACTIVE
+  CANCELLED
+  SUSPENDED
+  INACTIVE
+}
+
+enum ReminderType {
+  THIRTY_DAYS
+  FIFTEEN_DAYS
+  SEVEN_DAYS
+  EXPIRY_DAY
+}
+
+enum ReminderStatus {
+  PENDING
+  PROCESSED
+  CANCELLED
+  FAILED
+}
+
+enum NotificationType {
+  RENEWAL_30
+  RENEWAL_15
+  RENEWAL_7
+  RENEWAL_EXPIRY
+}
+
+enum PolicyInputMethod {
+  MANUAL
+  OCR
+}
+
+enum PremiumFrequency {
+  MONTHLY
+  QUARTERLY
+  HALF_YEARLY
+  YEARLY
+  ONE_TIME
+  OTHER
+}
+
+enum PolicyProcessingStatus {
+  UPLOADED
+}
+
+enum AssignmentStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum ConsentStatus {
+  ACTIVE
+  REVOKED
+  EXPIRED
+}
+
+enum ConsentPurpose {
+  POLICY_ASSISTANCE
+  CLAIM_PREPARATION
+  GENERAL_ASSISTANCE
+  REGISTRATION
+}
+
+enum AssistanceType {
+  FIND_FAMILY
+  POLICY_MANAGEMENT
+  CLAIM_PREPARATION
+  FOLLOW_UP
+  OTHER
+}
+
+enum AssistanceStatus {
+  ACTIVE
+  PENDING_FOLLOW_UP
+  COMPLETED
+  CANCELLED
+}
+
+enum IncidentType {
+  ILLNESS_HOSPITALISATION
+  ACCIDENT
+  CROP_LOSS
+  LIVESTOCK_LOSS
+  DEATH_OF_EARNING_MEMBER
+}
+
+enum ClaimPreparationStatus {
+  DRAFT
+  IN_PROGRESS
+  DOCUMENTS_PENDING
+  READY_FOR_FAMILY_REVIEW
+  READY_FOR_EXTERNAL_SUBMISSION
+  CLOSED
+}
+
+enum ChecklistItemStatus {
+  AVAILABLE
+  MISSING
+  NOT_APPLICABLE
+  TO_BE_COLLECTED
+}
+
+enum FollowUpPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum FollowUpStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id                       String                   @id @default(uuid())
+  mobile                   String                   @unique
+  fullName                 String
+  role                     Role
+  workerId                 String?                  @unique
+  authorised               Boolean                  @default(true)
+  stateName                String?
+  district                 String?
+  village                  String?
+  preferredLanguage        PreferredLanguage        @default(EN)
+  createdByFieldWorkerId   String?
+  registeredAt             DateTime                 @default(now())
+  createdAt                DateTime                 @default(now())
+  updatedAt                DateTime                 @updatedAt
+  createdByFieldWorker     User?                    @relation("AssistedFamilyRegistrations", fields: [createdByFieldWorkerId], references: [id])
+  familiesRegistered       User[]                   @relation("AssistedFamilyRegistrations")
+  policies                 PolicyDocument[]
+  assignmentsAsFamily      FamilyWorkerAssignment[] @relation("FamilyAssignments")
+  assignmentsAsWorker      FamilyWorkerAssignment[] @relation("WorkerAssignments")
+  consentsAsFamily         FamilyAccessConsent[]    @relation("FamilyConsents")
+  consentsAsWorker         FamilyAccessConsent[]    @relation("WorkerConsents")
+  assistanceAsFamily       AssistanceSession[]      @relation("FamilyAssistance")
+  assistanceAsWorker       AssistanceSession[]      @relation("WorkerAssistance")
+  claimPreparationsAsFamily ClaimPreparation[]      @relation("FamilyClaims")
+  claimPreparationsAsWorker ClaimPreparation[]      @relation("WorkerClaims")
+  followUpsAsFamily        FollowUp[]               @relation("FamilyFollowUps")
+  followUpsAsWorker        FollowUp[]               @relation("WorkerFollowUps")
+  auditLogsAsFamily        AssistedActionAuditLog[] @relation("FamilyAudit")
+  auditLogsAsWorker        AssistedActionAuditLog[] @relation("WorkerAudit")
+  assistedPolicies         PolicyDocument[]         @relation("AssistedPolicies")
+  remindersAsFamily        PolicyReminder[]         @relation("FamilyReminders")
+  notifications            Notification[]           @relation("UserNotifications")
+
+  @@index([createdByFieldWorkerId])
+  @@map("users")
+}
+
+model OtpChallenge {
+  id                  String     @id @default(uuid())
+  mobile              String
+  purpose             OtpPurpose
+  otpHash             String
+  workerId            String?
+  registrationPayload String?
+  expiresAt           DateTime
+  consumed            Boolean    @default(false)
+  createdAt           DateTime   @default(now())
+
+  @@index([mobile, purpose])
+  @@map("otp_challenges")
+}
+
+model RevokedToken {
+  jti       String   @id
+  expiresAt DateTime
+  revokedAt DateTime @default(now())
+
+  @@map("revoked_tokens")
+}
+
+model PolicyDocument {
+  id                   String                 @id @default(uuid())
+  userId               String
+  insuranceType        InsuranceType
+  status               PolicyStatus           @default(DRAFT)
+  lifecycleStatus      PolicyLifecycleStatus  @default(ACTIVE)
+  renewable            Boolean                @default(true)
+  inputMethod          PolicyInputMethod      @default(MANUAL)
+  insurerName          String?
+  policyNumber         String?
+  policyholderName     String?
+  startDate            DateTime?              @db.Date
+  expiryDate           DateTime?              @db.Date
+  sumInsured           Decimal?               @db.Decimal(14, 2)
+  premiumAmount        Decimal?               @db.Decimal(14, 2)
+  premiumFrequency     PremiumFrequency?
+  nomineeName          String?
+  categoryDetails      Json                   @default("{}")
+  fieldSources         Json                   @default("{}")
+  originalFilename     String?
+  storageKey           String?                @unique
+  mimeType             String?
+  fileSize             Int?
+  processingStatus     PolicyProcessingStatus?
+  assistedByWorkerId   String?
+  pendingFamilyConfirm Boolean                @default(false)
+  createdAt            DateTime               @default(now())
+  updatedAt            DateTime               @updatedAt
+  uploadedAt           DateTime?
+  user                 User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assistedByWorker     User?                  @relation("AssistedPolicies", fields: [assistedByWorkerId], references: [id], onDelete: SetNull)
+  claimPreparations    ClaimPreparation[]
+  reminders            PolicyReminder[]
+  notifications        Notification[]
+
+  @@index([userId, createdAt])
+  @@index([userId, status])
+  @@index([expiryDate, lifecycleStatus])
+  @@map("policy_documents")
+}
+
+model PolicyReminder {
+  id                    String         @id @default(uuid())
+  policyId              String
+  familyId              String
+  reminderType          ReminderType
+  scheduledDate         DateTime       @db.Date
+  status                ReminderStatus @default(PENDING)
+  notificationCreatedAt DateTime?
+  lastError             String?
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+  policy                PolicyDocument @relation(fields: [policyId], references: [id], onDelete: Cascade)
+  family                User           @relation("FamilyReminders", fields: [familyId], references: [id], onDelete: Cascade)
+  notification          Notification?
+
+  @@unique([policyId, reminderType])
+  @@index([status, scheduledDate])
+  @@index([familyId, scheduledDate])
+  @@map("policy_reminders")
+}
+
+model Notification {
+  id               String           @id @default(uuid())
+  userId           String
+  policyId         String?
+  reminderId       String?          @unique
+  notificationType NotificationType
+  title            String
+  message          String
+  isRead           Boolean          @default(false)
+  createdAt        DateTime         @default(now())
+  readAt           DateTime?
+  user             User             @relation("UserNotifications", fields: [userId], references: [id], onDelete: Cascade)
+  policy           PolicyDocument?  @relation(fields: [policyId], references: [id], onDelete: SetNull)
+  reminder         PolicyReminder?  @relation(fields: [reminderId], references: [id], onDelete: SetNull)
+
+  @@index([userId, isRead, createdAt])
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+model FamilyWorkerAssignment {
+  id            String           @id @default(uuid())
+  familyId      String
+  fieldWorkerId String
+  assignedAt    DateTime         @default(now())
+  status        AssignmentStatus @default(ACTIVE)
+  family        User             @relation("FamilyAssignments", fields: [familyId], references: [id], onDelete: Cascade)
+  fieldWorker   User             @relation("WorkerAssignments", fields: [fieldWorkerId], references: [id], onDelete: Cascade)
+
+  @@unique([familyId, fieldWorkerId])
+  @@index([fieldWorkerId, status])
+  @@index([familyId, status])
+  @@map("family_worker_assignments")
+}
+
+model FamilyAccessConsent {
+  id             String         @id @default(uuid())
+  familyId       String
+  fieldWorkerId  String
+  consentPurpose ConsentPurpose @default(GENERAL_ASSISTANCE)
+  grantedAt      DateTime       @default(now())
+  expiresAt      DateTime
+  revokedAt      DateTime?
+  status         ConsentStatus  @default(ACTIVE)
+  family         User           @relation("FamilyConsents", fields: [familyId], references: [id], onDelete: Cascade)
+  fieldWorker    User           @relation("WorkerConsents", fields: [fieldWorkerId], references: [id], onDelete: Cascade)
+
+  @@index([familyId, fieldWorkerId, status])
+  @@index([fieldWorkerId, status, expiresAt])
+  @@map("family_access_consents")
+}
+
+model AssistanceSession {
+  id            String           @id @default(uuid())
+  familyId      String
+  fieldWorkerId String
+  assistanceType AssistanceType
+  status        AssistanceStatus @default(ACTIVE)
+  startedAt     DateTime         @default(now())
+  completedAt   DateTime?
+  notes         String?
+  lastActivityAt DateTime        @default(now())
+  family        User             @relation("FamilyAssistance", fields: [familyId], references: [id], onDelete: Cascade)
+  fieldWorker   User             @relation("WorkerAssistance", fields: [fieldWorkerId], references: [id], onDelete: Cascade)
+  followUps     FollowUp[]
+  claimPreparations ClaimPreparation[]
+
+  @@index([fieldWorkerId, status, lastActivityAt])
+  @@index([familyId, lastActivityAt])
+  @@map("assistance_sessions")
+}
+
+model ClaimPreparation {
+  id                 String                 @id @default(uuid())
+  familyId           String
+  policyId           String?
+  fieldWorkerId      String?
+  assistanceSessionId String?
+  incidentType       IncidentType
+  incidentDate       DateTime?              @db.Date
+  incidentLocation   String?
+  affectedPersonOrProperty String?
+  incidentDescription String?
+  preparationStatus  ClaimPreparationStatus @default(DRAFT)
+  familyConfirmedAt  DateTime?
+  clientRequestId    String?                @unique
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+  family             User                   @relation("FamilyClaims", fields: [familyId], references: [id], onDelete: Cascade)
+  policy             PolicyDocument?        @relation(fields: [policyId], references: [id], onDelete: SetNull)
+  fieldWorker        User?                  @relation("WorkerClaims", fields: [fieldWorkerId], references: [id], onDelete: SetNull)
+  assistanceSession  AssistanceSession?     @relation(fields: [assistanceSessionId], references: [id], onDelete: SetNull)
+  checklistItems     ClaimDocumentChecklist[]
+  documents          ClaimSupportingDocument[]
+
+  @@index([familyId, updatedAt])
+  @@index([fieldWorkerId, updatedAt])
+  @@map("claim_preparations")
+}
+
+model ClaimDocumentChecklist {
+  id                 String              @id @default(uuid())
+  claimPreparationId String
+  documentType       String
+  requirementSource  String              @default("SCHEME")
+  status             ChecklistItemStatus @default(TO_BE_COLLECTED)
+  notes              String?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  claimPreparation   ClaimPreparation    @relation(fields: [claimPreparationId], references: [id], onDelete: Cascade)
+  uploadedDocuments  ClaimSupportingDocument[]
+
+  @@index([claimPreparationId])
+  @@map("claim_document_checklist")
+}
+
+model ClaimSupportingDocument {
+  id                 String                   @id @default(uuid())
+  claimPreparationId String
+  checklistItemId    String?
+  originalFilename   String
+  storageKey         String                   @unique
+  mimeType           String
+  fileSize           Int
+  uploadedByRole     Role
+  uploadedByUserId   String
+  createdAt          DateTime                 @default(now())
+  claimPreparation   ClaimPreparation         @relation(fields: [claimPreparationId], references: [id], onDelete: Cascade)
+  checklistItem      ClaimDocumentChecklist?  @relation(fields: [checklistItemId], references: [id], onDelete: SetNull)
+
+  @@index([claimPreparationId])
+  @@map("claim_supporting_documents")
+}
+
+model FollowUp {
+  id                  String           @id @default(uuid())
+  familyId            String
+  fieldWorkerId       String
+  assistanceSessionId String?
+  description         String
+  dueDate             DateTime         @db.Date
+  priority            FollowUpPriority @default(MEDIUM)
+  status              FollowUpStatus   @default(PENDING)
+  completedAt         DateTime?
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+  family              User             @relation("FamilyFollowUps", fields: [familyId], references: [id], onDelete: Cascade)
+  fieldWorker         User             @relation("WorkerFollowUps", fields: [fieldWorkerId], references: [id], onDelete: Cascade)
+  assistanceSession   AssistanceSession? @relation(fields: [assistanceSessionId], references: [id], onDelete: SetNull)
+
+  @@index([fieldWorkerId, status, dueDate])
+  @@index([familyId, status])
+  @@map("follow_ups")
+}
+
+model AssistedActionAuditLog {
+  id            String   @id @default(uuid())
+  familyId      String
+  fieldWorkerId String
+  actionType    String
+  entityType    String
+  entityId      String?
+  metadata      Json     @default("{}")
+  timestamp     DateTime @default(now())
+  family        User     @relation("FamilyAudit", fields: [familyId], references: [id], onDelete: Cascade)
+  fieldWorker   User     @relation("WorkerAudit", fields: [fieldWorkerId], references: [id], onDelete: Cascade)
+
+  @@index([familyId, timestamp])
+  @@index([fieldWorkerId, timestamp])
+  @@map("assisted_action_audit_logs")
+}
