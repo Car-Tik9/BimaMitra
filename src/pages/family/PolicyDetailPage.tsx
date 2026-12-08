@@ -4,6 +4,7 @@ import { Eye, Pencil, Trash2 } from 'lucide-react'
 import { fill } from '@/auth/text'
 import { RoleGuard } from '@/components/auth/RoleGuard'
 import { PolicyDetailsInsuranceType } from '@/components/policies'
+import { PolicyFaq } from '@/components/policies/PolicyFaq'
 import { PageContainer } from '@/components/PageContainer'
 import { useLanguage } from '@/i18n/LanguageProvider'
 import { CATEGORY_FIELDS } from '@/policies/form'
@@ -151,6 +152,8 @@ function PolicyDetail() {
                   ))}
                 </div>
               </div>
+
+              <PolicyFaq policy={policy} />
 
               {policy.hasDocument ? (
                 <p className="text-base text-muted">
