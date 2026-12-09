@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { CircleCheck, CircleHelp, CircleX, FileCheck, Info, RotateCcw, Sparkles, X } from 'lucide-react'
 import { applyFields, buildLifePlan, coverFromPolicies, NODES } from '@engine/index.ts'
 import type { CoverType, FactKey, Facts, Lang, Profile, SchemeId, SchemeResult, Text } from '@engine/contracts.ts'
+import type { PolicySummary } from '@/agent/agentClient'
 import { useAuth } from '@/auth/AuthProvider'
 import { ChatPanel } from '@/components/plan/ChatPanel'
 import { PageContainer } from '@/components/PageContainer'
@@ -76,8 +77,8 @@ function factValue(key: FactKey, value: unknown, lang: Lang): string {
   return String(value)
 }
 
-type SavedCover = { count: number; enrolled: SchemeId[]; cover: CoverType[] }
-const NO_COVER: SavedCover = { count: 0, enrolled: [], cover: [] }
+type SavedCover = { count: number; enrolled: SchemeId[]; cover: CoverType[]; policies: PolicySummary[] | null }
+const NO_COVER: SavedCover = { count: 0, enrolled: [], cover: [], policies: null }
 
 /** For a signed-in family, the cover from their saved policies. Nothing for visitors or offline. */
 function useSavedCover(): SavedCover {
@@ -92,7 +93,17 @@ function useSavedCover(): SavedCover {
         if (!active || !result.ok) return
         const today = new Date().toISOString().slice(0, 10)
         const { enrolled, cover } = coverFromPolicies(result.value, today)
-        setSaved({ count: result.value.length, enrolled, cover })
+        const policies: PolicySummary[] = result.value.map((p) => ({
+          type: p.insuranceType,
+          insurer: p.insurerName,
+          expiryDate: p.expiryDate,
+          sumInsured: p.sumInsured,
+          premium: p.premiumAmount,
+          premiumFrequency: p.premiumFrequency,
+          nominee: p.nomineeName,
+          status: p.status,
+        }))
+        setSaved({ count: result.value.length, enrolled, cover, policies })
       })
       .catch(() => undefined)
     return () => {
@@ -189,7 +200,7 @@ export function LifePlanPage() {
           </div>
         </header>
 
-        <ChatPanel key={chatKey} profile={planProfile} plan={plan} lang={lang} onProfile={(next) => setProfile({ ...next, enrolled: profile.enrolled, existingCover: undefined })} />
+        <ChatPanel key={chatKey} profile={planProfile} plan={plan} lang={lang} policies={saved.policies} onProfile={(next) => setProfile({ ...next, enrolled: profile.enrolled, existingCover: undefined })} />
 
         <section className="flex flex-col gap-3">
           <h2 className="text-xl font-bold text-ink">{t(COPY.known)}</h2>

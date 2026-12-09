@@ -101,3 +101,35 @@ export async function warmUp() {
     console.warn(`Could not load ${MODEL} (${(error as Error).message}). Chat will use keyword rules only.`)
   }
 }
+
+/** Multilingual embedding model for retrieval (English passages, English or Telugu questions). */
+export const EMBED_MODEL = process.env.AGENT_EMBED_MODEL ?? 'bge-m3'
+
+export async function embed(texts: string[]): Promise<number[][]> {
+  const data = await post('/api/embed', { model: EMBED_MODEL, input: texts, keep_alive: KEEP_ALIVE }, 60_000)
+  const vectors = (data.embeddings as number[][] | undefined) ?? []
+  // Normalise so a dot product is the cosine similarity used by rank().
+  return vectors.map((v) => {
+    const n = Math.hypot(...v) || 1
+    return v.map((x) => x / n)
+  })
+}
+
+/** Free-text answer from the model, given a system prompt and the user's turn (context included). */
+export async function generate(system: string, user: string, maxTokens = 400): Promise<string> {
+  const data = await post(
+    '/api/chat',
+    {
+      model: MODEL,
+      stream: false,
+      keep_alive: KEEP_ALIVE,
+      options: { temperature: 0.2, num_predict: maxTokens },
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content: user },
+      ],
+    },
+    Number(process.env.AGENT_ANSWER_TIMEOUT_MS ?? 60_000),
+  )
+  return ((data.message as { content?: string } | undefined)?.content ?? '').trim()
+}

@@ -1,19 +1,20 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Check, LoaderCircle, Send, Volume2, X } from 'lucide-react'
+import { BookOpen, Check, LoaderCircle, Send, Sparkles, Volume2, X } from 'lucide-react'
 import { applyFields, buildLifePlan } from '@engine/index.ts'
 import type { AnswerOption, Facts, Lang, LifePlan, Profile, Text } from '@engine/contracts.ts'
 import { factsToPatch, type ExtractedFact } from '@engine/extract.ts'
 import { composeReply, greeting } from '@engine/reply.ts'
-import { proposeFacts, type ProposeResult } from '@/agent/agentClient'
+import { askAgent, type AgentAnswer, type AgentReply, type PolicySummary } from '@/agent/agentClient'
 import { cn } from '@/lib/cn'
 
 type Message =
   | { id: number; role: 'user'; text: string }
   | { id: number; role: 'bot'; text: Text; options?: AnswerOption[] }
-  | { id: number; role: 'confirm'; facts: ExtractedFact[]; mode: ProposeResult['mode']; done: boolean }
+  | { id: number; role: 'confirm'; facts: ExtractedFact[]; mode: AgentReply['mode']; done: boolean }
+  | { id: number; role: 'answer'; answer: AgentAnswer; options?: AnswerOption[] }
 
 const COPY = {
-  placeholder: { en: 'Type here, e.g. "I have 3 cows and 2 acres"', te: 'ఇక్కడ రాయండి, ఉదా. "నాకు 3 ఆవులు, 2 ఎకరాలు ఉన్నాయి"' },
+  placeholder: { en: 'Tell me about your family, or ask "explain PMFBY"', te: 'ఇక్కడ రాయండి, ఉదా. "నాకు 3 ఆవులు, 2 ఎకరాలు ఉన్నాయి"' },
   send: { en: 'Send', te: 'పంపండి' },
   understood: { en: 'Did I understand correctly? Untick anything wrong.', te: 'సరిగ్గా అర్థం చేసుకున్నానా? తప్పు ఉంటే టిక్ తీసేయండి.' },
   confirm: { en: 'Yes, use these', te: 'అవును, వాడండి' },
@@ -22,6 +23,11 @@ const COPY = {
     te: 'అందులో కుటుంబ వివరాలు కనిపించలేదు. కింద ఉన్న సమాధానాన్ని కూడా నొక్కవచ్చు.',
   },
   thinking: { en: 'Reading…', te: 'చదువుతున్నాను…' },
+  answerKind: {
+    model: { en: 'Explained by the local AI, using only verified scheme information', te: 'ధృవీకరించిన పథక సమాచారంతో మాత్రమే స్థానిక AI వివరించింది' },
+    summary: { en: 'Short summary from verified scheme information', te: 'ధృవీకరించిన పథక సమాచారం నుండి సంక్షిప్త వివరణ' },
+  },
+  sources: { en: 'Sources', te: 'ఆధారాలు' },
   listen: { en: 'Listen', te: 'వినండి' },
   mode: {
     llm: { en: 'Read by the local AI model', te: 'స్థానిక AI మోడల్ చదివింది' },
@@ -38,9 +44,16 @@ function speak(text: string, lang: Lang) {
   window.speechSynthesis.speak(u)
 }
 
-type Props = { profile: Profile; plan: LifePlan; lang: Lang; onProfile: (profile: Profile) => void }
+type Props = {
+  profile: Profile
+  plan: LifePlan
+  lang: Lang
+  onProfile: (profile: Profile) => void
+  /** Saved policies of a signed-in family, so questions about them can be answered. */
+  policies: PolicySummary[] | null
+}
 
-export function ChatPanel({ profile, plan, lang, onProfile }: Props) {
+export function ChatPanel({ profile, plan, lang, onProfile, policies }: Props) {
   const t = (x: Text) => x[lang]
   const nextId = useRef(1)
   const id = () => nextId.current++
@@ -76,14 +89,19 @@ export function ChatPanel({ profile, plan, lang, onProfile }: Props) {
     setInput('')
     setMessages((m) => [...m, { id: id(), role: 'user', text }])
     setBusy(true)
-    const result = await proposeFacts(text, profile)
+    const result = await askAgent(text, profile, lang, policies)
     setBusy(false)
-    if (!result.facts.length) {
-      setMessages((m) => [...m, { id: id(), role: 'bot', text: COPY.nothing, options: plan.nextQuestion?.options }])
-      return
+    const next: Message[] = []
+    if (result.answer) {
+      // Keep the plan's next question under a pure question, so the conversation goes on.
+      next.push({ id: id(), role: 'answer', answer: result.answer, options: result.facts.length ? undefined : plan.nextQuestion?.options })
     }
-    setUnticked(new Set())
-    setMessages((m) => [...m, { id: id(), role: 'confirm', facts: result.facts, mode: result.mode, done: false }])
+    if (result.facts.length) {
+      setUnticked(new Set())
+      next.push({ id: id(), role: 'confirm', facts: result.facts, mode: result.mode, done: false })
+    }
+    if (!next.length) next.push({ id: id(), role: 'bot', text: COPY.nothing, options: plan.nextQuestion?.options })
+    setMessages((m) => [...m, ...next])
   }
 
   function confirm(messageId: number, facts: ExtractedFact[]) {
@@ -92,7 +110,8 @@ export function ChatPanel({ profile, plan, lang, onProfile }: Props) {
     if (Object.keys(patch).length) apply(patch)
   }
 
-  const lastBot = [...messages].reverse().find((m) => m.role === 'bot')
+  /** Only the latest bot or answer bubble shows tappable answers. */
+  const lastBot = [...messages].reverse().find((m) => m.role === 'bot' || m.role === 'answer')
 
   return (
     <section className="flex flex-col overflow-hidden rounded-card border-2 border-saffron/50 bg-white shadow-soft">
@@ -118,6 +137,54 @@ export function ChatPanel({ profile, plan, lang, onProfile }: Props) {
                   >
                     <Volume2 className="h-4 w-4" aria-hidden />
                   </button>
+                </div>
+                {msg === lastBot && msg.options?.length ? (
+                  <div className="flex flex-wrap gap-2">
+                    {msg.options.map((option) => (
+                      <button
+                        key={t(option.label)}
+                        type="button"
+                        onClick={() => tapOption(option)}
+                        className="min-h-11 rounded-full border-2 border-line bg-white px-4 py-1.5 text-base font-semibold text-ink hover:border-forest"
+                      >
+                        {t(option.label)}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            )
+          }
+          if (msg.role === 'answer') {
+            const Icon = msg.answer.kind === 'model' ? Sparkles : BookOpen
+            return (
+              <div key={msg.id} className="flex max-w-[92%] flex-col gap-2 self-start">
+                <div className="flex flex-col gap-2 rounded-2xl rounded-bl-md bg-ivory px-4 py-3">
+                  <div className="flex items-start gap-2">
+                    <p className="min-w-0 flex-1 text-base whitespace-pre-line text-ink">{msg.answer.text}</p>
+                    <button
+                      type="button"
+                      onClick={() => speak(msg.answer.text, /[ఀ-౿]/.test(msg.answer.text) ? 'te' : 'en')}
+                      aria-label={t(COPY.listen)}
+                      className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-forest hover:bg-white"
+                    >
+                      <Volume2 className="h-4 w-4" aria-hidden />
+                    </button>
+                  </div>
+                  {msg.answer.sources.length ? (
+                    <div className="flex flex-col gap-1 border-t border-line pt-2 text-sm">
+                      <span className="font-semibold text-muted">{t(COPY.sources)}</span>
+                      {msg.answer.sources.map((s) => (
+                        <a key={s.n} href={s.url} target="_blank" rel="noreferrer" className="text-forest underline">
+                          [{s.n}] {s.title}: {s.section}
+                        </a>
+                      ))}
+                    </div>
+                  ) : null}
+                  <p className="flex items-center gap-1.5 text-xs text-muted">
+                    <Icon className="h-3.5 w-3.5" aria-hidden />
+                    {t(COPY.answerKind[msg.answer.kind])}
+                  </p>
                 </div>
                 {msg === lastBot && msg.options?.length ? (
                   <div className="flex flex-wrap gap-2">
