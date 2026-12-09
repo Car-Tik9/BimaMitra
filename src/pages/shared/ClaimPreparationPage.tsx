@@ -6,6 +6,7 @@ import { PageContainer } from '@/components/PageContainer'
 import { claimService, type ClaimHealthReport } from '@/claims/ClaimService'
 import { ClaimHealthCheck } from '@/components/claims/ClaimHealthCheck'
 import { NgoRecommendationsPanel } from '@/components/claims/NgoRecommendationsPanel'
+import { NextStepsPanel } from '@/components/claims/NextStepsPanel'
 import { PolicyCoverageCheck } from '@/components/claims/PolicyCoverageCheck'
 import { WhatHappenedCard } from '@/components/claims/WhatHappenedCard'
 import { saveOfflineDraft } from '@/fieldWorker/offlineDrafts'
@@ -312,6 +313,9 @@ function ClaimPreparationWizard() {
               </div>
 
               <ClaimHealthCheck report={health} lang={lang} loading={healthStamp !== claimStamp} />
+
+              {/* C-3: what to do next, most urgent first (fixed rules) */}
+              <NextStepsPanel report={health} checklist={claim.checklist} documents={claim.documents} lang={lang} />
 
               <div className="rounded-[1.25rem] border border-line bg-white p-4 shadow-soft sm:p-5">
                 <p className="text-lg font-bold text-ink">{fw.requirements}</p>

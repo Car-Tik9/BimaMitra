@@ -1,0 +1,48 @@
+/**
+ * Claim assistance C-3: "What to do next", a short ranked to-do list for the claim.
+ * Agent level only (fixed rules): deadlines, documents and fixes come from the readiness check and
+ * the checklist, never from the AI. The AI can explain a step in the claim helper chat (C-5).
+ */
+import type { ClaimHealthReport } from '@/claims/ClaimService'
+
+type Lang = 'en' | 'te'
+export type Urgency = 'urgent' | 'soon' | 'later'
+export type NextStep = { id: string; urgency: Urgency; text: string; why?: string; documentType?: string }
+
+type ChecklistItem = { id: string; documentType: string; status: string }
+type Uploaded = { checklistItemId: string | null }
+
+const ORDER: Record<Urgency, number> = { urgent: 0, soon: 1, later: 2 }
+
+export function nextSteps(report: ClaimHealthReport | null, checklist: ChecklistItem[], documents: Uploaded[], lang: Lang): NextStep[] {
+  const t = (en: string, te: string) => (lang === 'te' ? te : en)
+  const steps: NextStep[] = []
+  const hasUpload = (itemId: string) => documents.some((d) => d.checklistItemId === itemId)
+
+  for (const check of report?.checks ?? []) {
+    if (check.level === 'GREEN' || !check.action) continue
+    steps.push({ id: `check:${check.id}`, urgency: check.level === 'RED' ? 'urgent' : 'soon', text: check.action[lang], why: check.title[lang] })
+  }
+  if (report?.deadline) {
+    steps.push({
+      id: 'deadline',
+      urgency: 'soon',
+      text: report.deadline.text[lang],
+      why: report.deadline.basis === 'OFFICIAL' ? t('Official deadline', 'అధికారిక గడువు') : t('Usual time limit; confirm with the insurer', 'సాధారణ గడువు; బీమా కంపెనీతో నిర్ధారించండి'),
+    })
+  }
+  for (const item of checklist) {
+    if (item.status === 'NOT_APPLICABLE' || hasUpload(item.id)) continue
+    if (item.status === 'AVAILABLE') {
+      steps.push({ id: `upload:${item.id}`, urgency: 'later', text: t(`Upload a photo of the ${item.documentType}`, `${item.documentType} ఫోటో అప్‌లోడ్ చేయండి`), why: t('You said you have it', 'మీ దగ్గర ఉందని చెప్పారు'), documentType: item.documentType })
+    } else {
+      steps.push({ id: `get:${item.id}`, urgency: 'soon', text: t(`Get the ${item.documentType}`, `${item.documentType} సేకరించండి`), why: t('Still needed for the claim', 'క్లెయిమ్‌కు ఇంకా కావాలి'), documentType: item.documentType })
+    }
+  }
+  // Deadline first within "soon", then the rest in checklist order.
+  return steps.sort((a, b) => ORDER[a.urgency] - ORDER[b.urgency] || Number(b.id === 'deadline') - Number(a.id === 'deadline'))
+}
+
+export function allDone(steps: NextStep[]): boolean {
+  return steps.every((s) => s.id === 'deadline')
+}
