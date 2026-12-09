@@ -155,15 +155,16 @@ export const NODES: readonly NodeDef[] = [
   },
   {
     id: 'ageBand',
-    states: ['18-40', '41-50', '51-70', '71+'],
+    states: ['18-40', '41-50', '51-69', '70', '71+'],
     parents: [],
-    cpt: { '': [0.5, 0.22, 0.23, 0.05] },
+    cpt: { '': [0.5, 0.22, 0.22, 0.01, 0.05] },
     fact: 'age',
     label: { en: 'Age of the main earner', te: 'సంపాదించే వ్యక్తి వయసు' },
     stateLabels: {
       '18-40': { en: '18 to 40', te: '18 నుండి 40' },
       '41-50': { en: '41 to 50', te: '41 నుండి 50' },
-      '51-70': { en: '51 to 70', te: '51 నుండి 70' },
+      '51-69': { en: '51 to 69', te: '51 నుండి 69' },
+      '70': { en: '70', te: '70' },
       '71+': { en: 'Over 70', te: '70 పైన' },
     },
   },
@@ -173,7 +174,7 @@ export const NODES: readonly NodeDef[] = [
     parents: ['econ'],
     cpt: { poor: [0.8, 0.2], low: [0.88, 0.12], middle: [0.97, 0.03] },
     fact: 'bankAccount',
-    label: { en: 'Bank account', te: 'బ్యాంకు ఖాతా' },
+    label: { en: 'Bank or post office account', te: 'బ్యాంకు / పోస్టాఫీసు ఖాతా' },
   },
 ]
 

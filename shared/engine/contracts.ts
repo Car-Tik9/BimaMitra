@@ -51,6 +51,10 @@ export type SchemeResult = {
   reason: Text
   missingFields: FactKey[]
   source: string
+  /** What the family or field worker must still check (official list, documents, local rules). */
+  note: Text
+  /** Rule checked against the official source (see schemes.ts for the date). */
+  verified: boolean
 }
 
 export type AnswerOption = { label: Text; patch: Partial<Facts> }

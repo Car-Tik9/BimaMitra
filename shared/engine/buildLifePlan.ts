@@ -26,7 +26,7 @@ export function buildLifePlan(profile: Profile, now: Date = new Date()): LifePla
   const posterior = infer(evidence, SCHEMES)
 
   const schemes: SchemeResult[] = SCHEMES.map((scheme, k) => {
-    const base = { schemeId: scheme.id, name: scheme.name, benefit: scheme.benefit, source: scheme.source }
+    const base = { schemeId: scheme.id, name: scheme.name, benefit: scheme.benefit, source: scheme.source, note: scheme.note, verified: scheme.verified }
     if (profile.enrolled.includes(scheme.id)) {
       return { ...base, status: 'ENROLLED', probability: 1, priority: 0, missingFields: [], reason: { en: 'Already enrolled', te: 'ఇప్పటికే నమోదు అయ్యారు' } }
     }

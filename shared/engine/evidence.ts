@@ -10,7 +10,7 @@ export const MIN_CONFIDENCE = 0.5
 const yesNo = (v: boolean) => (v ? 'yes' : 'no')
 
 const TO_STATE: { [K in FactKey]: (v: Facts[K]) => string | null } = {
-  age: (v) => (v < 18 ? null : v <= 40 ? '18-40' : v <= 50 ? '41-50' : v <= 70 ? '51-70' : '71+'),
+  age: (v) => (v < 18 ? null : v <= 40 ? '18-40' : v <= 50 ? '41-50' : v < 70 ? '51-69' : v < 71 ? '70' : '71+'),
   occupation: (v) => v,
   rationCard: (v) => v,
   houseType: (v) => v,
@@ -22,7 +22,7 @@ const TO_STATE: { [K in FactKey]: (v: Facts[K]) => string | null } = {
 
 /** A representative fact for each answer option, used when someone taps a band instead of typing a number. */
 const FROM_STATE: { [K in FactKey]: (s: string) => Facts[K] } = {
-  age: (s) => ({ '18-40': 30, '41-50': 45, '51-70': 60, '71+': 75 })[s] ?? 30,
+  age: (s) => ({ '18-40': 30, '41-50': 45, '51-69': 60, '70': 70, '71+': 75 })[s] ?? 30,
   occupation: (s) => s as Facts['occupation'],
   rationCard: (s) => s as Facts['rationCard'],
   houseType: (s) => s as Facts['houseType'],
