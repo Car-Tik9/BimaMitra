@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
-import { CircleCheck, CircleHelp, CircleX, FileCheck, RotateCcw, Sparkles, Volume2, X } from 'lucide-react'
+import { CircleCheck, CircleHelp, CircleX, FileCheck, RotateCcw, Sparkles, X } from 'lucide-react'
 import { applyFields, buildLifePlan, NODES } from '@engine/index.ts'
 import type { FactKey, Facts, Lang, Profile, SchemeResult, Text } from '@engine/contracts.ts'
+import { ChatPanel } from '@/components/plan/ChatPanel'
 import { PageContainer } from '@/components/PageContainer'
 import { useLanguage } from '@/i18n/LanguageProvider'
 import { cn } from '@/lib/cn'
@@ -29,13 +30,6 @@ function saveProfile(profile: Profile) {
   }
 }
 
-function speak(text: string, lang: Lang) {
-  if (typeof window === 'undefined' || !window.speechSynthesis) return
-  window.speechSynthesis.cancel()
-  const utterance = new SpeechSynthesisUtterance(text)
-  utterance.lang = lang === 'te' ? 'te-IN' : 'en-IN'
-  window.speechSynthesis.speak(utterance)
-}
 
 const COPY = {
   title: { en: 'My Life Plan', te: 'నా జీవిత ప్రణాళిక' },
@@ -44,9 +38,6 @@ const COPY = {
     te: 'మీకు తెలిసింది మాత్రమే చెప్పండి. మీ కుటుంబానికి వచ్చే పథకాలను చూపిస్తాం, ఒక్కో ప్రశ్న అడుగుతాం.',
   },
   decided: { en: 'schemes checked', te: 'పథకాలు తనిఖీ అయ్యాయి' },
-  nextQuestion: { en: 'Next question', te: 'తదుపరి ప్రశ్న' },
-  why: { en: 'This answer helps the most right now.', te: 'ఈ సమాధానం ఇప్పుడు ఎక్కువగా సహాయపడుతుంది.' },
-  allDone: { en: 'All schemes are checked. No more questions.', te: 'అన్ని పథకాలు తనిఖీ అయ్యాయి. ఇక ప్రశ్నలు లేవు.' },
   known: { en: 'What we know', te: 'మాకు తెలిసినవి' },
   nothingKnown: { en: 'Nothing yet. Answer the question above to begin.', te: 'ఇంకా ఏమీ లేదు. పై ప్రశ్నకు సమాధానం ఇవ్వండి.' },
   schemes: { en: 'Schemes for your family', te: 'మీ కుటుంబానికి పథకాలు' },
@@ -54,7 +45,6 @@ const COPY = {
   sample: { en: 'Load example family', te: 'ఉదాహరణ కుటుంబం' },
   sampleNote: { en: 'Example data, not a real family', te: 'ఉదాహరణ వివరాలు మాత్రమే' },
   reset: { en: 'Start again', te: 'మళ్ళీ మొదలు' },
-  listen: { en: 'Listen', te: 'వినండి' },
   remove: { en: 'Remove', te: 'తీసివేయండి' },
   source: { en: 'Official source', te: 'అధికారిక వెబ్‌సైట్' },
   likely: { en: 'likely', te: 'అవకాశం' },
@@ -90,15 +80,13 @@ export function LifePlanPage() {
 
   const [profile, setProfileState] = useState<Profile>(loadProfile)
   const [isSample, setIsSample] = useState(false)
+  /** Changing this restarts the chat (after "Start again" or loading the example). */
+  const [chatKey, setChatKey] = useState(0)
   const plan = useMemo(() => buildLifePlan(profile), [profile])
 
   function setProfile(next: Profile) {
     setProfileState(next)
     saveProfile(next)
-  }
-
-  function answer(patch: Partial<Facts>) {
-    setProfile(applyFields(profile, patch, 'SELF'))
   }
 
   function removeFact(key: FactKey) {
@@ -109,7 +97,6 @@ export function LifePlanPage() {
 
   const decided = plan.schemes.filter((s) => s.status !== 'UNKNOWN').length
   const known = Object.entries(profile.facts).filter(([, f]) => f?.value != null) as [FactKey, { value: unknown }][]
-  const question = plan.nextQuestion
 
   return (
     <PageContainer width="narrow" className="py-8 sm:py-10">
@@ -123,6 +110,7 @@ export function LifePlanPage() {
                 onClick={() => {
                   setProfile(applyFields(EMPTY, SAMPLE_FACTS, 'FIELD_WORKER'))
                   setIsSample(true)
+                  setChatKey((k) => k + 1)
                 }}
                 className="inline-flex min-h-11 items-center gap-2 rounded-control border border-line bg-white px-3 text-base font-semibold text-ink"
               >
@@ -134,6 +122,7 @@ export function LifePlanPage() {
                 onClick={() => {
                   setProfile(EMPTY)
                   setIsSample(false)
+                  setChatKey((k) => k + 1)
                 }}
                 className="inline-flex min-h-11 items-center gap-2 rounded-control border border-line bg-white px-3 text-base font-semibold text-ink"
               >
@@ -156,44 +145,7 @@ export function LifePlanPage() {
           </div>
         </header>
 
-        <section className="rounded-card border-2 border-saffron/50 bg-white p-5 shadow-soft sm:p-6" aria-live="polite">
-          {question ? (
-            <div className="flex flex-col gap-4">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-sm font-bold tracking-wide text-[#8a4f00] uppercase">{t(COPY.nextQuestion)}</p>
-                  <h2 className="mt-1 text-2xl font-bold text-ink">{t(question.text)}</h2>
-                  <p className="mt-1 text-base text-muted">{t(COPY.why)}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => speak(t(question.text), lang)}
-                  className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-control border border-line px-3 text-base font-semibold text-forest"
-                >
-                  <Volume2 className="h-5 w-5" aria-hidden />
-                  <span className="hidden sm:inline">{t(COPY.listen)}</span>
-                </button>
-              </div>
-              <div className="grid gap-2.5 sm:grid-cols-2">
-                {question.options.map((option) => (
-                  <button
-                    key={t(option.label)}
-                    type="button"
-                    onClick={() => answer(option.patch)}
-                    className="min-h-14 rounded-control border-2 border-line bg-ivory px-4 py-3 text-left text-lg font-semibold text-ink transition-colors hover:border-forest hover:bg-white"
-                  >
-                    {t(option.label)}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <p className="flex items-center gap-3 text-xl font-bold text-forest">
-              <CircleCheck className="h-7 w-7 shrink-0" aria-hidden />
-              {t(COPY.allDone)}
-            </p>
-          )}
-        </section>
+        <ChatPanel key={chatKey} profile={profile} plan={plan} lang={lang} onProfile={setProfile} />
 
         <section className="flex flex-col gap-3">
           <h2 className="text-xl font-bold text-ink">{t(COPY.known)}</h2>

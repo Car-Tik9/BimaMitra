@@ -3,6 +3,12 @@ import react from '@vitejs/plugin-react'
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
 
+const proxy = {
+  '/api': { target: 'http://localhost:4000', changeOrigin: true },
+  // AI agent (agent/server.ts): runs on a laptop / Trust server, never on the phone.
+  '/agent': { target: 'http://localhost:4100', changeOrigin: true },
+}
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
@@ -12,12 +18,6 @@ export default defineConfig({
       '@engine': fileURLToPath(new URL('./shared/engine', import.meta.url)),
     },
   },
-  server: {
-    proxy: {
-      '/api': {
-        target: 'http://localhost:4000',
-        changeOrigin: true,
-      },
-    },
-  },
+  server: { proxy },
+  preview: { proxy },
 })
