@@ -9,7 +9,10 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test:e2e": "playwright test",
-    "test:e2e:ui": "playwright test --ui"
+    "test:e2e:ui": "playwright test --ui",
+    "agent": "node agent/server.ts",
+    "test:engine": "node --test shared/engine/*.test.ts agent/*.test.ts",
+    "demo": "vite build && vite preview --port 5173"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",

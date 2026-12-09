@@ -1,4 +1,4 @@
-import { LogOut, UserRound } from 'lucide-react'
+import { Compass, LogOut, UserRound } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthProvider'
 import { fill } from '@/auth/text'
@@ -10,7 +10,7 @@ import { VoiceAssistant } from '@/components/VoiceAssistant'
 import { useLanguage } from '@/i18n/LanguageProvider'
 
 export function Header() {
-  const { messages } = useLanguage()
+  const { messages, locale } = useLanguage()
   const { session, logout } = useAuth()
   const navigate = useNavigate()
 
@@ -41,6 +41,13 @@ export function Header() {
             </span>
           </Link>
           <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
+            <Link
+              to="/plan"
+              className="hidden min-h-11 items-center gap-2 rounded-control border border-line bg-white px-3 text-base font-semibold text-forest sm:inline-flex"
+            >
+              <Compass className="h-4 w-4" aria-hidden />
+              <span>{locale === 'te' ? 'జీవిత ప్రణాళిక' : 'Life Plan'}</span>
+            </Link>
             {session ? (
               <div className="flex items-center gap-2 sm:gap-3">
                 <NotificationBell />
