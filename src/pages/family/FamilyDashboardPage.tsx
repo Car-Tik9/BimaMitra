@@ -6,7 +6,6 @@ import {
   FileText,
   HandHelping,
   LayoutDashboard,
-  MessageCircle,
   Plus,
   ShieldCheck,
 } from 'lucide-react'
@@ -34,7 +33,7 @@ export function FamilyHomePage() {
 }
 
 function FamilyDashboard() {
-  const { messages, locale } = useLanguage()
+  const { messages } = useLanguage()
   const { session, setSession, ready } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
@@ -157,21 +156,6 @@ function FamilyDashboard() {
         <div className="mt-6 grid gap-4 sm:mt-8 sm:gap-5">
           {section === 'overview' ? (
             <>
-              <DashboardSectionCard icon={MessageCircle} title={locale === 'te' ? 'బీమా మిత్రను అడగండి' : 'Ask Bima Mitra'}>
-                <p className="text-base leading-relaxed text-muted">
-                  {locale === 'te'
-                    ? 'పాలసీ ప్రశ్నలు, బీమా లేకపోతే ప్రభుత్వ ఆరోగ్య పథకాలు, లేదా సహాయం కోసం ఇక్కడ అడగండి.'
-                    : 'Ask about your policy, find government health schemes if you have no insurance, or get help.'}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => navigate('/family/assistant')}
-                  className="mt-4 inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-control bg-forest px-5 text-base font-bold text-white shadow-soft"
-                >
-                  <MessageCircle className="h-5 w-5" aria-hidden />
-                  {locale === 'te' ? 'చాట్ తెరువు' : 'Open chat'}
-                </button>
-              </DashboardSectionCard>
               <DashboardSectionCard icon={ShieldCheck} title={dash.policiesTitle}>
                 {policiesContent()}
               </DashboardSectionCard>
