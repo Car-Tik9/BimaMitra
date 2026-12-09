@@ -64,6 +64,21 @@ export async function getOne(req: Request, res: Response, next: NextFunction) {
   }
 }
 
+export async function healthCheck(req: Request, res: Response, next: NextFunction) {
+  try {
+    const user = requireUser(req)
+    res.json(
+      await claimService.getClaimHealthCheck({
+        claimId: String(req.params.id),
+        userId: user.id,
+        role: user.role,
+      }),
+    )
+  } catch (error) {
+    next(error)
+  }
+}
+
 export async function update(req: Request, res: Response, next: NextFunction) {
   try {
     const user = requireUser(req)

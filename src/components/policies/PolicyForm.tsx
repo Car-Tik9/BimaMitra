@@ -1,4 +1,6 @@
-import { useId, useRef, type ChangeEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
+import { parsePolicyText } from '@/ai/parsePolicy'
+import { readDocumentText } from '@/ai/readDocument'
 import { FileText, Image as ImageIcon, Upload } from 'lucide-react'
 import { AuthButton, FieldError, FormAlert, fieldBorder, fieldInputClass } from '@/components/auth/Field'
 import { PolicyInsuranceType } from '@/components/policies/PolicyInsuranceType'
@@ -11,6 +13,7 @@ import {
 } from '@/policies/form'
 import { formatFileSize } from '@/policies/PolicyService'
 import { POLICY_ACCEPT, PREMIUM_FREQUENCY_OPTIONS } from '@/policies/types'
+import { POLICY_ALLOWED_MIME, POLICY_MAX_BYTES } from '@/policies/types'
 
 type PolicyFormProps = {
   values: PolicyFormValues
@@ -59,7 +62,7 @@ export function PolicyForm({
   onSaveConfirm,
   onCancel,
 }: PolicyFormProps) {
-  const { messages } = useLanguage()
+  const { messages, locale } = useLanguage()
   const copy = messages.policyForm
   const baseId = useId()
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -76,8 +79,46 @@ export function PolicyForm({
     })
   }
 
-  function onFileChange(event: ChangeEvent<HTMLInputElement>) {
-    setField('document', event.target.files?.[0] ?? null)
+  const [reading, setReading] = useState(false)
+  const [scanNote, setScanNote] = useState('')
+  // OCR takes a while, so merge into the latest values, not the ones from when it started.
+  const latest = useRef(values)
+  useEffect(() => {
+    latest.current = values
+  }, [values])
+
+  async function onFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null
+    event.target.value = ''
+    if (!file) return
+    latest.current = { ...latest.current, document: file }
+    onChange(latest.current)
+    setScanNote('')
+    const allowed = (POLICY_ALLOWED_MIME as readonly string[]).includes(file.type)
+    if (!allowed || file.size > POLICY_MAX_BYTES) return
+
+    const te = locale === 'te'
+    setReading(true)
+    try {
+      const found = parsePolicyText(await readDocumentText(file))
+      const next = { ...latest.current }
+      let filled = 0
+      for (const [key, value] of Object.entries(found) as [keyof typeof found, string][]) {
+        if (next[key]) continue // never overwrite what the user typed
+        Object.assign(next, { [key]: value })
+        filled++
+      }
+      onChange(next)
+      setScanNote(
+        filled
+          ? te ? `${filled} వివరాలు నింపబడ్డాయి. సేవ్ చేసే ముందు సరిచూడండి.` : `Filled ${filled} fields. Please check them before saving.`
+          : te ? 'వివరాలు చదవలేకపోయాం. చేతితో నింపండి.' : 'No new details could be read. Please type them in.',
+      )
+    } catch {
+      setScanNote(te ? 'పత్రం చదవలేకపోయాం. చేతితో నింపండి.' : 'Could not read the document. Please type the details.')
+    } finally {
+      setReading(false)
+    }
   }
 
   function categoryLabel(key: string) {
@@ -94,6 +135,21 @@ export function PolicyForm({
     <div className="space-y-5">
       <div className="rounded-control border border-line bg-ivory/50 px-4 py-3">
         <PolicyInsuranceType type={values.insuranceType} context="details" size="md" layout="inline" />
+      </div>
+
+      <div className="rounded-control border border-forest/40 bg-forest/5 p-4">
+        <button
+          type="button"
+          disabled={busy || reading}
+          onClick={() => fileInputRef.current?.click()}
+          className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-control bg-forest px-4 text-base font-bold text-white disabled:opacity-60"
+        >
+          <Upload className="h-5 w-5" aria-hidden />
+          {reading
+            ? locale === 'te' ? 'చదువుతున్నాం…' : 'Reading document…'
+            : locale === 'te' ? 'పాలసీని స్కాన్ చేసి నింపండి' : 'Scan policy to auto-fill'}
+        </button>
+        <p aria-live="polite" className="mt-2 text-sm font-semibold text-ink">{scanNote}</p>
       </div>
 
       <div className="grid gap-4">
@@ -265,11 +321,11 @@ export function PolicyForm({
           type="file"
           accept={POLICY_ACCEPT}
           className="sr-only"
-          onChange={onFileChange}
+          onChange={(event) => void onFileChange(event)}
         />
         <button
           type="button"
-          disabled={busy}
+          disabled={busy || reading}
           onClick={() => fileInputRef.current?.click()}
           className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-control border border-line bg-white px-4 text-base font-bold text-forest disabled:opacity-60"
         >
@@ -309,12 +365,12 @@ export function PolicyForm({
       {formError ? <FormAlert>{formError}</FormAlert> : null}
 
       <div className="flex flex-col gap-3 sm:flex-row">
-        <AuthButton type="button" disabled={busy} onClick={onSaveConfirm} className="sm:flex-1">
+        <AuthButton type="button" disabled={busy || reading} onClick={onSaveConfirm} className="sm:flex-1">
           {busy ? copy.saving : copy.saveConfirm}
         </AuthButton>
         <button
           type="button"
-          disabled={busy}
+          disabled={busy || reading}
           onClick={onSaveDraft}
           className="inline-flex min-h-14 items-center justify-center rounded-control border border-forest bg-white px-5 text-lg font-semibold text-forest disabled:opacity-60 sm:flex-1"
         >

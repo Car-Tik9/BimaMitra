@@ -109,7 +109,7 @@ export function HomeAuthCard() {
     }
 
     if (isAuthSession(result.value)) {
-      if (result.value.preferredLanguage) setLocale(result.value.preferredLanguage)
+      // Signing in never changes the language. Only the header selector does.
       setSession(result.value)
       navigate(homePath(result.value.role), { replace: true })
       return
