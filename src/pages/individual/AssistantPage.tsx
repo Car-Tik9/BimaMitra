@@ -490,7 +490,7 @@ function Assistant() {
         <div className="mt-3 flex items-center justify-between gap-3">
           <h1 className="flex items-center gap-2 text-2xl font-bold text-ink sm:text-3xl">
             <BotMessageSquare className="h-7 w-7 text-forest" aria-hidden />
-            {t('Ask BIMA', 'Ask BIMA')}
+            {t('Ask Saathi', 'Ask Saathi')}
           </h1>
           <button
             type="button"
