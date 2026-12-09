@@ -172,6 +172,52 @@ function prepareConfirmed(payload: ReturnType<typeof parsePolicyBody>) {
   }
 }
 
+function normalizeKey(value: string | null | undefined) {
+  return (value ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
+}
+
+/** Stops the same policy being saved twice for one user. */
+async function assertNotDuplicate(input: {
+  userId: string
+  insurerName: string | null | undefined
+  policyNumber: string | null | undefined
+  file?: Express.Multer.File
+  excludeId?: string
+}) {
+  const insurer = normalizeKey(input.insurerName)
+  const number = normalizeKey(input.policyNumber)
+  const candidates = await prisma.policyDocument.findMany({
+    where: {
+      userId: input.userId,
+      ...(input.excludeId ? { id: { not: input.excludeId } } : {}),
+    },
+    select: {
+      insurerName: true,
+      policyNumber: true,
+      originalFilename: true,
+      fileSize: true,
+    },
+  })
+  const sameNumber = number
+    ? candidates.some(
+        (c) => normalizeKey(c.policyNumber) === number && normalizeKey(c.insurerName) === insurer,
+      )
+    : false
+  const sameFile = input.file
+    ? candidates.some(
+        (c) =>
+          c.originalFilename === input.file!.originalname && c.fileSize === input.file!.size,
+      )
+    : false
+  if (sameNumber || sameFile) {
+    throw new AppError(
+      'duplicate-policy',
+      'This policy is already added to your account. Open it from your policy list instead of adding it again.',
+      409,
+    )
+  }
+}
+
 export async function createPolicy(input: {
   userId: string
   body: unknown
@@ -188,6 +234,12 @@ export async function createPolicy(input: {
     throw error
   }
   prepareConfirmed(payload)
+  await assertNotDuplicate({
+    userId: input.userId,
+    insurerName: payload.insurerName,
+    policyNumber: payload.policyNumber,
+    file: input.file,
+  })
 
   const policyId = randomUUID()
   let documentFields: Awaited<ReturnType<typeof storeDocument>> | null = null
@@ -259,6 +311,12 @@ export async function updatePolicy(input: {
 
   const payload = parsePolicyBody(input.body)
   prepareConfirmed(payload)
+  await assertNotDuplicate({
+    userId: input.userId,
+    insurerName: payload.insurerName,
+    policyNumber: payload.policyNumber,
+    excludeId: existing.id,
+  })
 
   const previousSources = asFieldSources(existing.fieldSources)
   const fieldSources = buildFieldSources(payload, 'MANUAL', previousSources)
