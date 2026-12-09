@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { HandHelping, MessageCircle, ShieldCheck, Landmark, X } from 'lucide-react'
+import { HandHelping, MessageCircleQuestion, ShieldCheck, Landmark, X } from 'lucide-react'
 import { useAuth } from '@/auth/AuthProvider'
 import { useLanguage } from '@/i18n/LanguageProvider'
 
@@ -56,7 +56,7 @@ export function ChatLauncher() {
       {open ? (
         <div
           role="dialog"
-          aria-label={t('Ask AI suggestions', 'Ask AI సూచనలు')}
+          aria-label={t('Ask BIMA suggestions', 'Ask BIMA సూచనలు')}
           className="w-[min(20rem,calc(100vw-2rem))] rounded-[1.25rem] border border-line bg-white p-4 shadow-[0_18px_40px_-18px_rgb(21_35_30_/_0.55)]"
         >
           <p className="text-lg font-bold text-ink">{t('How can I help?', 'నేను ఎలా సహాయం చేయగలను?')}</p>
@@ -77,7 +77,7 @@ export function ChatLauncher() {
               onClick={() => navigate('/individual/assistant')}
               className="min-h-11 cursor-pointer text-base font-bold text-forest underline"
             >
-              {t('Open full Ask AI', 'పూర్తి Ask AI తెరువు')}
+              {t('Open full Ask BIMA', 'పూర్తి Ask BIMA తెరువు')}
             </button>
           </div>
         </div>
@@ -86,11 +86,11 @@ export function ChatLauncher() {
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        aria-label={open ? t('Close Ask AI menu', 'Ask AI మెనూ మూసివేయి') : t('Open Ask AI menu', 'Ask AI మెనూ తెరువు')}
+        aria-label={open ? t('Close Ask BIMA menu', 'Ask BIMA మెనూ మూసివేయి') : t('Open Ask BIMA menu', 'Ask BIMA మెనూ తెరువు')}
         className="inline-flex min-h-14 cursor-pointer items-center gap-2 rounded-full bg-forest px-5 text-base font-bold text-white shadow-[0_12px_28px_-10px_rgb(21_35_30_/_0.7)] transition hover:bg-forest/95"
       >
-        {open ? <X className="h-6 w-6" aria-hidden /> : <MessageCircle className="h-6 w-6" aria-hidden />}
-        {t('Ask AI', 'Ask AI')}
+        {open ? <X className="h-6 w-6" aria-hidden /> : <MessageCircleQuestion className="h-6 w-6" aria-hidden />}
+        {t('Ask BIMA', 'Ask BIMA')}
       </button>
     </div>
   )
