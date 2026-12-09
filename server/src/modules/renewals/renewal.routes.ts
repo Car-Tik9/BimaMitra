@@ -7,7 +7,7 @@ renewalRemindersRouter.use(authenticate)
 renewalRemindersRouter.get('/', controller.listAll)
 renewalRemindersRouter.get('/upcoming', controller.listUpcoming)
 renewalRemindersRouter.get('/expired', controller.listExpired)
-renewalRemindersRouter.get('/families/:familyId', controller.listFamilyRenewals)
+renewalRemindersRouter.get('/individuals/:individualId', controller.listIndividualRenewals)
 
 export const notificationsRouter = Router()
 notificationsRouter.use(authenticate)

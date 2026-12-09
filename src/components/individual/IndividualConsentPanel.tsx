@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { familyConsentService } from '@/fieldWorker/FieldWorkerService'
+import { individualConsentService } from '@/fieldWorker/FieldWorkerService'
 import { useLanguage } from '@/i18n/LanguageProvider'
 
 type ConsentItem = {
@@ -13,7 +13,7 @@ type ConsentItem = {
 
 type WorkerOption = { id: string; fullName: string; workerId: string | null }
 
-export function FamilyConsentPanel({ familyId }: { familyId: string }) {
+export function IndividualConsentPanel({ individualId }: { individualId: string }) {
   const { messages } = useLanguage()
   const fw = messages.fieldWorker
   const [items, setItems] = useState<ConsentItem[]>([])
@@ -23,7 +23,7 @@ export function FamilyConsentPanel({ familyId }: { familyId: string }) {
   const [busy, setBusy] = useState(false)
 
   async function load() {
-    const result = await familyConsentService.list(familyId)
+    const result = await individualConsentService.list(individualId)
     if (!result.ok) {
       setError(result.message || fw.loadError)
       return
@@ -38,12 +38,12 @@ export function FamilyConsentPanel({ familyId }: { familyId: string }) {
   useEffect(() => {
     void load()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- load on family change
-  }, [familyId])
+  }, [individualId])
 
   async function grant() {
     if (!selectedWorker) return
     setBusy(true)
-    const result = await familyConsentService.grant(familyId, selectedWorker)
+    const result = await individualConsentService.grant(individualId, selectedWorker)
     setBusy(false)
     if (!result.ok) {
       setError(result.message || fw.loadError)
@@ -54,7 +54,7 @@ export function FamilyConsentPanel({ familyId }: { familyId: string }) {
 
   async function revoke(consentId: string) {
     setBusy(true)
-    const result = await familyConsentService.revoke(familyId, consentId)
+    const result = await individualConsentService.revoke(individualId, consentId)
     setBusy(false)
     if (!result.ok) {
       setError(result.message || fw.loadError)

@@ -38,8 +38,8 @@ export const renewalService = {
   expired() {
     return apiJson<{ items: RenewalListResponse['items'] }>('/renewal-reminders/expired')
   },
-  familyForWorker(familyId: string) {
-    return apiJson<RenewalListResponse>(`/renewal-reminders/families/${familyId}`)
+  individualForWorker(individualId: string) {
+    return apiJson<RenewalListResponse>(`/renewal-reminders/individuals/${individualId}`)
   },
 }
 

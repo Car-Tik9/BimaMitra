@@ -3,10 +3,11 @@ import multer from 'multer'
 import { env } from '../../config/env.js'
 import { AppError } from '../../lib/errors.js'
 import { authenticate } from '../../middleware/authenticate.js'
+import { requireActiveAccount } from '../../middleware/requireActiveAccount.js'
 import { requireRole } from '../../middleware/requireRole.js'
 import { ALLOWED_POLICY_MIME_TYPES } from '../policies/policy.constants.js'
 import * as policyService from '../policies/policy.service.js'
-import { assertWorkerCanAccessFamily, writeAudit } from './access.service.js'
+import { assertWorkerCanAccessIndividual, writeAudit } from './access.service.js'
 import * as controller from './field-worker.controller.js'
 
 const upload = multer({
@@ -23,33 +24,33 @@ const upload = multer({
 
 export const fieldWorkerRouter = Router()
 
-fieldWorkerRouter.use(authenticate, requireRole('FIELD_WORKER'))
+fieldWorkerRouter.use(authenticate, requireActiveAccount, requireRole('FIELD_WORKER'))
 
 fieldWorkerRouter.get('/dashboard', controller.dashboard)
-fieldWorkerRouter.get('/families', controller.families)
-fieldWorkerRouter.post('/families/check-mobile', controller.checkFamilyMobile)
-fieldWorkerRouter.post('/families/register/start', controller.startAssistedRegistration)
-fieldWorkerRouter.post('/families/register/verify', controller.verifyAssistedRegistration)
-fieldWorkerRouter.post('/families/access-request/start', controller.startAssistedAccess)
-fieldWorkerRouter.post('/families/access-request/verify', controller.verifyAssistedAccess)
-fieldWorkerRouter.get('/families/:familyId', controller.familyProfile)
+fieldWorkerRouter.get('/individuals', controller.families)
+fieldWorkerRouter.post('/individuals/check-mobile', controller.checkIndividualMobile)
+fieldWorkerRouter.post('/individuals/register/start', controller.startAssistedRegistration)
+fieldWorkerRouter.post('/individuals/register/verify', controller.verifyAssistedRegistration)
+fieldWorkerRouter.post('/individuals/access-request/start', controller.startAssistedAccess)
+fieldWorkerRouter.post('/individuals/access-request/verify', controller.verifyAssistedAccess)
+fieldWorkerRouter.get('/individuals/:individualId', controller.familyProfile)
 fieldWorkerRouter.post(
-  '/families/:familyId/policies',
+  '/individuals/:individualId/policies',
   upload.single('document'),
   async (req, res, next) => {
     try {
       if (!req.user) throw new AppError('unauthorized', 'Please sign in again.', 401)
-      const familyId = String(req.params.familyId)
-      await assertWorkerCanAccessFamily(req.user.id, familyId)
+      const individualId = String(req.params.individualId)
+      await assertWorkerCanAccessIndividual(req.user.id, individualId)
       const policy = await policyService.createPolicy({
-        userId: familyId,
+        userId: individualId,
         body: req.body,
         file: req.file,
         assistedByWorkerId: req.user.id,
         fieldSource: 'FIELD_WORKER',
       })
       await writeAudit({
-        familyId,
+        individualId,
         fieldWorkerId: req.user.id,
         actionType: 'POLICY_ASSISTED_CREATE',
         entityType: 'PolicyDocument',
@@ -69,9 +70,9 @@ fieldWorkerRouter.post('/follow-ups', controller.createFollowUp)
 fieldWorkerRouter.get('/follow-ups', controller.listFollowUps)
 fieldWorkerRouter.put('/follow-ups/:id', controller.updateFollowUp)
 
-export const familyConsentRouter = Router()
+export const individualConsentRouter = Router()
 
-familyConsentRouter.use(authenticate, requireRole('FAMILY'))
-familyConsentRouter.get('/:familyId/access-consent', controller.listConsents)
-familyConsentRouter.post('/:familyId/access-consent', controller.grantFamilyConsent)
-familyConsentRouter.post('/:familyId/access-consent/:consentId/revoke', controller.revokeFamilyConsent)
+individualConsentRouter.use(authenticate, requireRole('INDIVIDUAL'))
+individualConsentRouter.get('/:individualId/access-consent', controller.listConsents)
+individualConsentRouter.post('/:individualId/access-consent', controller.grantFamilyConsent)
+individualConsentRouter.post('/:individualId/access-consent/:consentId/revoke', controller.revokeFamilyConsent)

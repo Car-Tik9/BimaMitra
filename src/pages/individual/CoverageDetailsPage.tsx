@@ -15,7 +15,7 @@ import type { PolicyDocument } from '@/policies/types'
 
 export function CoverageDetailsPage() {
   return (
-    <RoleGuard role="family">
+    <RoleGuard role="individual">
       <CoverageDetails />
     </RoleGuard>
   )
@@ -219,7 +219,7 @@ function CoverageDetails() {
 
         <p className="mt-8">
             <Link
-              to="/family?section=policies"
+              to="/individual/dashboard?section=policies"
               className="text-lg font-semibold text-forest underline decoration-2 underline-offset-4"
             >
               {copy.backCoverage}

@@ -7,8 +7,8 @@ export const usersRouter = Router()
 
 usersRouter.get('/me', authenticate, controller.me)
 
-usersRouter.get('/family-only', authenticate, requireRole('FAMILY'), (_req, res) => {
-  res.json({ ok: true, scope: 'FAMILY' })
+usersRouter.get('/individual-only', authenticate, requireRole('INDIVIDUAL'), (_req, res) => {
+  res.json({ ok: true, scope: 'INDIVIDUAL' })
 })
 
 usersRouter.get('/field-worker-only', authenticate, requireRole('FIELD_WORKER'), (_req, res) => {

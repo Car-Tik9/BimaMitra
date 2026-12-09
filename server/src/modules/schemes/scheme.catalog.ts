@@ -96,7 +96,7 @@ const schemes: SchemeRecord[] = [
     ],
     importantNotes: [
       {
-        en: 'Keep nominee details updated so the family can claim easily.',
+        en: 'Keep nominee details updated so the individual can claim easily.',
         te: 'కుటుంబం సులభంగా క్లెయిమ్ చేయడానికి నామినీ వివరాలు నవీకరించి ఉంచండి.',
       },
     ],

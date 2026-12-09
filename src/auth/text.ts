@@ -14,8 +14,10 @@ export function authErrorMessage(code: AuthErrorCode, auth: Messages['auth'], me
       return auth.errors.otp
     case 'expired-otp':
       return auth.errors.expired
-    case 'unknown-family':
-      return auth.errors.unknownFamily
+    case 'unknown-individual':
+      return auth.errors.unknownIndividual
+    case 'account-inactive':
+      return auth.errors.accountInactive
     case 'already-registered':
       return auth.errors.alreadyRegistered
     case 'invalid-worker-id':

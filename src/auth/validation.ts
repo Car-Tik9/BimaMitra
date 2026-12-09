@@ -1,4 +1,4 @@
-import type { FamilyRegistration, PreferredLanguageCode } from '@/auth/types'
+import type { IndividualRegistration, PreferredLanguageCode } from '@/auth/types'
 import { INDIAN_STATES } from '@/auth/states'
 
 export function normalizeMobile(value: string) {
@@ -31,7 +31,7 @@ export function isPreferredLanguage(value: string): value is PreferredLanguageCo
   return value === 'en' || value === 'te' || value === 'hi'
 }
 
-export function validateFamilyRegistration(input: FamilyRegistration) {
+export function validateIndividualRegistration(input: IndividualRegistration) {
   if (!isPersonName(input.name)) return 'invalid-name' as const
   if (!isIndianMobile(input.mobile)) return 'invalid-mobile' as const
   if (!INDIAN_STATES.some((state) => state.value === input.state)) return 'invalid-state' as const

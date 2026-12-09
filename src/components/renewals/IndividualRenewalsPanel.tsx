@@ -5,7 +5,7 @@ import { renewalService } from '@/renewals/RenewalService'
 import type { RenewalCard } from '@/renewals/types'
 import { useLanguage } from '@/i18n/LanguageProvider'
 
-export function FamilyRenewalsPanel({ limit }: { limit?: number }) {
+export function IndividualRenewalsPanel({ limit }: { limit?: number }) {
   const { messages } = useLanguage()
   const copy = messages.renewals
   const [items, setItems] = useState<RenewalCard[]>([])
@@ -53,7 +53,7 @@ export function FamilyRenewalsPanel({ limit }: { limit?: number }) {
           <RenewalPolicyCard key={item.policyId} item={item} />
         ))}
       </ul>
-      <Link to="/family/renewal-reminders" className="inline-flex min-h-11 items-center font-bold text-forest underline">
+      <Link to="/individual/renewal-reminders" className="inline-flex min-h-11 items-center font-bold text-forest underline">
         {copy.viewAll}
       </Link>
     </div>

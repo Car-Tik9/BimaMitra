@@ -15,7 +15,7 @@ import type { PolicyStatus } from '@/policies/types'
 
 export function PolicyEditPage() {
   return (
-    <RoleGuard role="family">
+    <RoleGuard role="individual">
       <PolicyEdit />
     </RoleGuard>
   )
@@ -69,7 +69,7 @@ function PolicyEdit() {
       return
     }
 
-    navigate(`/family/policies/${id}`, {
+    navigate(`/individual/policies/${id}`, {
       replace: true,
       state: { policiesRefresh: Date.now() },
     })
@@ -97,7 +97,7 @@ function PolicyEdit() {
                 onChange={setValues}
                 onSaveDraft={() => void save('DRAFT')}
                 onSaveConfirm={() => void save('CONFIRMED')}
-                onCancel={() => navigate(`/family/policies/${id}`)}
+                onCancel={() => navigate(`/individual/policies/${id}`)}
               />
             ) : formError ? (
               <p role="alert" className="text-base font-semibold text-saffron">
@@ -108,7 +108,7 @@ function PolicyEdit() {
 
           <p className="mt-8">
             <Link
-              to="/family"
+              to="/individual/dashboard"
               className="text-lg font-semibold text-forest underline decoration-2 underline-offset-4"
             >
               {copy.backDashboard}

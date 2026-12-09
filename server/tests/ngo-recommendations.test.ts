@@ -16,7 +16,7 @@ const app = createApp()
 async function familyToken(mobile: string, fullName: string) {
   const otpRequest = await request(app).post('/api/v1/auth/otp/request').send({
     mobile,
-    role: 'FAMILY',
+    role: 'INDIVIDUAL',
   })
   const verify = await request(app).post('/api/v1/auth/otp/verify').send({
     challengeId: otpRequest.body.challengeId,
@@ -140,7 +140,7 @@ describe('NGO recommendation ranking helpers', () => {
 
 describe('NGO recommendations API', () => {
   let familyAccess = ''
-  let familyId = ''
+  let individualId = ''
   let otherAccess = ''
   let workerAccess = ''
   let workerId = ''
@@ -148,9 +148,9 @@ describe('NGO recommendations API', () => {
   beforeAll(async () => {
     const family = await familyToken(`93${String(Date.now()).slice(-8)}`, 'NGO Family')
     familyAccess = family.token
-    familyId = family.userId
+    individualId = family.userId
     await prisma.user.update({
-      where: { id: familyId },
+      where: { id: individualId },
       data: { stateName: 'Telangana', district: 'Nalgonda', village: 'Kodur' },
     })
 
@@ -180,22 +180,39 @@ describe('NGO recommendations API', () => {
     workerId = worker.id
     workerAccess = await workerToken('9876543210')
 
-    await prisma.familyWorkerAssignment.upsert({
-      where: {
-        familyId_fieldWorkerId: { familyId, fieldWorkerId: workerId },
-      },
-      update: { status: 'ACTIVE' },
-      create: { familyId, fieldWorkerId: workerId, status: 'ACTIVE' },
+    await prisma.individualFieldWorkerAssignment.updateMany({
+      where: { individualId, status: 'ACTIVE' },
+      data: { status: 'INACTIVE', endedAt: new Date() },
     })
-    await prisma.familyAccessConsent.updateMany({
-      where: { familyId, fieldWorkerId: workerId, status: 'ACTIVE' },
+    const existingAssignment = await prisma.individualFieldWorkerAssignment.findFirst({
+      where: { individualId, fieldWorkerId: workerId },
+      orderBy: { assignedAt: 'desc' },
+    })
+    if (existingAssignment) {
+      await prisma.individualFieldWorkerAssignment.update({
+        where: { id: existingAssignment.id },
+        data: { status: 'ACTIVE', endedAt: null, assignedAt: new Date() },
+      })
+    } else {
+      await prisma.individualFieldWorkerAssignment.create({
+        data: {
+          individualId,
+          fieldWorkerId: workerId,
+          assignedBy: workerId,
+          assignmentType: 'ASSISTED_REGISTRATION',
+          status: 'ACTIVE',
+        },
+      })
+    }
+    await prisma.individualAccessConsent.updateMany({
+      where: { individualId, fieldWorkerId: workerId, status: 'ACTIVE' },
       data: { status: 'REVOKED', revokedAt: new Date() },
     })
     const expiresAt = new Date()
     expiresAt.setDate(expiresAt.getDate() + 30)
-    await prisma.familyAccessConsent.create({
+    await prisma.individualAccessConsent.create({
       data: {
-        familyId,
+        individualId,
         fieldWorkerId: workerId,
         consentPurpose: 'CLAIM_PREPARATION',
         status: 'ACTIVE',
@@ -325,27 +342,27 @@ describe('NGO recommendations API', () => {
   it('allows field workers only with authorised family access', async () => {
     const allowed = await request(app)
       .get('/api/v1/ngos/recommendations')
-      .query({ claimType: 'CROP_LOSS', familyId })
+      .query({ claimType: 'CROP_LOSS', individualId })
       .set('Authorization', `Bearer ${workerAccess}`)
     expect(allowed.status).toBe(200)
     expect(allowed.body.location.district).toBe('Nalgonda')
 
-    await prisma.familyAccessConsent.updateMany({
-      where: { familyId, fieldWorkerId: workerId, status: 'ACTIVE' },
+    await prisma.individualAccessConsent.updateMany({
+      where: { individualId, fieldWorkerId: workerId, status: 'ACTIVE' },
       data: { status: 'REVOKED', revokedAt: new Date() },
     })
 
     const denied = await request(app)
       .get('/api/v1/ngos/recommendations')
-      .query({ claimType: 'CROP_LOSS', familyId })
+      .query({ claimType: 'CROP_LOSS', individualId })
       .set('Authorization', `Bearer ${workerAccess}`)
     expect(denied.status).toBe(403)
 
     const expiresAt = new Date()
     expiresAt.setDate(expiresAt.getDate() + 30)
-    await prisma.familyAccessConsent.create({
+    await prisma.individualAccessConsent.create({
       data: {
-        familyId,
+        individualId,
         fieldWorkerId: workerId,
         consentPurpose: 'CLAIM_PREPARATION',
         status: 'ACTIVE',

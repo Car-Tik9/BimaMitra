@@ -16,23 +16,24 @@ import { RoleGuard } from '@/components/auth/RoleGuard'
 import { DashboardNav, type DashboardNavItem, type DashboardSectionId } from '@/components/dashboard/DashboardNav'
 import { DashboardSectionCard } from '@/components/dashboard/DashboardSectionCard'
 import { PolicyCoveragePanel } from '@/components/dashboard/PolicyCoveragePanel'
-import { FamilyClaimsPanel } from '@/components/family/FamilyClaimsPanel'
-import { FamilyConsentPanel } from '@/components/family/FamilyConsentPanel'
-import { FamilyRenewalsPanel } from '@/components/renewals/FamilyRenewalsPanel'
+import { IndividualClaimsPanel } from '@/components/individual/IndividualClaimsPanel'
+import { IndividualConsentPanel } from '@/components/individual/IndividualConsentPanel'
+import { MyFieldWorkerPanel } from '@/components/individual/MyFieldWorkerPanel'
+import { IndividualRenewalsPanel } from '@/components/renewals/IndividualRenewalsPanel'
 import { PageContainer } from '@/components/PageContainer'
 import { useLanguage } from '@/i18n/LanguageProvider'
 import { policyService } from '@/policies/PolicyService'
 import type { PolicyDocument } from '@/policies/types'
 
-export function FamilyHomePage() {
+export function IndividualHomePage() {
   return (
-    <RoleGuard role="family">
-      <FamilyDashboard />
+    <RoleGuard role="individual">
+      <IndividualDashboard />
     </RoleGuard>
   )
 }
 
-function FamilyDashboard() {
+function IndividualDashboard() {
   const { messages } = useLanguage()
   const { session, setSession, ready } = useAuth()
   const navigate = useNavigate()
@@ -85,7 +86,7 @@ function FamilyDashboard() {
   }, [])
 
   useEffect(() => {
-    if (!ready || !session || session.role !== 'family') return
+    if (!ready || !session || session.role !== 'individual') return
     void loadPolicies()
   }, [ready, session, loadPolicies, location.state])
 
@@ -99,7 +100,7 @@ function FamilyDashboard() {
     )
   }
 
-  if (!session || session.role !== 'family') return null
+  if (!session || session.role !== 'individual') return null
 
   const navItems: DashboardNavItem[] = [
     { id: 'overview', label: dash.overview, icon: LayoutDashboard },
@@ -110,7 +111,7 @@ function FamilyDashboard() {
   ]
 
   function goToUpload() {
-    navigate('/family/policies/new')
+    navigate('/individual/policies/new')
   }
 
   function policiesContent() {
@@ -162,12 +163,18 @@ function FamilyDashboard() {
 
               <div className="grid gap-4 lg:grid-cols-2">
                 <DashboardSectionCard icon={CalendarClock} title={dash.renewalsTitle}>
-                  <FamilyRenewalsPanel limit={3} />
+                  <IndividualRenewalsPanel limit={3} />
                 </DashboardSectionCard>
                 <DashboardSectionCard icon={FileText} title={dash.claimsTitle}>
-                  <FamilyClaimsPanel />
+                  <IndividualClaimsPanel />
                 </DashboardSectionCard>
               </div>
+
+              {session.userId ? (
+                <DashboardSectionCard icon={HandHelping} title={messages.myFieldWorker.title}>
+                  <MyFieldWorkerPanel individualId={session.userId} />
+                </DashboardSectionCard>
+              ) : null}
             </>
           ) : null}
 
@@ -192,13 +199,13 @@ function FamilyDashboard() {
 
           {section === 'renewals' ? (
             <DashboardSectionCard icon={CalendarClock} title={dash.renewalsTitle}>
-              <FamilyRenewalsPanel />
+              <IndividualRenewalsPanel />
             </DashboardSectionCard>
           ) : null}
 
           {section === 'claims' ? (
             <DashboardSectionCard icon={FileText} title={dash.claimsTitle}>
-              <FamilyClaimsPanel />
+              <IndividualClaimsPanel />
             </DashboardSectionCard>
           ) : null}
 
@@ -208,8 +215,13 @@ function FamilyDashboard() {
                 <p className="text-base leading-relaxed text-muted">{dash.helpBody}</p>
               </DashboardSectionCard>
               {session.userId ? (
+                <DashboardSectionCard icon={HandHelping} title={messages.myFieldWorker.title}>
+                  <MyFieldWorkerPanel individualId={session.userId} />
+                </DashboardSectionCard>
+              ) : null}
+              {session.userId ? (
                 <DashboardSectionCard icon={HandHelping} title={messages.fieldWorker.workerAccess}>
-                  <FamilyConsentPanel familyId={session.userId} />
+                  <IndividualConsentPanel individualId={session.userId} />
                 </DashboardSectionCard>
               ) : null}
             </>

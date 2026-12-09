@@ -9,7 +9,7 @@ const app = createApp()
 async function familyToken(mobile: string, fullName: string) {
   const otpRequest = await request(app).post('/api/v1/auth/otp/request').send({
     mobile,
-    role: 'FAMILY',
+    role: 'INDIVIDUAL',
   })
   expect(otpRequest.status).toBe(200)
 
@@ -67,11 +67,11 @@ describe('policy document APIs', () => {
   beforeAll(async () => {
     await prisma.user.upsert({
       where: { mobile: '9988776655' },
-      update: { role: 'FAMILY', authorised: true, fullName: 'Anita Devi' },
+      update: { role: 'INDIVIDUAL', authorised: true, fullName: 'Anita Devi' },
       create: {
         mobile: '9988776655',
         fullName: 'Anita Devi',
-        role: 'FAMILY',
+        role: 'INDIVIDUAL',
         authorised: true,
         preferredLanguage: 'TE',
       },
@@ -130,7 +130,7 @@ describe('policy document APIs', () => {
     expect(created.body.status).toBe('CONFIRMED')
     expect(created.body.hasDocument).toBe(true)
     expect(created.body.originalFilename).toBe('health-card.png')
-    expect(created.body.categoryDetails.coverageType).toBe('FAMILY')
+    expect(created.body.categoryDetails.coverageType).toBe('INDIVIDUAL')
 
     const updated = await request(app)
       .put(`/api/v1/policies/${created.body.id}`)

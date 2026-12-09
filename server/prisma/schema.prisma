@@ -8,8 +8,16 @@ datasource db {
 }
 
 enum Role {
-  FAMILY
+  INDIVIDUAL
   FIELD_WORKER
+  ADMIN
+}
+
+enum AccountStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
 }
 
 enum PreferredLanguage {
@@ -19,9 +27,15 @@ enum PreferredLanguage {
 }
 
 enum OtpPurpose {
+  LOGIN
+  INDIVIDUAL_REGISTER
+  ASSISTED_INDIVIDUAL_REGISTER
+  ASSISTED_INDIVIDUAL_ACCESS
+  // Legacy values retained for historical OTP rows; not issued by new auth.
   FAMILY_LOGIN
   FAMILY_REGISTER
   WORKER_LOGIN
+  ADMIN_LOGIN
   ASSISTED_FAMILY_REGISTER
   ASSISTED_FAMILY_ACCESS
 }
@@ -91,6 +105,12 @@ enum AssignmentStatus {
   INACTIVE
 }
 
+enum AssignmentType {
+  ASSISTED_REGISTRATION
+  GEOGRAPHICAL
+  MANUAL
+}
+
 enum ConsentStatus {
   ACTIVE
   REVOKED
@@ -105,11 +125,13 @@ enum ConsentPurpose {
 }
 
 enum AssistanceType {
-  FIND_FAMILY
+  FIND_INDIVIDUAL
   POLICY_MANAGEMENT
   CLAIM_PREPARATION
   FOLLOW_UP
   OTHER
+  // Legacy
+  FIND_FAMILY
 }
 
 enum AssistanceStatus {
@@ -131,9 +153,11 @@ enum ClaimPreparationStatus {
   DRAFT
   IN_PROGRESS
   DOCUMENTS_PENDING
-  READY_FOR_FAMILY_REVIEW
+  READY_FOR_INDIVIDUAL_REVIEW
   READY_FOR_EXTERNAL_SUBMISSION
   CLOSED
+  // Legacy
+  READY_FOR_FAMILY_REVIEW
 }
 
 enum ChecklistItemStatus {
@@ -195,6 +219,7 @@ model User {
   notifications             Notification[]           @relation("UserNotifications")
 
   @@index([createdByFieldWorkerId])
+  @@index([role, accountStatus])
   @@map("users")
 }
 
@@ -265,7 +290,7 @@ model PolicyDocument {
 model PolicyReminder {
   id                    String         @id @default(uuid())
   policyId              String
-  familyId              String
+  individualId          String
   reminderType          ReminderType
   scheduledDate         DateTime       @db.Date
   status                ReminderStatus @default(PENDING)
@@ -274,12 +299,12 @@ model PolicyReminder {
   createdAt             DateTime       @default(now())
   updatedAt             DateTime       @updatedAt
   policy                PolicyDocument @relation(fields: [policyId], references: [id], onDelete: Cascade)
-  family                User           @relation("FamilyReminders", fields: [familyId], references: [id], onDelete: Cascade)
+  individual            User           @relation("IndividualReminders", fields: [individualId], references: [id], onDelete: Cascade)
   notification          Notification?
 
   @@unique([policyId, reminderType])
   @@index([status, scheduledDate])
-  @@index([familyId, scheduledDate])
+  @@index([individualId, scheduledDate])
   @@map("policy_reminders")
 }
 
@@ -303,36 +328,60 @@ model Notification {
   @@map("notifications")
 }
 
-model FamilyWorkerAssignment {
-  id            String           @id @default(uuid())
-  familyId      String
-  fieldWorkerId String
-  assignedAt    DateTime         @default(now())
-  status        AssignmentStatus @default(ACTIVE)
-  family        User             @relation("FamilyAssignments", fields: [familyId], references: [id], onDelete: Cascade)
-  fieldWorker   User             @relation("WorkerAssignments", fields: [fieldWorkerId], references: [id], onDelete: Cascade)
+model IndividualFieldWorkerAssignment {
+  id             String           @id @default(uuid())
+  individualId   String
+  fieldWorkerId  String
+  assignedBy     String?
+  assignmentType AssignmentType   @default(ASSISTED_REGISTRATION)
+  status         AssignmentStatus @default(ACTIVE)
+  assignedAt     DateTime         @default(now())
+  endedAt        DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  individual     User             @relation("IndividualAssignments", fields: [individualId], references: [id], onDelete: Cascade)
+  fieldWorker    User             @relation("WorkerAssignments", fields: [fieldWorkerId], references: [id], onDelete: Cascade)
+  assignedByUser User?            @relation("AssignmentCreator", fields: [assignedBy], references: [id], onDelete: SetNull)
 
-  @@unique([familyId, fieldWorkerId])
   @@index([fieldWorkerId, status])
-  @@index([familyId, status])
-  @@map("family_worker_assignments")
+  @@index([individualId, status])
+  @@index([assignedBy])
+  @@index([assignmentType, status])
+  @@map("individual_field_worker_assignments")
 }
 
-model FamilyAccessConsent {
+model FieldWorkerServiceArea {
+  id            String   @id @default(uuid())
+  fieldWorkerId String
+  stateName     String
+  district      String?
+  mandal        String?
+  village       String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  fieldWorker   User     @relation("WorkerServiceAreas", fields: [fieldWorkerId], references: [id], onDelete: Cascade)
+
+  @@index([fieldWorkerId])
+  @@index([stateName, district])
+  @@index([stateName, district, village])
+  @@map("field_worker_service_areas")
+}
+
+model IndividualAccessConsent {
   id             String         @id @default(uuid())
-  familyId       String
+  individualId   String
   fieldWorkerId  String
   consentPurpose ConsentPurpose @default(GENERAL_ASSISTANCE)
   grantedAt      DateTime       @default(now())
   expiresAt      DateTime
   revokedAt      DateTime?
   status         ConsentStatus  @default(ACTIVE)
-  family         User           @relation("FamilyConsents", fields: [familyId], references: [id], onDelete: Cascade)
+  individual     User           @relation("IndividualConsents", fields: [individualId], references: [id], onDelete: Cascade)
   fieldWorker    User           @relation("WorkerConsents", fields: [fieldWorkerId], references: [id], onDelete: Cascade)
 
-  @@index([familyId, fieldWorkerId, status])
+  @@index([individualId, fieldWorkerId, status])
   @@index([fieldWorkerId, status, expiresAt])
-  @@map("family_access_consents")
+  @@map("individual_access_consents")
 }
 
 model AssistanceSession {
@@ -351,7 +400,7 @@ model AssistanceSession {
   claimPreparations ClaimPreparation[]
 
   @@index([fieldWorkerId, status, lastActivityAt])
-  @@index([familyId, lastActivityAt])
+  @@index([individualId, lastActivityAt])
   @@map("assistance_sessions")
 }
 
@@ -434,23 +483,23 @@ model FollowUp {
   assistanceSession   AssistanceSession? @relation(fields: [assistanceSessionId], references: [id], onDelete: SetNull)
 
   @@index([fieldWorkerId, status, dueDate])
-  @@index([familyId, status])
+  @@index([individualId, status])
   @@map("follow_ups")
 }
 
 model AssistedActionAuditLog {
   id            String   @id @default(uuid())
-  familyId      String
+  individualId  String
   fieldWorkerId String
   actionType    String
   entityType    String
   entityId      String?
   metadata      Json     @default("{}")
   timestamp     DateTime @default(now())
-  family        User     @relation("FamilyAudit", fields: [familyId], references: [id], onDelete: Cascade)
+  individual    User     @relation("IndividualAudit", fields: [individualId], references: [id], onDelete: Cascade)
   fieldWorker   User     @relation("WorkerAudit", fields: [fieldWorkerId], references: [id], onDelete: Cascade)
 
-  @@index([familyId, timestamp])
+  @@index([individualId, timestamp])
   @@index([fieldWorkerId, timestamp])
   @@map("assisted_action_audit_logs")
 }

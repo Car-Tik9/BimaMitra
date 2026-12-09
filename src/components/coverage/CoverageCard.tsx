@@ -64,7 +64,7 @@ export function CoverageCard({ policy, scheme, busy = false, onDelete }: Coverag
           </span>
         </div>
         <Link
-          to={`/family/coverage/${policy.id}`}
+          to={`/individual/coverage/${policy.id}`}
           className="mt-2 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-control bg-forest px-4 text-base font-bold text-white"
         >
           {copy.viewCoverage}
@@ -72,7 +72,7 @@ export function CoverageCard({ policy, scheme, busy = false, onDelete }: Coverag
         </Link>
         <div className="flex flex-wrap gap-2">
           <Link
-            to={`/family/policies/${policy.id}/edit`}
+            to={`/individual/policies/${policy.id}/edit`}
             className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-control border border-line bg-ivory px-3 text-sm font-bold text-forest"
           >
             <Pencil className="h-4 w-4" aria-hidden />

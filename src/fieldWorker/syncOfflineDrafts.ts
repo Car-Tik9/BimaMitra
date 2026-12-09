@@ -32,7 +32,7 @@ async function syncOne(draft: OfflineDraft) {
   }
   if (draft.type === 'follow-up') {
     const payload = draft.payload as {
-      familyId: string
+      individualId: string
       assistanceSessionId?: string
       description: string
       dueDate: string
@@ -43,12 +43,12 @@ async function syncOne(draft: OfflineDraft) {
   }
   if (draft.type === 'assistance-note') {
     const payload = draft.payload as {
-      familyId: string
+      individualId: string
       assistanceType: string
       notes?: string
     }
     const result = await fieldWorkerService.startAssistance(
-      payload.familyId,
+      payload.individualId,
       payload.assistanceType,
       payload.notes,
     )

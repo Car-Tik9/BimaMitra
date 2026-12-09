@@ -1,6 +1,7 @@
+import type { Role } from '@prisma/client'
 import { prisma } from '../../db/prisma.js'
 import { AppError } from '../../lib/errors.js'
-import { assertWorkerCanAccessFamily } from '../field-worker/access.service.js'
+import { assertWorkerCanAccessIndividual } from '../field-worker/access.service.js'
 import {
   CLAIM_NGO_MAPPINGS,
   normaliseClaimType,
@@ -242,24 +243,27 @@ function buildServiceTags(row: DirectoryRow) {
 
 async function resolveFamilyContext(input: {
   actorUserId: string
-  actorRole: 'FAMILY' | 'FIELD_WORKER'
-  familyId?: string | null
+  actorRole: Role
+  individualId?: string | null
 }) {
-  if (input.actorRole === 'FAMILY') {
+  if (input.actorRole !== 'INDIVIDUAL' && input.actorRole !== 'FIELD_WORKER') {
+    throw new AppError('forbidden', 'NGO recommendations are available to families and field workers.', 403)
+  }
+  if (input.actorRole === 'INDIVIDUAL') {
     const family = await prisma.user.findUnique({ where: { id: input.actorUserId } })
-    if (!family || family.role !== 'FAMILY') {
-      throw new AppError('forbidden', 'Family access only.', 403)
+    if (!family || family.role !== 'INDIVIDUAL') {
+      throw new AppError('forbidden', 'Individual access only.', 403)
     }
     return family
   }
 
-  if (!input.familyId) {
-    throw new AppError('invalid-request', 'familyId is required for field workers.', 400)
+  if (!input.individualId) {
+    throw new AppError('invalid-request', 'individualId is required for field workers.', 400)
   }
-  await assertWorkerCanAccessFamily(input.actorUserId, input.familyId)
-  const family = await prisma.user.findUnique({ where: { id: input.familyId } })
-  if (!family || family.role !== 'FAMILY') {
-    throw new AppError('not-found', 'Family was not found.', 404)
+  await assertWorkerCanAccessIndividual(input.actorUserId, input.individualId)
+  const family = await prisma.user.findUnique({ where: { id: input.individualId } })
+  if (!family || family.role !== 'INDIVIDUAL') {
+    throw new AppError('not-found', 'Individual was not found.', 404)
   }
   return family
 }
@@ -361,9 +365,9 @@ function sortScored(
 
 export async function recommendNgos(input: {
   actorUserId: string
-  actorRole: 'FAMILY' | 'FIELD_WORKER'
+  actorRole: Role
   claimType: string
-  familyId?: string | null
+  individualId?: string | null
   limit?: number
   offset?: number
 }) {

@@ -17,25 +17,9 @@ export async function verifyOtp(req: Request, res: Response, next: NextFunction)
   }
 }
 
-export async function registerFamily(req: Request, res: Response, next: NextFunction) {
+export async function registerIndividual(req: Request, res: Response, next: NextFunction) {
   try {
-    res.status(201).json(await authService.registerFamily(req.body))
-  } catch (error) {
-    next(error)
-  }
-}
-
-export async function familyLogin(req: Request, res: Response, next: NextFunction) {
-  try {
-    res.json(await authService.familyLogin(req.body))
-  } catch (error) {
-    next(error)
-  }
-}
-
-export async function fieldWorkerLogin(req: Request, res: Response, next: NextFunction) {
-  try {
-    res.json(await authService.fieldWorkerLogin(req.body))
+    res.status(201).json(await authService.registerIndividual(req.body))
   } catch (error) {
     next(error)
   }
