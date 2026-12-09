@@ -95,6 +95,7 @@ node shared/engine/demo.ts    # terminal demo of the engine (add "te" for Telugu
 ```
 POST /agent/chat  { "message": "...", "profile": {...}, "lang": "en", "policies": [...] }  →  { facts: [...], mode, ms, answer: { text, sources } | null }
 POST /agent/plan  { "profile": {...} }                    →  LifePlan
+POST /agent/policy-ask { question, policyLabel, details, passages } →  { text, sources }   (Chandan: answers about one saved policy)
 GET  /agent/health                                        →  { model, llm: true|false }
 ```
 
@@ -159,6 +160,7 @@ The app says "you can apply / you are likely covered", never "approved". Sources
 
 | Commit | What changed |
 |---|---|
+| `be98582` | Merged Chandan's `feature/ai-policy-assist`: chat answers questions across a family's saved policies, and `/agent/policy-ask` lets Qwen answer from a policy's own uploaded text (`agent/policyAnswer.ts`, `src/ai/policyChat.ts`, `/family/assistant`). One conflict in `agent/server.ts` (imports) resolved keeping both his route and the directory refresh. Checks: 40 engine/agent + 28 frontend tests, type check, build |
 | `a156915` · `774fa85` | Merged `main`: Pawan's directory (448 entries: 64 schemes + 384 NGOs, `server/data/support-directory.json`, 3 migrations) and Karthik's NGO recommendations on the claim screen (`/api/v1/ngos`, `NgoRecommendationsPanel`). `server/.env` removed from tracking on this branch (still tracked on `main`). Checks: 36 engine + 18 frontend + 3 data tests, both type checks, build |
 | `1f7f7f5` | Neon scheme & NGO directory (105 entries, read-only) added to the agent's search; re-checked every 10 min, rebuilt when it changes. Questions about our 8 schemes use verified facts only. Startup ~2 min while embedding |
 | `aed0c65` | Merged Chandan's `feature/ai-policy-assist`: corner chat button on family pages and `/family/assistant` (no-insurance scheme finder, 6 health/protection schemes in `src/schemes/governmentSchemes.ts`). All checks pass (36 engine + 18 frontend tests, build) |
