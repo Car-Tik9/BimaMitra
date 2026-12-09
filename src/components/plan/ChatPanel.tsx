@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Check, LoaderCircle, Send, Volume2, X } from 'lucide-react'
 import { applyFields, buildLifePlan } from '@engine/index.ts'
 import type { AnswerOption, Facts, Lang, LifePlan, Profile, Text } from '@engine/contracts.ts'
-import type { ExtractedFact } from '@engine/extract.ts'
+import { factsToPatch, type ExtractedFact } from '@engine/extract.ts'
 import { composeReply, greeting } from '@engine/reply.ts'
 import { proposeFacts, type ProposeResult } from '@/agent/agentClient'
 import { cn } from '@/lib/cn'
@@ -87,7 +87,7 @@ export function ChatPanel({ profile, plan, lang, onProfile }: Props) {
   }
 
   function confirm(messageId: number, facts: ExtractedFact[]) {
-    const patch = Object.fromEntries(facts.filter((f) => !unticked.has(f.field)).map((f) => [f.field, f.value])) as Partial<Facts>
+    const patch = factsToPatch(facts.filter((f) => !unticked.has(f.field)), profile.facts)
     setMessages((m) => m.map((msg) => (msg.id === messageId && msg.role === 'confirm' ? { ...msg, done: true } : msg)))
     if (Object.keys(patch).length) apply(patch)
   }
@@ -163,7 +163,7 @@ export function ChatPanel({ profile, plan, lang, onProfile }: Props) {
                       >
                         {on ? <Check className="h-4 w-4 shrink-0 text-forest" aria-hidden /> : <X className="h-4 w-4 shrink-0" aria-hidden />}
                         <span className="min-w-0">
-                          <span className="block font-semibold">{t(fact.label)}</span>
+                          <span className="block font-semibold">{fact.add ? (lang === "te" ? "అదనంగా " : "Add ") : ""}{t(fact.label)}</span>
                           <span className="block text-sm text-muted">“{fact.quote}”</span>
                         </span>
                       </button>

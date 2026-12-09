@@ -64,7 +64,7 @@ Points to say: the AI never decides eligibility; every fact is confirmed by the 
 
 ```bash
 npm run dev                   # development server (no offline support)
-npm run test:engine           # engine + extraction tests (31)
+npm run test:engine           # engine + extraction tests (32)
 node shared/engine/demo.ts    # terminal demo of the engine (add "te" for Telugu)
 ```
 
@@ -140,7 +140,8 @@ The app says "you can apply / you are likely covered", never "approved". Sources
 
 | Commit | What changed |
 |---|---|
-| *(this commit)* | Saved policies count as existing cover (`shared/engine/existingCover.ts`); risks use real cover, new accident-cover risk; 31 tests |
+| *(this commit)* | "We also have 2 goats" adds to the known animal count (English and Telugu); 32 tests |
+| `f4a4431` | Saved policies count as existing cover (`shared/engine/existingCover.ts`); risks use real cover, new accident-cover risk; 31 tests |
 | `646603b` | Scheme rules checked against official sources; age 70 handled exactly (PMSBY to 70, PM-JAY from 70); "what to confirm" note on every scheme card; 29 tests |
 | `2b382f7` | Chat agent (`agent/`), grounded fact extraction (en/te), chat with confirmations on `/plan`, offline support, lazy-loaded pages, demo script |
 | `cd3db33` | This README |

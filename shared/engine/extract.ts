@@ -19,6 +19,8 @@ export type ExtractedFact = {
   quote: string
   from: 'rules' | 'llm'
   label: Text
+  /** "We also have 2 goats": add to the number already known instead of replacing it. */
+  add?: boolean
 }
 
 export type LlmFact = { field: string; value: unknown; quote: string }
@@ -124,6 +126,8 @@ export function labelFor(field: FactKey, value: unknown): Text {
   return { en: `${node.label.en}: ${shown('en')}`, te: `${node.label.te}: ${shown('te')}` }
 }
 
+const ADDITIVE = /\b(also|more|another|extra|additional|too)\b|ఇంకా|మరో|కూడా/i
+
 /** Keyword-rule facts. Offline, instant, conservative. */
 export function extractByRules(message: string): ExtractedFact[] {
   const found = new Map<FactKey, ExtractedFact>()
@@ -132,7 +136,8 @@ export function extractByRules(message: string): ExtractedFact[] {
       if (found.has(rule.field)) continue
       const value = rule.test(clause)
       if (value !== undefined) {
-        found.set(rule.field, { field: rule.field, value, quote: clause, from: 'rules', label: labelFor(rule.field, value) })
+        const add = rule.field === 'livestockCount' && ADDITIVE.test(clause) ? true : undefined
+        found.set(rule.field, { field: rule.field, value, quote: clause, from: 'rules', label: labelFor(rule.field, value), add })
       }
     }
   }
@@ -190,8 +195,19 @@ export function mergeFacts(message: string, llm: readonly LlmFact[]): ExtractedF
     if ((field === 'age' || field === 'landAcres' || field === 'livestockCount') && !HAS_NUMBER.test(f.quote)) continue
     // Small models flip negatives ("ఖాతా లేదు" → has account). A negated quote means "no".
     if ((field === 'bankAccount' || field === 'taxPayer') && NEGATION.test(f.quote)) value = false
-    byField.set(field, { field, value, quote: f.quote, from: 'llm', label: labelFor(field, value) })
+    const add = field === 'livestockCount' && ADDITIVE.test(f.quote) ? true : undefined
+    byField.set(field, { field, value, quote: f.quote, from: 'llm', label: labelFor(field, value), add })
   }
   for (const fact of extractByRules(message)) byField.set(fact.field, fact)
   return [...byField.values()]
+}
+
+/** Turns confirmed facts into a profile patch, adding "also have" counts to what is already known. */
+export function factsToPatch(facts: readonly ExtractedFact[], current: Partial<Record<FactKey, { value: unknown } | undefined>>): Partial<Facts> {
+  const patch: Record<string, unknown> = {}
+  for (const f of facts) {
+    const known = current[f.field]?.value
+    patch[f.field] = f.add && typeof known === 'number' && typeof f.value === 'number' ? known + f.value : f.value
+  }
+  return patch as Partial<Facts>
 }
