@@ -74,7 +74,7 @@ const QUESTIONS: Question[] = [
   },
 ]
 
-type PolicyAnswer = { label: string; direct: string | null; matches: Match[]; searchFailed: boolean }
+type PolicyAnswer = { id: string; label: string; direct: string | null; matches: Match[]; searchFailed: boolean }
 
 type Msg =
   | { id: number; from: 'bot' | 'user'; text: string }
@@ -261,14 +261,16 @@ function Assistant() {
           const direct = keywordAnswer(text, policy, scheme, lang)
           let matches: Match[] = []
           let searchFailed = false
-          if (!TELUGU.test(text)) {
+          // A saved fact (nominee, dates, amounts) answers the question on its own; extra passages only add noise.
+          const factual = direct != null && !direct.includes('•')
+          if (!TELUGU.test(text) && !factual) {
             try {
               matches = (await searchPolicy(text, policy, scheme)).slice(0, 2)
             } catch {
               searchFailed = true
             }
           }
-          return { label: policyLabel(policy, lang), direct, matches, searchFailed }
+          return { id: policy.id, label: policyLabel(policy, lang), direct, matches, searchFailed }
         }),
       )
       setMessages((m) => [...m, { id: nextId.current++, from: 'bot', answers }])
@@ -626,7 +628,7 @@ function PolicyAnswers({ answers, lang }: { answers: PolicyAnswer[]; lang: Lang 
       {answers.map((answer) => {
         const nothing = !answer.direct && !answer.matches.length
         return (
-          <article key={answer.label} className="rounded-2xl rounded-bl-sm bg-forest/10 p-4">
+          <article key={answer.id} className="rounded-2xl rounded-bl-sm bg-forest/10 p-4">
             {showLabels ? <h3 className="text-base font-bold text-forest">{answer.label}</h3> : null}
             {answer.direct ? <p className="mt-1 whitespace-pre-line text-base leading-relaxed text-ink">{answer.direct}</p> : null}
             {answer.matches.length ? (

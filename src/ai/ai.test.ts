@@ -105,3 +105,14 @@ describe('keyword answers about money', () => {
     expect(answerPolicyQuestion('How much is the sum insured?', policy, null, 'en')).toContain('200000')
   })
 })
+
+describe('policyholder questions', () => {
+  const policy = { policyholderName: 'Anita Devi', nomineeName: 'Suresh Kumar' } as PolicyDocument
+  it('answers who the policyholder is from the saved name', () => {
+    for (const q of ['who is policyholder ?', 'Who is the policy holder', 'who is the insured person', 'whose policy is this'])
+      expect(answerPolicyQuestion(q, policy, null, 'en')).toBe('Policyholder: Anita Devi')
+  })
+  it('does not confuse the policyholder with the nominee', () => {
+    expect(answerPolicyQuestion('who is the nominee', policy, null, 'en')).toBe('Nominee: Suresh Kumar')
+  })
+})
