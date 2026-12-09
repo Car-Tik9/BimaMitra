@@ -5,6 +5,8 @@
  *     → facts proposed from the message (LLM + rules, grounded), and if it is a question,
  *       an explanation written by the model from retrieved context (RAG)
  * - POST /agent/plan  { profile }           → LifePlan from the shared engine
+ * - POST /agent/policy-ask { question, policyLabel, details, passages } → answer about ONE policy, written only from
+ *     the saved details and retrieved policy passages (cited; says so when it is not there)
  * - GET  /agent/health                      → whether the local model is reachable
  *
  * No dependencies and no database: `node agent/server.ts`. Needs Ollama for the LLM; without it,
@@ -17,6 +19,7 @@ import { extractByRules, mergeFacts, type LlmFact } from '../shared/engine/extra
 import { isQuestion } from '../shared/engine/questions.ts'
 import { answerQuestion, type Answer, type PolicySummary } from './answer.ts'
 import { extractWithLlm, ollamaReady, warmUp, MODEL } from './ollama.ts'
+import { answerFromPolicy } from './policyAnswer.ts'
 import { buildIndex, startDirectoryRefresh } from './rag.ts'
 
 const PORT = Number(process.env.AGENT_PORT ?? 4100)
@@ -82,6 +85,18 @@ const server = createServer(async (req, res) => {
       const ms = Math.round(performance.now() - started)
       console.log(`chat ${ms}ms mode=${mode} facts=${facts.map((f) => `${f.field}=${f.value}(${f.from})`).join(',') || 'none'}${answer ? ` answer=${answer.text.length}ch sources=${answer.sources.length}` : ''}`)
       return send(res, 200, { facts, mode, ms, answer })
+    }
+    if (req.method === 'POST' && req.url === '/agent/policy-ask') {
+      const body = await readJson(req)
+      if (!(await ollamaReady())) return send(res, 503, { code: 'model-unavailable', message: 'The local model is not running.' })
+      try {
+        const answer = await answerFromPolicy(body)
+        console.log(`policy-ask ${Math.round(performance.now() - started)}ms answer=${answer.text.length}ch sources=${answer.sources.length}`)
+        return send(res, 200, answer)
+      } catch (error) {
+        console.warn(`Could not answer a policy question: ${(error as Error).message}`)
+        return send(res, 502, { code: 'answer-failed', message: (error as Error).message })
+      }
     }
     send(res, 404, { code: 'not-found' })
   } catch (error) {

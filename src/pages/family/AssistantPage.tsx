@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ExternalLink, MessageCircle, Phone, RotateCcw, Send } from 'lucide-react'
+import { FAQ_SUGGESTIONS, keywordAnswer, unknownAnswer } from '@/ai/policyFaq'
+import { describePolicy, pickPolicies, policyLabel } from '@/ai/policyChat'
+import { searchPolicy } from '@/ai/policySearch'
+import { askPolicyModel, type PolicyModelAnswer } from '@/agent/policyAskClient'
+import type { Match } from '@/ai/rag'
 import { RoleGuard } from '@/components/auth/RoleGuard'
+import { schemeService } from '@/coverage/SchemeService'
+import type { Scheme } from '@/coverage/types'
+import { policyService } from '@/policies/PolicyService'
+import type { InsuranceType, PolicyDocument } from '@/policies/types'
 import { PageContainer } from '@/components/PageContainer'
 import { useLanguage } from '@/i18n/LanguageProvider'
 import {
@@ -66,12 +75,28 @@ const QUESTIONS: Question[] = [
   },
 ]
 
+type PolicyAnswer = {
+  id: string
+  label: string
+  direct: string | null
+  matches: Match[]
+  searchFailed: boolean
+  /** Written by the AI model from this policy's own text, when the model is running. */
+  written: PolicyModelAnswer | null
+}
+
 type Msg =
   | { id: number; from: 'bot' | 'user'; text: string }
   | { id: number; from: 'bot'; results: SchemeMatch[] }
+  | { id: number; from: 'bot'; policies: PolicyDocument[] }
+  | { id: number; from: 'bot'; answers: PolicyAnswer[] }
 
 const NO_INSURANCE = /no insurance|don'?t have (any )?insurance|scheme|yojana|government|free treatment|aarogyasri|ayushman|బీమా లేదు|పథక|ఆరోగ్యశ్రీ|ఆయుష్మాన్/i
-const POLICY = /policy|claim|premium|renew|పాలసీ|క్లెయిమ్|ప్రీమియం/i
+const POLICY = /polic|claim|premium|renew|nominee|expir|cover|sum insured|explain|పాలసీ|క్లెయిమ్|ప్రీమియం|నామినీ|కవర్|గడువు/i
+const TELUGU = /[ఀ-౿]/
+const SUMMARY = /(explain|summar|overview|list|show|tell me about|describe).*(polic|insurance)|all (of )?(my|the) polic|what polic|which polic|వివరించు|అన్ని పాలసీ/i
+const SPECIFIC_TOPIC = /claim|cover|expir|renew|nominee|document|premium|\bpay|sum |start|exclu|number|insurer|క్లెయిమ్|కవర్|గడువు|నామినీ|ప్రీమియం/i
+const DECISION = /approv|reject|will i get|ఆమోద/i
 const HUMAN = /help|talk|call|ngo|worker|person|someone|సహాయం|మాట్లాడ|ఎన్జీవో/i
 
 function buildProfile(answers: Record<string, string>): SchemeProfile {
@@ -106,11 +131,17 @@ function Assistant() {
   const [step, setStep] = useState<number | null>(null) // index in QUESTIONS while the scheme flow runs
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [draft, setDraft] = useState('')
+  const [policyMode, setPolicyMode] = useState(false)
+  const [noPolicies, setNoPolicies] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const policies = useRef<PolicyDocument[]>([])
+  const schemes = useRef(new Map<InsuranceType, Scheme | null>())
 
   const say = (from: 'bot' | 'user', text: string) => ({ id: nextId.current++, from, text }) as Msg
 
   function greet() {
     setStep(null)
+    setPolicyMode(false)
     setAnswers({})
     setMessages([
       say(
@@ -124,6 +155,8 @@ function Assistant() {
   }
 
   function startSchemes() {
+    setPolicyMode(false)
+    setNoPolicies(false)
     setAnswers({})
     setStep(0)
     setMessages((m) => [
@@ -160,22 +193,112 @@ function Assistant() {
     setMessages((m) => [...m, ...added])
   }
 
-  function showPolicyHelp() {
-    setMessages((m) => [
-      ...m,
-      say('user', t('Questions about my policy', 'నా పాలసీ గురించి ప్రశ్నలు')),
-      say(
-        'bot',
-        t(
-          'Open one of your policies and use "Ask about this policy". It answers from the details you saved and from the policy document you uploaded, on your phone. I can take you to your policies now.',
-          'మీ పాలసీని తెరిచి "ఈ పాలసీ గురించి అడగండి" వాడండి. మీరు సేవ్ చేసిన వివరాలు, అప్‌లోడ్ చేసిన పాలసీ పత్రం నుంచి మీ ఫోన్‌లోనే సమాధానం ఇస్తుంది. ఇప్పుడు మీ పాలసీల వద్దకు తీసుకెళ్లగలను.',
-        ),
-      ),
-    ])
+  async function loadConfirmedPolicies() {
+    const result = await policyService.list()
+    if (!result.ok) return null
+    policies.current = result.value.filter((policy) => policy.status === 'CONFIRMED')
+    return policies.current
+  }
+
+  async function showPolicyHelp(userText?: string) {
     setStep(null)
+    setMessages((m) => [...m, say('user', userText ?? t('Questions about my policy', 'నా పాలసీ గురించి ప్రశ్నలు'))])
+    setBusy(true)
+    const list = await loadConfirmedPolicies()
+    setBusy(false)
+    setNoPolicies(false)
+    const added: Msg[] = []
+    if (!list) {
+      added.push(say('bot', t('I could not load your policies just now. Please try again in a moment.', 'ఇప్పుడు మీ పాలసీలను లోడ్ చేయలేకపోయాను. దయచేసి కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.')))
+      setPolicyMode(false)
+    } else if (!list.length) {
+      added.push(
+        say(
+          'bot',
+          t(
+            'You have no saved policies yet. You can add one, or I can show government schemes if you have no insurance.',
+            'మీకు ఇంకా సేవ్ చేసిన పాలసీలు లేవు. ఒకటి జోడించవచ్చు, లేదా బీమా లేకపోతే ప్రభుత్వ పథకాలు చూపించగలను.',
+          ),
+        ),
+      )
+      setPolicyMode(false)
+      setNoPolicies(true)
+    } else {
+      added.push(
+        say(
+          'bot',
+          list.length === 1
+            ? t('You have 1 policy. Here it is in simple words. Ask me anything about it.', 'మీకు 1 పాలసీ ఉంది. సులభంగా ఇక్కడ ఉంది. దాని గురించి ఏదైనా అడగండి.')
+            : t(
+                `You have ${list.length} policies. Here they are in simple words. Ask me anything about them, and name one (for example "my health policy") to ask about just that one.`,
+                `మీకు ${list.length} పాలసీలు ఉన్నాయి. సులభంగా ఇక్కడ ఉన్నాయి. వాటి గురించి ఏదైనా అడగండి. ఒక్క పాలసీ గురించే అడగాలంటే దాని పేరు చెప్పండి (ఉదా. "నా ఆరోగ్య పాలసీ").`,
+              ),
+        ),
+        { id: nextId.current++, from: 'bot', policies: list },
+      )
+      setPolicyMode(true)
+    }
+    setMessages((m) => [...m, ...added])
+  }
+
+  async function schemeFor(type: InsuranceType): Promise<Scheme | null> {
+    if (schemes.current.has(type)) return schemes.current.get(type) ?? null
+    const result = await schemeService.getByType(type)
+    const value = result.ok ? result.value : null
+    schemes.current.set(type, value)
+    return value
+  }
+
+  async function askPolicies(text: string) {
+    setMessages((m) => [...m, say('user', text)])
+    if (DECISION.test(text)) {
+      setMessages((m) => [...m, say('bot', t('Only the insurer can decide a claim. I can help you get your papers ready.', 'క్లెయిమ్‌పై నిర్ణయం బీమా కంపెనీదే. మీ పత్రాలు సిద్ధం చేసుకోవడంలో సహాయం చేయగలను.'))])
+      return
+    }
+    if (SUMMARY.test(text) && !SPECIFIC_TOPIC.test(text)) {
+      const list = policies.current.length ? policies.current : ((await loadConfirmedPolicies()) ?? [])
+      setMessages((m) => [...m, { id: nextId.current++, from: 'bot', policies: pickPolicies(text, list) }])
+      return
+    }
+    setBusy(true)
+    try {
+      const list = policies.current.length ? policies.current : ((await loadConfirmedPolicies()) ?? [])
+      const targets = pickPolicies(text, list)
+      const answers = await Promise.all(
+        targets.map(async (policy): Promise<PolicyAnswer> => {
+          const scheme = await schemeFor(policy.insuranceType)
+          const direct = keywordAnswer(text, policy, scheme, lang)
+          let matches: Match[] = []
+          let searchFailed = false
+          let written: PolicyModelAnswer | null = null
+          // A saved fact (nominee, dates, amounts) answers the question on its own; extra passages only add noise.
+          const factual = direct != null && !direct.includes('•')
+          // The model reads English only (Qwen cannot write readable Telugu), so Telugu questions keep the plain answers.
+          if (!TELUGU.test(text) && !factual) {
+            try {
+              const found = await searchPolicy(text, policy, scheme, { k: 6, maxPerSource: 4 })
+              written = await askPolicyModel({
+                question: text,
+                policyLabel: policyLabel(policy, lang),
+                details: describePolicy(policy, 'en'),
+                passages: found,
+              })
+              matches = found.slice(0, 2)
+            } catch {
+              searchFailed = true
+            }
+          }
+          return { id: policy.id, label: policyLabel(policy, lang), direct, matches, searchFailed, written }
+        }),
+      )
+      setMessages((m) => [...m, { id: nextId.current++, from: 'bot', answers }])
+    } finally {
+      setBusy(false)
+    }
   }
 
   function showHumanHelp() {
+    setPolicyMode(false)
     setMessages((m) => [
       ...m,
       say('user', t('Talk to someone', 'ఎవరితోనైనా మాట్లాడాలి')),
@@ -193,7 +316,7 @@ function Assistant() {
   function onSubmit(event: FormEvent) {
     event.preventDefault()
     const text = draft.trim()
-    if (!text) return
+    if (!text || busy) return
     setDraft('')
     if (step !== null) {
       setMessages((m) => [
@@ -206,10 +329,12 @@ function Assistant() {
     if (NO_INSURANCE.test(text)) {
       setMessages((m) => [...m, say('user', text)])
       startSchemes()
+    } else if (policyMode) {
+      void askPolicies(text)
+    } else if (POLICY.test(text)) {
+      void showPolicyHelp(text)
     } else if (HUMAN.test(text)) {
       showHumanHelp()
-    } else if (POLICY.test(text)) {
-      showPolicyHelp()
     } else {
       setMessages((m) => [
         ...m,
@@ -232,7 +357,7 @@ function Assistant() {
     greet()
     const start = params.get('start')
     if (start === 'schemes') startSchemes()
-    else if (start === 'policy') showPolicyHelp()
+    else if (start === 'policy') void showPolicyHelp()
     else if (start === 'help') showHumanHelp()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only
   }, [])
@@ -276,6 +401,10 @@ function Assistant() {
           {messages.map((m) =>
             'results' in m ? (
               <Results key={m.id} results={m.results} lang={lang} />
+            ) : 'policies' in m ? (
+              <PolicySummary key={m.id} policies={m.policies} lang={lang} />
+            ) : 'answers' in m ? (
+              <PolicyAnswers key={m.id} answers={m.answers} lang={lang} />
             ) : (
               <p
                 key={m.id}
@@ -289,6 +418,12 @@ function Assistant() {
               </p>
             ),
           )}
+
+          {busy ? (
+            <p className="justify-self-start text-base font-semibold text-muted" role="status">
+              {t('Looking through your policies…', 'మీ పాలసీలలో వెతుకుతున్నాను…')}
+            </p>
+          ) : null}
 
           {currentQuestion ? (
             <div className="flex flex-wrap gap-2" role="group" aria-label={currentQuestion.ask[lang]}>
@@ -321,14 +456,24 @@ function Assistant() {
                   {t('Check again with other answers', 'ఇతర సమాధానాలతో మళ్లీ తనిఖీ')}
                 </Choice>
               )}
-              <Choice onClick={showPolicyHelp}>{t('Questions about my policy', 'నా పాలసీ గురించి ప్రశ్నలు')}</Choice>
+              <Choice onClick={() => void showPolicyHelp()}>{t('Questions about my policy', 'నా పాలసీ గురించి ప్రశ్నలు')}</Choice>
               <Choice onClick={showHumanHelp}>{t('Talk to someone', 'ఎవరితోనైనా మాట్లాడాలి')}</Choice>
             </div>
           ) : null}
 
-          {idle && messages.some((m) => 'text' in m && m.from === 'bot' && /Open one of your policies|మీ పాలసీని తెరిచి/.test(m.text)) ? (
-            <div>
+          {idle && policyMode && !busy ? (
+            <div className="flex flex-wrap gap-2" role="group" aria-label={t('Ask about your policies', 'మీ పాలసీల గురించి అడగండి')}>
+              {FAQ_SUGGESTIONS[lang].map((item) => (
+                <Choice key={item} onClick={() => void askPolicies(item)}>
+                  {item}
+                </Choice>
+              ))}
               <Choice onClick={() => navigate('/family?section=policies')}>{t('Go to my policies', 'నా పాలసీలకు వెళ్లు')}</Choice>
+            </div>
+          ) : null}
+          {idle && noPolicies && !busy ? (
+            <div>
+              <Choice onClick={() => navigate('/family/policies/new')}>{t('Add a policy', 'పాలసీ జోడించండి')}</Choice>
             </div>
           ) : null}
           {idle && messages.some((m) => 'text' in m && m.from === 'bot' && /Help & Support|సహాయం & మద్దతు/.test(m.text)) ? (
@@ -473,5 +618,89 @@ function SchemeCard({ match, lang }: { match: SchemeMatch; lang: Lang }) {
         ) : null}
       </div>
     </article>
+  )
+}
+
+function PolicySummary({ policies, lang }: { policies: PolicyDocument[]; lang: Lang }) {
+  return (
+    <div className="grid gap-3">
+      {policies.map((policy) => (
+        <article key={policy.id} className="rounded-control border border-line bg-ivory p-4">
+          <h3 className="text-base font-bold text-ink sm:text-lg">{policyLabel(policy, lang)}</h3>
+          <ul className="mt-2 space-y-1 text-base leading-relaxed text-ink">
+            {describePolicy(policy, lang).map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </article>
+      ))}
+    </div>
+  )
+}
+
+function PolicyAnswers({ answers, lang }: { answers: PolicyAnswer[]; lang: Lang }) {
+  const t = (en: string, te: string) => (lang === 'te' ? te : en)
+  const showLabels = answers.length > 1
+  return (
+    <div className="grid gap-3">
+      {answers.map((answer) => {
+        const nothing = !answer.direct && !answer.written && !answer.matches.length
+        return (
+          <article key={answer.id} className="rounded-2xl rounded-bl-sm bg-forest/10 p-4">
+            {showLabels ? <h3 className="text-base font-bold text-forest">{answer.label}</h3> : null}
+            {answer.written ? (
+              <div className="mt-1">
+                <p className="whitespace-pre-line text-base leading-relaxed text-ink">{answer.written.text}</p>
+                {answer.written.sources.length ? (
+                  <details className="mt-2">
+                    <summary className="min-h-10 cursor-pointer text-sm font-bold text-forest">
+                      {t('Where this came from', 'ఇది ఎక్కడి నుంచి వచ్చింది')}
+                    </summary>
+                    <ul className="mt-1 space-y-2">
+                      {answer.written.sources.map((source) => (
+                        <li key={source.n} className="rounded-control bg-white p-3">
+                          <p className="text-base text-ink">{source.text}</p>
+                          <p className="mt-1 text-xs font-semibold text-muted">
+                            [{source.n}] {t('Source', 'మూలం')}: {source.source}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                ) : null}
+                <p className="mt-2 text-xs text-muted">
+                  {t(
+                    'Written by an AI from your policy text. Please check the source, and ask the insurer if unsure.',
+                    'మీ పాలసీ పాఠం నుండి AI రాసింది. మూలాన్ని చూడండి, సందేహం ఉంటే బీమా కంపెనీని అడగండి.',
+                  )}
+                </p>
+              </div>
+            ) : null}
+            {!answer.written && answer.direct ? <p className="mt-1 whitespace-pre-line text-base leading-relaxed text-ink">{answer.direct}</p> : null}
+            {!answer.written && answer.matches.length ? (
+              <div className="mt-2">
+                <p className="text-sm font-bold text-ink">{t('Found in your policy', 'మీ పాలసీలో దొరికింది')}</p>
+                <ul className="mt-1 space-y-2">
+                  {answer.matches.map((match) => (
+                    <li key={`${match.source}:${match.text}`} className="rounded-control bg-white p-3">
+                      <p className="text-base text-ink">{match.text}</p>
+                      <p className="mt-1 text-xs font-semibold text-muted">
+                        {t('Source', 'మూలం')}: {match.source}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            {nothing ? <p className="mt-1 text-base leading-relaxed text-ink">{unknownAnswer(lang)}</p> : null}
+            {answer.searchFailed && !answer.direct ? (
+              <p className="mt-1 text-sm text-muted">
+                {t('Smart search is unavailable right now, so only basic answers are shown.', 'స్మార్ట్ సెర్చ్ ఇప్పుడు అందుబాటులో లేదు.')}
+              </p>
+            ) : null}
+          </article>
+        )
+      })}
+    </div>
   )
 }
