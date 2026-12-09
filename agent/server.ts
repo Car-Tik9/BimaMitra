@@ -17,7 +17,7 @@ import { buildLifePlan } from '../shared/engine/buildLifePlan.ts'
 import type { Profile } from '../shared/engine/contracts.ts'
 import { extractByRules, mergeFacts, type LlmFact } from '../shared/engine/extract.ts'
 import { isQuestion } from '../shared/engine/questions.ts'
-import { answerQuestion, type Answer, type PolicySummary } from './answer.ts'
+import { answerQuestion, whatHappened, type Answer, type PolicySummary } from './answer.ts'
 import { extractWithLlm, ollamaReady, warmUp, MODEL } from './ollama.ts'
 import { answerFromPolicy } from './policyAnswer.ts'
 import { buildIndex, startDirectoryRefresh } from './rag.ts'
@@ -73,7 +73,8 @@ const server = createServer(async (req, res) => {
       // Telugu is on hold: qwen2.5:3b cannot write readable Telugu (tested 9 Dec). The app shows the
       // verified Telugu scheme summary instead. Remove the language check once a Telugu option is chosen.
       const telugu = /[ఀ-౿]/.test(message)
-      if (isQuestion(message) && mode === 'llm' && !telugu) {
+      // "My husband broke his leg" or "flood destroyed my crop" asks for help even without a question mark.
+      if ((isQuestion(message) || whatHappened(message)) && mode === 'llm' && !telugu) {
         const lang = 'en' as const
         const policies = Array.isArray(body.policies) ? (body.policies as PolicySummary[]) : null
         try {

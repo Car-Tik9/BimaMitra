@@ -65,9 +65,13 @@ const COPY = {
   },
   thinking: { en: 'Reading…', te: 'చదువుతున్నాను…' },
   recording: {
-    en: 'Recording... Click the microphone to stop.',
-    te: 'రికార్డింగ్ జరుగుతోంది... ఆపడానికి మైక్రోఫోన్ నొక్కండి.',
+    en: 'Listening… keep holding, release when you finish.',
+    te: 'వింటున్నాను… నొక్కి పట్టుకోండి, మాట్లాడటం అయ్యాక వదలండి.',
   },
+  holdToSpeak: { en: 'Hold to speak', te: 'నొక్కి పట్టి మాట్లాడండి' },
+  tooShort: { en: 'Hold the button while you speak, then let go.', te: 'మాట్లాడుతున్నంత సేపు బటన్ నొక్కి పట్టుకోండి, తర్వాత వదలండి.' },
+  heard: { en: 'Check what I heard. Fix it if needed, then send.', te: 'నేను విన్నది సరిచూడండి. అవసరమైతే సరిచేసి పంపండి.' },
+  tryAgain: { en: 'Try again', te: 'మళ్లీ ప్రయత్నించండి' },
   transcribing: {
     en: 'Converting your voice into text...',
     te: 'మీ మాటలను టెక్స్ట్‌గా మారుస్తున్నాము...',
@@ -154,6 +158,11 @@ export function ChatPanel({
 
   const recorderRef = useRef<MediaRecorder | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
+  /** Hold-to-speak: true while the button is held; the release may come before the mic is ready. */
+  const holdingRef = useRef(false)
+  const startedAtRef = useRef(0)
+  /** Whisper's text, waiting for the person to check it before it is sent. */
+  const [heard, setHeard] = useState('')
 
   const [unticked, setUnticked] = useState<Set<string>>(new Set())
   const endRef = useRef<HTMLDivElement>(null)
@@ -287,21 +296,24 @@ export function ChatPanel({
     if (!text || busy || transcribing || recording) return
 
     setInput('')
+    setHeard('')
     await submitQuestion(text)
   }
 
-  /**
-   * Starts or stops browser audio recording.
-   * Recorded audio is sent to the FastAPI Whisper service.
-   */
-  async function toggleRecording() {
-    // If already recording, stop and process the audio.
-    if (recorderRef.current?.state === 'recording') {
-      recorderRef.current.stop()
-      return
-    }
+  /** Hold to speak: releasing the button stops recording. */
+  function stopRecording() {
+    holdingRef.current = false
+    if (recorderRef.current?.state === 'recording') recorderRef.current.stop()
+  }
 
-    if (busy || transcribing) return
+  /**
+   * Hold to speak: starts recording while the button is held. The audio goes to the Whisper
+   * service and the text is shown for checking before anything is sent.
+   */
+  async function startRecording() {
+    if (busy || transcribing || recorderRef.current) return
+    holdingRef.current = true
+    setHeard('')
 
     try {
       setVoiceError('')
@@ -349,6 +361,14 @@ export function ChatPanel({
 
       recorder.onstop = async () => {
         setRecording(false)
+        // A tap, not a hold: nothing useful was said.
+        if (performance.now() - startedAtRef.current < 500) {
+          setVoiceError(t(COPY.tooShort))
+          stream.getTracks().forEach((track) => track.stop())
+          streamRef.current = null
+          recorderRef.current = null
+          return
+        }
         setTranscribing(true)
 
         try {
@@ -399,8 +419,9 @@ export function ChatPanel({
           console.log('Whisper transcript:', transcript)
           console.log('Detected language:', data.language)
 
-          // Send the transcript through the existing RAG + LLM chatbot.
-          await submitQuestion(transcript)
+          // Don't send yet: speech recognition can mishear ("ill" → "still"). Show it for checking.
+          setInput(transcript)
+          setHeard(transcript)
         } catch (error) {
           console.error('Whisper transcription error:', error)
           setVoiceError(t(COPY.voiceError))
@@ -414,7 +435,10 @@ export function ChatPanel({
       }
 
       recorder.start()
+      startedAtRef.current = performance.now()
       setRecording(true)
+      // Released while the microphone was still starting: stop right away.
+      if (!holdingRef.current) recorder.stop()
     } catch (error) {
       console.error('Microphone access error:', error)
 
@@ -688,6 +712,37 @@ export function ChatPanel({
         <div ref={endRef} />
       </div>
 
+      {heard ? (
+        <div className="flex flex-col gap-2 border-t border-line bg-saffron/10 px-3 py-2" aria-live="polite">
+          <p className="text-sm font-semibold text-ink">{t(COPY.heard)}</p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const text = input.trim()
+                if (!text) return
+                setInput('')
+                setHeard('')
+                void submitQuestion(text)
+              }}
+              className="min-h-11 flex-1 rounded-control bg-forest px-4 text-base font-bold text-white"
+            >
+              {t(COPY.send)}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setInput('')
+                setHeard('')
+              }}
+              className="min-h-11 flex-1 rounded-control border border-line bg-white px-4 text-base font-semibold text-ink"
+            >
+              {t(COPY.tryAgain)}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       {/* Voice recording and text input */}
       <form
         onSubmit={send}
@@ -710,19 +765,29 @@ export function ChatPanel({
         {/* Whisper microphone button */}
         <button
           type="button"
-          onClick={toggleRecording}
+          onPointerDown={(e) => {
+            e.preventDefault()
+            e.currentTarget.setPointerCapture?.(e.pointerId)
+            void startRecording()
+          }}
+          onPointerUp={stopRecording}
+          onPointerCancel={stopRecording}
+          onContextMenu={(e) => e.preventDefault()}
+          onKeyDown={(e) => {
+            if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
+              e.preventDefault()
+              void startRecording()
+            }
+          }}
+          onKeyUp={(e) => {
+            if (e.key === ' ' || e.key === 'Enter') stopRecording()
+          }}
           disabled={busy || transcribing}
-          aria-label={
-            recording ? 'Stop voice recording' : 'Start voice recording'
-          }
+          aria-label={t(COPY.holdToSpeak)}
           aria-pressed={recording}
-          title={
-            recording
-              ? 'Stop recording'
-              : 'Speak your question'
-          }
+          title={t(COPY.holdToSpeak)}
           className={cn(
-            'grid min-h-12 w-12 shrink-0 place-items-center rounded-control disabled:opacity-50',
+            'grid min-h-12 w-12 shrink-0 touch-none select-none place-items-center rounded-control disabled:opacity-50',
             recording
               ? 'animate-pulse bg-red-600 text-white'
               : 'bg-saffron text-ink',

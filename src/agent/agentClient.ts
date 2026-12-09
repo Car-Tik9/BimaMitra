@@ -12,6 +12,7 @@ export type PolicySummary = {
   premiumFrequency: string | null
   nominee: string | null
   status: string
+  policyholder?: string | null
 }
 
 export type AgentAnswer = {

@@ -102,6 +102,7 @@ function useSavedCover(): SavedCover {
           premiumFrequency: p.premiumFrequency,
           nominee: p.nomineeName,
           status: p.status,
+          policyholder: p.policyholderName,
         }))
         setSaved({ count: result.value.length, enrolled, cover, policies })
       })
