@@ -241,11 +241,11 @@ function Assistant() {
           list.length === 1
             ? t('You have 1 policy. Here it is in simple words. Ask me anything about it.', 'మీకు 1 పాలసీ ఉంది. సులభంగా ఇక్కడ ఉంది. దాని గురించి ఏదైనా అడగండి.')
             : t(
-                `You have ${list.length} policies. Here they are in simple words. Please choose the one policy you want to ask about.`,
-                `మీకు ${list.length} పాలసీలు ఉన్నాయి. సులభంగా ఇక్కడ ఉన్నాయి. మీరు అడగాలనుకుంటున్న ఒక్క పాలసీని ఎంచుకోండి.`,
+                `You have ${list.length} policies. Please choose the one policy you want to ask about.`,
+                `మీకు ${list.length} పాలసీలు ఉన్నాయి. మీరు అడగాలనుకుంటున్న ఒక్క పాలసీని ఎంచుకోండి.`,
               ),
         ),
-        { id: nextId.current++, from: 'bot', policies: list },
+        ...(list.length === 1 ? [{ id: nextId.current++, from: 'bot' as const, policies: list }] : []),
       )
       setPolicyMode(true)
       setPending(null)
