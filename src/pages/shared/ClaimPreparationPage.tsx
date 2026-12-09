@@ -6,6 +6,7 @@ import { PageContainer } from '@/components/PageContainer'
 import { claimService, type ClaimHealthReport } from '@/claims/ClaimService'
 import { ClaimHealthCheck } from '@/components/claims/ClaimHealthCheck'
 import { NgoRecommendationsPanel } from '@/components/claims/NgoRecommendationsPanel'
+import { WhatHappenedCard } from '@/components/claims/WhatHappenedCard'
 import { saveOfflineDraft } from '@/fieldWorker/offlineDrafts'
 import type { ClaimPreparation } from '@/fieldWorker/types'
 import { useAuth } from '@/auth/AuthProvider'
@@ -205,6 +206,17 @@ function ClaimPreparationWizard() {
 
         {step === 1 ? (
           <div className="mt-6 space-y-3">
+            <WhatHappenedCard
+              lang={lang}
+              onApply={(intake, text) => {
+                // Only what was understood; the person can still change everything in the next steps.
+                if (intake.incidentType) setIncidentType(intake.incidentType)
+                if (intake.incidentDate) setIncidentDate(intake.incidentDate)
+                if (intake.affected) setAffected(intake.affected)
+                if (intake.location) setIncidentLocation(intake.location)
+                setDescription(text)
+              }}
+            />
             <p className="font-semibold text-ink">{fw.incidentType}</p>
             {INCIDENTS.map((item) => (
               <button

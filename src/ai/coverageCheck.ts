@@ -37,7 +37,7 @@ const EVENTS: Event[] = [
   {
     id: 'injury',
     types: ['HEALTH', 'OTHER'],
-    asked: /fractur|broken (leg|arm|hand|bone)|injur|accident|fell|fall|wound|burn|snake ?bite|dog ?bite|గాయం|ప్రమాదం|ఎముక/i,
+    asked: /fractur|broken (leg|arm|hand|bone)|\bbroke\b|injur|accident|fell|fall|wound|burn|snake ?bite|dog ?bite|గాయం|ప్రమాదం|ఎముక/i,
     name: { en: 'an injury or accident', te: 'గాయం లేదా ప్రమాదం' },
     covers: /hospitali[sz]ation|in-patient|accident|injur|day.?care|ambulance/i,
     waits: /accident/i,
