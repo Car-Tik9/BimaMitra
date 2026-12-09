@@ -47,6 +47,26 @@ test('either group can make a family eligible (PMJAY: white card OR over 70)', (
   assert.equal(evaluateRule(pmjay, toEvidence(withFacts({ age: 40, rationCard: 'APL' }))).status, 'NOT')
 })
 
+test('age 70 is exact: PMSBY covers up to 70, PM-JAY covers 70 and above (official rules, 9 Dec 2026)', () => {
+  const status = (age: number, id: string) => evaluateRule(scheme(id), toEvidence(withFacts({ age, bankAccount: true }))).status
+  assert.equal(status(69, 'PMJAY'), 'UNKNOWN') // still depends on the ration card / list
+  assert.equal(status(70, 'PMJAY'), 'ELIGIBLE')
+  assert.equal(status(70, 'PMSBY'), 'ELIGIBLE')
+  assert.equal(status(71, 'PMSBY'), 'NOT')
+  assert.equal(status(50, 'PMJJBY'), 'ELIGIBLE')
+  assert.equal(status(51, 'PMJJBY'), 'NOT')
+  assert.equal(status(40, 'APY'), 'UNKNOWN') // also needs taxPayer
+  assert.equal(status(41, 'APY'), 'NOT')
+})
+
+test('every scheme has been checked against an official source and says what to confirm', () => {
+  for (const s of SCHEMES) {
+    assert.ok(s.verified, `${s.id} not verified`)
+    assert.ok(s.source.startsWith('https://'), `${s.id} has no source`)
+    assert.ok(s.note.en && s.note.te, `${s.id} has no note`)
+  }
+})
+
 test('the network agrees with the rules when the rules decide', () => {
   assert.equal(prob({ age: 45, bankAccount: true }, 'PMJJBY'), 1)
   assert.equal(prob({ age: 60 }, 'PMJJBY'), 0)

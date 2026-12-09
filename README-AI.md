@@ -64,7 +64,7 @@ Points to say: the AI never decides eligibility; every fact is confirmed by the 
 
 ```bash
 npm run dev                   # development server (no offline support)
-npm run test:engine           # engine + extraction tests (27)
+npm run test:engine           # engine + extraction tests (29)
 node shared/engine/demo.ts    # terminal demo of the engine (add "te" for Telugu)
 ```
 
@@ -115,19 +115,33 @@ GET  /agent/health                                        →  { model, llm: tru
 | Chat agent with confirmations | ✅ Done | LLM + rules, quote check, "no" guard, number guard |
 | Works offline | ✅ Done | After one visit; chat falls back to on-phone rules |
 | Lighter first load for cheap phones | ✅ Done | Pages other than Home and Life Plan load on demand |
-| Scheme rules verified | 🟡 In progress | All marked `verified: false`; check against official sites |
+| Scheme rules verified | ✅ Done (9 Dec) | All 8 checked against official sources; each card shows what the family must still confirm |
 | Risks | 🟡 Basic | Become accurate once saved policies count as "enrolled" |
 | Probabilities | 🟡 Estimates | Expert guesses; to be checked with Trust staff |
 | Saved policies → enrolled | ⬜ Next | |
 | Scheme Q&A with RAG citations | ⬜ Next | Vrinda; reuse `src/ai/rag.ts` |
 
-⚠️ Scheme rules are simplified for the demo (e.g. a white ration card stands in for the PM-JAY SECC list). Don't show them to real families until they're verified.
+**How the scheme rules were checked (9 Dec 2026)**
+
+| Scheme | Official rule | In the app |
+|---|---|---|
+| PMSBY | Age 18–70, bank or post office account, ₹20/yr | Same |
+| PMJJBY | Join at 18–50 (cover to 55), ₹436/yr | Same |
+| APY | Age 18–40, savings account, not an income-tax payer (since 1 Oct 2022) | Same |
+| PM-JAY | Family on SECC 2011 / state list, **or anyone aged 70+** | White ration card used as the AP/Telangana list; 70+ always eligible. Note: confirm on the PM-JAY list |
+| PMAY-G | Kutcha / no house, not a taxpayer, plus exclusions (govt job, income >₹15k/month, >2.5 acres irrigated) | Main conditions; the exclusions are shown as a note |
+| PMFBY | Farmers incl. tenants and sharecroppers, notified crops and areas | Any farmer; note covers notified crops and tenancy proof |
+| KCC | Owner cultivators, tenants, oral lessees, sharecroppers, animal husbandry | Farmer or has livestock |
+| Livestock insurance | Owners of cattle, buffalo, sheep, goats etc.; ear tag required | Has livestock; note covers ear tag and state subsidy |
+
+The app says "you can apply / you are likely covered", never "approved". Sources are linked on every scheme card.
 
 ## Changelog
 
 | Commit | What changed |
 |---|---|
-| *(this commit)* | Chat agent (`agent/`), grounded fact extraction (en/te), chat with confirmations on `/plan`, offline support, lazy-loaded pages, demo script |
+| *(this commit)* | Scheme rules checked against official sources; age 70 handled exactly (PMSBY to 70, PM-JAY from 70); "what to confirm" note on every scheme card; 29 tests |
+| `2b382f7` | Chat agent (`agent/`), grounded fact extraction (en/te), chat with confirmations on `/plan`, offline support, lazy-loaded pages, demo script |
 | `cd3db33` | This README |
 | `ef6a380` | Life Plan screen at `/plan`, linked from header and home page |
 | `44d512a` | Reasoning engine: rules, Bayesian network, next-best-question, tests, terminal demo |

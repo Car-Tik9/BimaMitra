@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { CircleCheck, CircleHelp, CircleX, FileCheck, RotateCcw, Sparkles, X } from 'lucide-react'
+import { CircleCheck, CircleHelp, CircleX, FileCheck, Info, RotateCcw, Sparkles, X } from 'lucide-react'
 import { applyFields, buildLifePlan, NODES } from '@engine/index.ts'
 import type { FactKey, Facts, Lang, Profile, SchemeResult, Text } from '@engine/contracts.ts'
 import { ChatPanel } from '@/components/plan/ChatPanel'
@@ -204,6 +204,12 @@ export function LifePlanPage() {
                     </div>
                   ) : null}
                   <p className="mt-2 text-sm text-muted">{t(scheme.reason)}</p>
+                  {scheme.status !== 'NOT' ? (
+                    <p className="mt-2 flex gap-2 rounded-control bg-ivory px-3 py-2 text-sm text-ink/85">
+                      <Info className="mt-0.5 h-4 w-4 shrink-0 text-forest" aria-hidden />
+                      <span>{t(scheme.note)}</span>
+                    </p>
+                  ) : null}
                   <a href={scheme.source} target="_blank" rel="noreferrer" className="mt-1 inline-block text-sm font-semibold text-forest underline">
                     {t(COPY.source)}
                   </a>
