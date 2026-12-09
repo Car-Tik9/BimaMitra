@@ -6,9 +6,9 @@
 export type DocumentCoverage = { summary: string | null; covered: string[]; notCovered: string[] }
 
 const COVERED_HEADING =
-  /^(?:\d+[.)]\s*)?(?:what (?:is|we) covered|what we cover|we cover|coverage|scope of (?:cover|coverage)|covered (?:risks|expenses|events|perils|benefits)|inclusions?|benefits? covered|insured events?|risks covered|section\s*\w+\s*[-–:]\s*coverage|cover(?:age)? details|basic cover)\b/i
+  /^(?:\d+[.)]\s*)?(?:what (?:is|we) covered|what we cover|we cover|coverage|scope of (?:cover|coverage)|covered (?:risks|expenses|events|perils|benefits)|inclusions?|benefits? covered|insured events?|risks covered|perils covered|covered perils|insured perils|perils insured|benefits? (?:payable|provided|under (?:this )?policy)|policy benefits|what you get|section\s*\w+\s*[-–:]\s*coverage|cover(?:age)? details|basic cover)\b/i
 const NOT_COVERED_HEADING =
-  /^(?:\d+[.)]\s*)?(?:what (?:is|we) not covered|what is not covered|not covered|we (?:do not|don't) cover|(?:general |permanent |standard |specific )?exclusions?|policy exclusions|risks not covered|limitations and exclusions)\b/i
+  /^(?:\d+[.)]\s*)?(?:what (?:is|we) not covered|what is not covered|not covered|what is excluded|we (?:do not|don't) cover|we will not pay|risks not covered|perils not covered|(?:general |permanent |standard |specific )?exclusions?|policy exclusions|risks not covered|limitations and exclusions)\b/i
 /** Any other heading that ends a section. */
 const OTHER_HEADING =
   /^(?:\d+[.)]\s*)?(?:definitions?|conditions?|general conditions|claims?(?: procedure| process)?|how to claim|waiting periods?|renewal|cancellation|grievance|schedule|premium|terms|nominee|endorsements?|special conditions|sum insured|deductible|documents? required|important|contact)\b/i
@@ -71,6 +71,14 @@ export function extractCoverage(text: string): DocumentCoverage {
     buffer = []
   }
   for (const line of lines) {
+    // "Risks covered: drought, flood and hailstorm" - heading and content on one line.
+    const inline = line.match(/^\s*([^:：]{3,40})[:：]\s+(\S.{5,})$/)
+    if (inline && !BULLET.test(line) && (COVERED_HEADING.test(inline[1].trim()) || NOT_COVERED_HEADING.test(inline[1].trim()))) {
+      flush()
+      mode = NOT_COVERED_HEADING.test(inline[1].trim()) ? 'not' : 'covered'
+      buffer.push(`• ${inline[2]}`)
+      continue
+    }
     if (isHeading(line)) {
       flush()
       const heading = line.trim().replace(/[:：]\s*$/, '')
@@ -83,9 +91,17 @@ export function extractCoverage(text: string): DocumentCoverage {
   }
   flush()
 
-  const flat = text.replace(/\s+/g, ' ')
-  const sentence = flat.match(
-    /[^.]{0,120}\b(?:this policy|the policy|we will)\b[^.]{0,40}\b(?:cover|covers|pay|pays|provides?|indemnif(?:y|ies)|reimburse)\b[^.]{10,200}\./i,
-  )
-  return { summary: sentence ? shorten(sentence[0], 260) : null, covered, notCovered }
+  const summaryLine = text
+    .replace(/\r/g, '')
+    .split('\n')
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .find(
+      (line) =>
+        line.length >= 40 &&
+        line.length <= 280 &&
+        /[.]$/.test(line) &&
+        /\b(?:this policy|the policy|we will)\b/i.test(line) &&
+        /\b(?:covers?|pays?|provides?|indemnif(?:y|ies)|reimburse)\b/i.test(line),
+    )
+  return { summary: summaryLine ? shorten(summaryLine, 260) : null, covered, notCovered }
 }
