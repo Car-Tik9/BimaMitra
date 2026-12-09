@@ -28,3 +28,13 @@ server/dist
 # Secrets: never commit
 .env
 server/.env
+
+# Python virtual environment
+ai-service/venv/
+
+# Python cache
+ai-service/__pycache__/
+ai-service/**/*.pyc
+
+# Local uploads and generated files
+ai-service/uploads/

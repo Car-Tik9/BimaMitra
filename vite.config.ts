@@ -3,11 +3,24 @@ import react from '@vitejs/plugin-react'
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
 
+
 const proxy = {
   '/api': { target: 'http://localhost:4000', changeOrigin: true },
-  // AI agent (agent/server.ts): runs on a laptop / Trust server, never on the phone.
-  '/agent': { target: process.env.AGENT_URL ?? 'http://localhost:4100', changeOrigin: true },
+
+  // AI agent (RAG + LLM)
+  '/agent': {
+    target: process.env.AGENT_URL ?? 'http://localhost:4100',
+    changeOrigin: true,
+  },
+
+  // Whisper voice service (Python FastAPI)
+  '/voice': {
+    target: 'http://localhost:8000',
+    changeOrigin: true,
+    rewrite: (path: string) => path.replace(/^\/voice/, ''),
+  },
 }
+
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
