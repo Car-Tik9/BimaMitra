@@ -5,8 +5,8 @@
  * - /api and /agent: never cached (live data and the AI agent).
  * Bump VERSION to drop old caches.
  */
-const VERSION = 'bimamitra-v1'
-const SHELL = ['/', '/plan', '/favicon.svg', '/manifest.webmanifest']
+const VERSION = 'bimamitra-v2'
+const SHELL = ['/', '/plan', '/favicon.svg', '/site.webmanifest']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(VERSION).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()))

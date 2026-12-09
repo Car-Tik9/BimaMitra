@@ -128,12 +128,13 @@ function IndividualDashboard() {
 
   return (
     <section className="pb-14 sm:pb-20">
-      <div className="border-b border-line/80 bg-[linear-gradient(105deg,rgb(255_249_238)_0%,rgb(232_247_239)_100%)]">
+      <div className="bm-banner border-b border-line/80">
         <PageContainer>
           <div className="flex flex-col gap-5 py-8 sm:flex-row sm:items-end sm:justify-between sm:py-10">
             <div className="max-w-2xl">
-              <p className="text-base font-semibold text-forest">{messages.appName}</p>
-              <h1 className="mt-2 text-3xl font-bold tracking-tight text-ink sm:text-4xl">
+              <p className="text-base font-semibold text-indigo">{messages.appName}</p>
+              <span className="mt-2 block h-1.5 w-12 rounded-full bg-amber" aria-hidden />
+              <h1 className="mt-3 text-3xl font-bold tracking-tight text-ink sm:text-4xl">
                 {fill(dash.welcome, { name: session.name })}
               </h1>
               <p className="mt-3 text-base leading-relaxed text-muted sm:text-lg">{dash.welcomeBody}</p>
@@ -142,7 +143,7 @@ function IndividualDashboard() {
             <button
               type="button"
               onClick={goToUpload}
-              className="inline-flex min-h-12 w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-control bg-forest px-5 text-base font-bold text-white shadow-soft transition hover:bg-forest/95 sm:w-auto"
+              className="inline-flex min-h-12 w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-control bg-indigo px-5 text-base font-bold text-white shadow-soft transition hover:bg-indigo/95 sm:w-auto"
             >
               <Plus className="h-5 w-5" aria-hidden />
               {dash.addPolicy}
@@ -161,14 +162,11 @@ function IndividualDashboard() {
                 {policiesContent()}
               </DashboardSectionCard>
 
-              <div className="grid gap-4 lg:grid-cols-2">
-                <DashboardSectionCard icon={CalendarClock} title={dash.renewalsTitle}>
-                  <IndividualRenewalsPanel limit={3} />
-                </DashboardSectionCard>
-                <DashboardSectionCard icon={FileText} title={dash.claimsTitle}>
-                  <IndividualClaimsPanel />
-                </DashboardSectionCard>
-              </div>
+              <DashboardSectionCard icon={CalendarClock} title={dash.renewalsTitle}>
+                <IndividualRenewalsPanel limit={3} />
+              </DashboardSectionCard>
+
+              <IndividualClaimsPanel />
 
               {session.userId ? (
                 <DashboardSectionCard icon={HandHelping} title={messages.myFieldWorker.title}>
@@ -186,7 +184,7 @@ function IndividualDashboard() {
                 <button
                   type="button"
                   onClick={goToUpload}
-                  className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-control border border-line bg-ivory px-3 text-sm font-bold text-forest"
+                  className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-control border border-line bg-indigo-light px-3 text-sm font-bold text-indigo"
                 >
                   <Plus className="h-4 w-4" aria-hidden />
                   {dash.addPolicy}
@@ -203,11 +201,7 @@ function IndividualDashboard() {
             </DashboardSectionCard>
           ) : null}
 
-          {section === 'claims' ? (
-            <DashboardSectionCard icon={FileText} title={dash.claimsTitle}>
-              <IndividualClaimsPanel />
-            </DashboardSectionCard>
-          ) : null}
+          {section === 'claims' ? <IndividualClaimsPanel /> : null}
 
           {section === 'help' ? (
             <>

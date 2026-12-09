@@ -73,7 +73,7 @@ export function MyFieldWorkerPanel({ individualId }: { individualId: string }) {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-control border border-line bg-ivory/60 p-4">
+      <div className="rounded-control border border-line bg-indigo-light/60 p-4">
         <p className="text-lg font-bold text-ink">{worker.fullName}</p>
         {worker.workerId ? <p className="text-sm text-muted">{worker.workerId}</p> : null}
         {data.canShowContact && worker.mobile ? (

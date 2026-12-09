@@ -25,6 +25,22 @@ const copy: Record<
       message:
         'Your {type} policy expires today. Please contact your insurer to confirm the available renewal options.',
     },
+    CLAIM_ASSISTANCE_REQUESTED: {
+      title: 'Claim assistance request',
+      message: 'There is a new claim assistance request waiting for you.',
+    },
+    CLAIM_ASSISTANCE_MESSAGE: {
+      title: 'New claim assistance message',
+      message: 'You received a new message on a claim assistance request.',
+    },
+    CLAIM_ASSISTANCE_STATUS: {
+      title: 'Claim assistance updated',
+      message: 'A claim assistance request status has changed.',
+    },
+    CLAIM_ASSISTANCE_UNASSIGNED: {
+      title: 'Unassigned claim assistance',
+      message: 'A claim assistance request needs a field worker assignment.',
+    },
   },
   TE: {
     RENEWAL_30: {
@@ -47,6 +63,22 @@ const copy: Record<
       message:
         'మీ {type} పాలసీ ఈరోజు ముగుస్తుంది. అందుబాటులో ఉన్న పునరుద్ధరణ ఎంపికలను బీమా కంపెనీతో నిర్ధారించండి.',
     },
+    CLAIM_ASSISTANCE_REQUESTED: {
+      title: 'క్లెయిమ్ సహాయ అభ్యర్థన',
+      message: 'మీ కోసం కొత్త క్లెయిమ్ సహాయ అభ్యర్థన ఉంది.',
+    },
+    CLAIM_ASSISTANCE_MESSAGE: {
+      title: 'కొత్త క్లెయిమ్ సహాయ సందేశం',
+      message: 'క్లెయిమ్ సహాయ అభ్యర్థనపై మీకు కొత్త సందేశం వచ్చింది.',
+    },
+    CLAIM_ASSISTANCE_STATUS: {
+      title: 'క్లెయిమ్ సహాయం నవీకరించబడింది',
+      message: 'క్లెయిమ్ సహాయ అభ్యర్థన స్థితి మారింది.',
+    },
+    CLAIM_ASSISTANCE_UNASSIGNED: {
+      title: 'కేటాయించని క్లెయిమ్ సహాయం',
+      message: 'క్లెయిమ్ సహాయ అభ్యర్థనకు ఫీల్డ్ వర్కర్ కేటాయింపు అవసరం.',
+    },
   },
   HI: {
     RENEWAL_30: {
@@ -68,6 +100,22 @@ const copy: Record<
       title: 'पॉलिसी आज समाप्त',
       message:
         'आपकी {type} पॉलिसी आज समाप्त हो रही है। उपलब्ध नवीनीकरण विकल्पों की पुष्टि बीमा कंपनी से करें।',
+    },
+    CLAIM_ASSISTANCE_REQUESTED: {
+      title: 'दावा सहायता अनुरोध',
+      message: 'आपके लिए एक नया दावा सहायता अनुरोध है।',
+    },
+    CLAIM_ASSISTANCE_MESSAGE: {
+      title: 'नया दावा सहायता संदेश',
+      message: 'दावा सहायता अनुरोध पर आपको नया संदेश मिला है।',
+    },
+    CLAIM_ASSISTANCE_STATUS: {
+      title: 'दावा सहायता अपडेट',
+      message: 'दावा सहायता अनुरोध की स्थिति बदली है।',
+    },
+    CLAIM_ASSISTANCE_UNASSIGNED: {
+      title: 'असाइन नहीं की गई दावा सहायता',
+      message: 'दावा सहायता अनुरोध के लिए फील्ड वर्कर असाइनमेंट आवश्यक है।',
     },
   },
 }

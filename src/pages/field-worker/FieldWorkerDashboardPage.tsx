@@ -23,6 +23,13 @@ import { syncOfflineDrafts } from '@/fieldWorker/syncOfflineDrafts'
 import type { WorkerDashboard } from '@/fieldWorker/types'
 import { useLanguage } from '@/i18n/LanguageProvider'
 import { formatUploadDate } from '@/policies/PolicyService'
+import {
+  assistanceService,
+  type AssistanceRequest,
+  type AssistanceStatus,
+} from '@/claims/AssistanceService'
+import { CLAIM_TYPES } from '@/claims/claimTypes'
+import { claimLabels } from '@/claims/labels'
 
 export function FieldWorkerDashboardPage() {
   return (
@@ -42,7 +49,7 @@ function StatCard({ label, value }: { label: string; value: number }) {
 }
 
 function FieldWorkerDashboard() {
-  const { messages } = useLanguage()
+  const { messages, locale } = useLanguage()
   const { session, logout } = useAuth()
   const navigate = useNavigate()
   const fw = messages.fieldWorker
@@ -50,6 +57,12 @@ function FieldWorkerDashboard() {
   const [pendingSync, setPendingSync] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine)
+  const [requests, setRequests] = useState<AssistanceRequest[]>([])
+  const [requestTypeFilter, setRequestTypeFilter] = useState('')
+  const [requestStatus, setRequestStatus] = useState('')
+  const [requestDirection, setRequestDirection] = useState<'ALL' | 'SENT' | 'RECEIVED'>('ALL')
+  const [requestFrom, setRequestFrom] = useState('')
+  const [requestTo, setRequestTo] = useState('')
 
   useEffect(() => {
     const refreshPending = async () => {
@@ -96,6 +109,22 @@ function FieldWorkerDashboard() {
     }
   }, [fw.loadError])
 
+  useEffect(() => {
+    let active = true
+    void assistanceService.list({
+      incidentType: requestTypeFilter || undefined,
+      status: (requestStatus || undefined) as AssistanceStatus | undefined,
+      direction: requestDirection,
+      from: requestFrom || undefined,
+      to: requestTo || undefined,
+    }).then((result) => {
+      if (active && result.ok) setRequests(result.value.items)
+    })
+    return () => {
+      active = false
+    }
+  }, [requestTypeFilter, requestStatus, requestDirection, requestFrom, requestTo])
+
   if (!session || session.role !== 'field-worker') return null
 
   async function onLogout() {
@@ -114,7 +143,7 @@ function FieldWorkerDashboard() {
 
   return (
     <section className="pb-14 sm:pb-20">
-      <div className="border-b border-line/80 bg-[linear-gradient(105deg,rgb(255_249_238)_0%,rgb(232_247_239)_100%)]">
+      <div className="bm-banner border-b border-line/80">
         <PageContainer>
           <div className="flex flex-col gap-4 py-8 sm:flex-row sm:items-end sm:justify-between sm:py-10">
             <div>
@@ -176,6 +205,46 @@ function FieldWorkerDashboard() {
             )
           })}
         </div>
+
+        <section className="mt-8 rounded-[1.25rem] border border-line bg-white p-5">
+          <div className="flex items-center gap-2">
+            <HandHelping className="h-5 w-5 text-forest" aria-hidden />
+            <h2 className="text-xl font-bold text-ink">Claim Assistance</h2>
+          </div>
+          <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+            <select value={requestTypeFilter} onChange={(event) => setRequestTypeFilter(event.target.value)} className="min-h-11 rounded-control border border-line bg-white px-3 text-sm">
+              <option value="">All claim types</option>
+              {CLAIM_TYPES.map((type) => <option key={type} value={type}>{claimLabels.incident(type, locale)}</option>)}
+            </select>
+            <select value={requestStatus} onChange={(event) => setRequestStatus(event.target.value)} className="min-h-11 rounded-control border border-line bg-white px-3 text-sm">
+              <option value="">All statuses</option>
+              {['REQUESTED', 'ACCEPTED', 'IN_PROGRESS', 'WAITING_FOR_INDIVIDUAL', 'WAITING_FOR_FIELD_WORKER', 'RESPONDED', 'COMPLETED', 'CANCELLED'].map((status) => (
+                <option key={status} value={status}>{claimLabels.assistanceStatus(status, locale)}</option>
+              ))}
+            </select>
+            <select value={requestDirection} onChange={(event) => setRequestDirection(event.target.value as 'ALL' | 'SENT' | 'RECEIVED')} className="min-h-11 rounded-control border border-line bg-white px-3 text-sm">
+              <option value="ALL">Sent and received</option>
+              <option value="SENT">Sent</option>
+              <option value="RECEIVED">Received</option>
+            </select>
+            <input aria-label="From date" type="date" value={requestFrom} onChange={(event) => setRequestFrom(event.target.value)} className="min-h-11 rounded-control border border-line px-3 text-sm" />
+            <input aria-label="To date" type="date" value={requestTo} onChange={(event) => setRequestTo(event.target.value)} className="min-h-11 rounded-control border border-line px-3 text-sm" />
+          </div>
+          <ul className="mt-4 divide-y divide-line/70">
+            {requests.length === 0 ? <li className="py-3 text-muted">No matching claim assistance requests.</li> : null}
+            {requests.map((request) => (
+              <li key={request.id} className="py-3">
+                <Link to={`/field-worker/assistance/${request.id}`} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="font-bold text-ink">{request.individual.fullName} · {request.claimReference}</p>
+                    <p className="text-sm text-muted">{claimLabels.incident(request.incidentType, locale)} · {claimLabels.assistanceStatus(request.status, locale)} · {request.direction}</p>
+                  </div>
+                  <span className="text-sm font-bold text-forest">Open request</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
 
         <section className="mt-8 rounded-[1.25rem] border border-line bg-white p-5">
           <div className="flex items-center gap-2">

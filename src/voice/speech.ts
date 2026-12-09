@@ -1,6 +1,6 @@
 import type { Locale } from '@/i18n/messages'
 
-const LOG = '[BimaMitra voice]'
+const LOG = '[Suraksha Saathi voice]'
 
 export type BrowserRecognition = {
   lang: string

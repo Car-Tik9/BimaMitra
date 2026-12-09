@@ -5,6 +5,7 @@ import { ZodError } from 'zod'
 import { env } from './config/env.js'
 import { AppError } from './lib/errors.js'
 import { authRouter } from './modules/auth/auth.routes.js'
+import { assistanceRouter } from './modules/claims/assistance.routes.js'
 import { claimsRouter } from './modules/claims/claim.routes.js'
 import {
   adminAssignmentRouter,
@@ -48,6 +49,7 @@ export function createApp() {
   app.use('/api/v1/individuals', individualAssignmentRouter)
   app.use('/api/v1/individuals', individualConsentRouter)
   app.use('/api/v1/claim-preparations', claimsRouter)
+  app.use('/api/v1/claim-assistance-requests', assistanceRouter)
   app.use('/api/v1/renewal-reminders', renewalRemindersRouter)
   app.use('/api/v1/notifications', notificationsRouter)
 

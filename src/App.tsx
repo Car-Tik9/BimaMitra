@@ -26,6 +26,9 @@ const InfoPage = lazy(() => import('@/pages/InfoPage').then((m) => ({ default: m
 const IndividualClaimPreparationPage = lazy(() => import('@/pages/shared/ClaimPreparationPage').then((m) => ({ default: m.IndividualClaimPreparationPage })))
 const WorkerClaimPreparationPage = lazy(() => import('@/pages/shared/ClaimPreparationPage').then((m) => ({ default: m.WorkerClaimPreparationPage })))
 
+const ClaimsListPage = lazy(() => import('@/pages/individual/ClaimsListPage').then((m) => ({ default: m.ClaimsListPage })))
+const AssistanceRequestDetailPage = lazy(() => import('@/pages/shared/AssistanceRequestDetailPage').then((m) => ({ default: m.AssistanceRequestDetailPage })))
+
 const page = (element: ReactNode) => <Suspense fallback={<div className="min-h-[50vh]" aria-busy="true" />}>{element}</Suspense>
 
 /** Redirects legacy /family/... URLs to /individual/... keeping the rest of the path and query. */
@@ -69,8 +72,10 @@ export default function App() {
                 <Route path="individual/policies/new" element={page(<PolicyEntryPage />)} />
                 <Route path="individual/policies/:id/edit" element={page(<PolicyEditPage />)} />
                 <Route path="individual/policies/:id" element={page(<PolicyDetailPage />)} />
+                <Route path="individual/claims" element={page(<ClaimsListPage />)} />
                 <Route path="individual/claims/new" element={page(<IndividualClaimPreparationPage />)} />
                 <Route path="individual/claims/:id" element={page(<IndividualClaimPreparationPage />)} />
+                <Route path="individual/assistance/:id" element={page(<AssistanceRequestDetailPage role="individual" />)} />
                 <Route path="individual/assistant" element={page(<AssistantPage />)} />
                 <Route path="individual/renewal-reminders" element={page(<RenewalRemindersPage />)} />
                 <Route path="individual/notifications" element={page(<NotificationsPage />)} />
@@ -90,6 +95,7 @@ export default function App() {
                 <Route path="field-worker/individuals/:individualId" element={page(<IndividualAssistPage />)} />
                 <Route path="field-worker/families/*" element={<LegacyFieldWorkerFamiliesRedirect />} />
                 <Route path="field-worker/assistance" element={page(<AssistanceListPage />)} />
+                <Route path="field-worker/assistance/:id" element={page(<AssistanceRequestDetailPage role="field-worker" />)} />
                 <Route path="field-worker/claims/new" element={page(<WorkerClaimPreparationPage />)} />
                 <Route path="field-worker/claims/:id" element={page(<WorkerClaimPreparationPage />)} />
 

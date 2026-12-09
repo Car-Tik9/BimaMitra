@@ -1,46 +1,50 @@
-import { Compass, LogOut, UserRound } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Compass } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthProvider'
-import { fill } from '@/auth/text'
+import { brand } from '@/branding/config'
 import { LanguageSelector } from '@/components/LanguageSelector'
 import { Logo } from '@/components/Logo'
 import { PageContainer } from '@/components/PageContainer'
+import { ProfileMenu } from '@/components/ProfileMenu'
 import { NotificationBell } from '@/components/renewals/NotificationBell'
 import { VoiceAssistant } from '@/components/VoiceAssistant'
 import { useLanguage } from '@/i18n/LanguageProvider'
+import { cn } from '@/lib/cn'
 
 export function Header() {
   const { messages, locale } = useLanguage()
-  const { session, logout } = useAuth()
-  const navigate = useNavigate()
-
-  function onLogout() {
-    void logout().then(() => navigate('/'))
-  }
+  const { session } = useAuth()
 
   const brandTo =
     session?.role === 'individual'
       ? '/individual/dashboard'
       : session?.role === 'field-worker'
         ? '/field-worker/dashboard'
-        : '/'
+        : session?.role === 'admin'
+          ? '/admin/dashboard'
+          : '/'
 
   return (
-    <header className="sticky top-0 z-30 border-b border-line/80 bg-ivory/95 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-line/80 bg-white">
       <PageContainer>
-        <div className="flex h-[4.75rem] items-center justify-between gap-3 sm:h-20 sm:gap-4">
+        <div className="flex h-[4.75rem] items-center justify-between gap-2 sm:h-20 sm:gap-4">
           <Link
             to={brandTo}
             aria-label={`${messages.appName}. ${messages.tagline}`}
-            className="flex min-w-0 items-center gap-3 rounded-control"
+            className="flex min-w-0 items-center gap-2.5 rounded-control sm:gap-3"
           >
-            <Logo className="h-12 w-12 shrink-0 sm:h-[3.25rem] sm:w-[3.25rem]" />
-            <span className="min-w-0">
-              <span className="block truncate text-xl leading-tight font-bold text-forest">{messages.appName}</span>
-              <span className="hidden truncate text-sm leading-snug text-muted sm:block">{messages.tagline}</span>
+            <Logo className="h-11 w-11 shrink-0 self-center sm:h-12 sm:w-12" />
+            <span className={cn('min-w-0 self-center', session && 'max-sm:hidden')}>
+              <span className="block truncate text-base leading-tight font-bold text-indigo sm:text-xl">
+                {brand.appName}
+              </span>
+              <span className="mt-0.5 hidden text-sm leading-snug text-muted sm:block">
+                {messages.tagline}
+              </span>
             </span>
           </Link>
-          <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
+
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5 md:gap-3">
             <Link
               to="/plan"
               className="hidden min-h-11 items-center gap-2 rounded-control border border-line bg-white px-3 text-base font-semibold text-forest sm:inline-flex"
@@ -49,24 +53,10 @@ export function Header() {
               <span>{locale === 'te' ? 'జీవిత ప్రణాళిక' : 'Life Plan'}</span>
             </Link>
             {session ? (
-              <div className="flex items-center gap-2 sm:gap-3">
+              <>
                 <NotificationBell />
-                <div
-                  className="hidden max-w-[11rem] items-center gap-2 truncate rounded-full border border-line bg-white px-3 py-2 md:flex"
-                  title={fill(messages.dashboard.profileLabel, { name: session.name })}
-                >
-                  <UserRound className="h-4 w-4 shrink-0 text-forest" aria-hidden />
-                  <span className="truncate text-sm font-semibold text-ink">{session.name}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={onLogout}
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control border border-line bg-white px-3 text-base font-semibold text-ink sm:px-4"
-                >
-                  <LogOut className="h-4 w-4" aria-hidden />
-                  <span className="hidden sm:inline">{messages.auth.logout}</span>
-                </button>
-              </div>
+                <ProfileMenu />
+              </>
             ) : null}
             <LanguageSelector compact />
             <VoiceAssistant compact />

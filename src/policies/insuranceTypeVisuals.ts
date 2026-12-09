@@ -30,7 +30,7 @@ export const INSURANCE_TYPE_VISUALS: Record<InsuranceType, InsuranceTypeVisual> 
   },
   LIFE: {
     icon: Users,
-    backgroundClass: 'bg-forest/10',
+    backgroundClass: 'bg-indigo-light',
     foregroundClass: 'text-forest',
   },
   MOTOR: {
@@ -40,7 +40,7 @@ export const INSURANCE_TYPE_VISUALS: Record<InsuranceType, InsuranceTypeVisual> 
   },
   CROP: {
     icon: Sprout,
-    backgroundClass: 'bg-leaf/15',
+    backgroundClass: 'bg-success/10',
     foregroundClass: 'text-[#0B7A4B]',
   },
   LIVESTOCK: {

@@ -1,6 +1,8 @@
-# BimaMitra
+# Suraksha Saathi
 
-Rural insurance awareness, policy tracking, and claims assistance.
+Your Insurance Companion — rural insurance awareness, policy tracking, and claims assistance.
+
+> Display name: **Suraksha Saathi** (two words). Repository folder may still be named BimaMitra.
 
 - **Frontend:** React + Vite + TypeScript (`src/`)
 - **Backend:** Node.js + Express + TypeScript + Prisma + PostgreSQL (`server/`)

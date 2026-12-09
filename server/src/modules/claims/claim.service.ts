@@ -32,8 +32,18 @@ function toClaimResponse(claim: Awaited<ReturnType<typeof loadClaim>>) {
     ? getSchemeByInsuranceType(claim.policy.insuranceType)
     : null
 
+  const assistanceRequests =
+    'assistanceRequests' in claim && Array.isArray(claim.assistanceRequests)
+      ? claim.assistanceRequests
+      : []
+  const fieldWorker =
+    'fieldWorker' in claim && claim.fieldWorker
+      ? claim.fieldWorker
+      : null
+
   return {
     id: claim.id,
+    claimReference: claim.claimReference,
     individualId: claim.individualId,
     policyId: claim.policyId,
     fieldWorkerId: claim.fieldWorkerId,
@@ -59,6 +69,23 @@ function toClaimResponse(claim: Awaited<ReturnType<typeof loadClaim>>) {
           status: claim.policy.status,
         }
       : null,
+    fieldWorker: fieldWorker
+      ? { id: fieldWorker.id, fullName: fieldWorker.fullName }
+      : null,
+    pendingDocumentCount: claim.checklistItems.filter(
+      (item) => item.status === 'TO_BE_COLLECTED' || item.status === 'MISSING',
+    ).length,
+    pendingAssistanceCount: assistanceRequests.filter(
+      (req) => !['COMPLETED', 'CANCELLED'].includes(req.status),
+    ).length,
+    assistanceSummary: assistanceRequests.map((req) => ({
+      id: req.id,
+      requestType: req.requestType,
+      status: req.status,
+      requesterRole: req.requesterRole,
+      recipientRole: req.recipientRole,
+      updatedAt: req.updatedAt.toISOString(),
+    })),
     requirements: {
       documentsNeeded: scheme
         ? scheme.documentsNeeded.map((item) => item.en)
@@ -87,14 +114,38 @@ function toClaimResponse(claim: Awaited<ReturnType<typeof loadClaim>>) {
   }
 }
 
+async function nextClaimReference() {
+  const latest = await prisma.claimPreparation.findFirst({
+    orderBy: { claimReference: 'desc' },
+    select: { claimReference: true },
+  })
+  const current = latest?.claimReference?.match(/(\d+)/)?.[1]
+  const next = (current ? Number(current) : 0) + 1
+  return `CLM-${String(next).padStart(4, '0')}`
+}
+
+const claimInclude = {
+  policy: true,
+  fieldWorker: { select: { id: true, fullName: true } },
+  checklistItems: { orderBy: { createdAt: 'asc' as const } },
+  documents: { orderBy: { createdAt: 'desc' as const } },
+  assistanceRequests: {
+    orderBy: { updatedAt: 'desc' as const },
+    select: {
+      id: true,
+      requestType: true,
+      status: true,
+      requesterRole: true,
+      recipientRole: true,
+      updatedAt: true,
+    },
+  },
+} as const
+
 async function loadClaim(id: string) {
   return prisma.claimPreparation.findFirst({
     where: { id },
-    include: {
-      policy: true,
-      checklistItems: { orderBy: { createdAt: 'asc' } },
-      documents: { orderBy: { createdAt: 'desc' } },
-    },
+    include: claimInclude,
   })
 }
 
@@ -151,11 +202,7 @@ export async function createClaimPreparation(input: {
   if (input.clientRequestId) {
     const existing = await prisma.claimPreparation.findUnique({
       where: { clientRequestId: input.clientRequestId },
-      include: {
-        policy: true,
-        checklistItems: true,
-        documents: true,
-      },
+      include: claimInclude,
     })
     if (existing) return toClaimResponse(existing)
   }
@@ -177,8 +224,10 @@ export async function createClaimPreparation(input: {
     schemeDocuments: schemeDocs,
   })
 
+  const claimReference = await nextClaimReference()
   const claim = await prisma.claimPreparation.create({
     data: {
+      claimReference,
       individualId: input.individualId,
       policyId: policy?.id ?? null,
       fieldWorkerId: input.actorRole === 'FIELD_WORKER' ? input.actorUserId : input.fieldWorkerId ?? null,
@@ -198,11 +247,7 @@ export async function createClaimPreparation(input: {
         })),
       },
     },
-    include: {
-      policy: true,
-      checklistItems: true,
-      documents: true,
-    },
+    include: claimInclude,
   })
 
   if (input.actorRole === 'FIELD_WORKER') {
@@ -223,11 +268,7 @@ export async function listClaimPreparations(input: { userId: string; role: Role 
     const claims = await prisma.claimPreparation.findMany({
       where: { individualId: input.userId },
       orderBy: { updatedAt: 'desc' },
-      include: {
-        policy: true,
-        checklistItems: true,
-        documents: true,
-      },
+      include: claimInclude,
     })
     return claims.map((claim) => toClaimResponse(claim))
   }
@@ -249,11 +290,7 @@ export async function listClaimPreparations(input: { userId: string; role: Role 
   const claims = await prisma.claimPreparation.findMany({
     where: { individualId: { in: permittedFamilyIds } },
     orderBy: { updatedAt: 'desc' },
-    include: {
-      policy: true,
-      checklistItems: true,
-      documents: true,
-    },
+    include: claimInclude,
   })
   return claims.map((claim) => toClaimResponse(claim))
 }
@@ -314,14 +351,27 @@ export async function updateClaimPreparation(input: {
   userId: string
   role: Role
   policyId?: string | null
+  incidentType?: IncidentType
   incidentDate?: string | null
   incidentLocation?: string | null
   affectedPersonOrProperty?: string | null
   incidentDescription?: string | null
   preparationStatus?: ClaimPreparationStatus
   individualConfirmed?: boolean
+  expectedUpdatedAt?: string
 }) {
   const existing = await assertClaimAccess(input)
+
+  if (input.expectedUpdatedAt) {
+    const expectedMs = Date.parse(input.expectedUpdatedAt)
+    if (Number.isFinite(expectedMs) && existing.updatedAt.getTime() !== expectedMs) {
+      throw new AppError(
+        'conflict',
+        'This claim was updated elsewhere. Refresh and try again.',
+        409,
+      )
+    }
+  }
 
   let policyId = existing.policyId
   if (input.policyId !== undefined) {
@@ -336,10 +386,53 @@ export async function updateClaimPreparation(input: {
     }
   }
 
+  const nextIncidentType = input.incidentType ?? existing.incidentType
+  const incidentTypeChanged =
+    input.incidentType !== undefined && input.incidentType !== existing.incidentType
+
+  if (incidentTypeChanged) {
+    // Keep uploaded documents, but flag checklist rows that may no longer match.
+    await prisma.claimDocumentChecklist.updateMany({
+      where: {
+        claimPreparationId: existing.id,
+        status: { in: ['AVAILABLE', 'TO_BE_COLLECTED'] },
+      },
+      data: {
+        notes: 'Needs review after incident type change',
+      },
+    })
+
+    const policy = policyId
+      ? await prisma.policyDocument.findFirst({ where: { id: policyId } })
+      : null
+    const schemeDocs = policy
+      ? getSchemeByInsuranceType(policy.insuranceType)?.documentsNeeded.map((d) => d.en) ?? []
+      : []
+    const checklistTypes = buildChecklistDocumentTypes({
+      incidentType: nextIncidentType,
+      insuranceType: policy?.insuranceType,
+      schemeDocuments: schemeDocs,
+    })
+    const existingTypes = new Set(existing.checklistItems.map((item) => item.documentType))
+    const toCreate = checklistTypes.filter((documentType) => !existingTypes.has(documentType))
+    if (toCreate.length) {
+      await prisma.claimDocumentChecklist.createMany({
+        data: toCreate.map((documentType) => ({
+          claimPreparationId: existing.id,
+          documentType,
+          requirementSource: schemeDocs.includes(documentType) ? 'SCHEME' : 'INCIDENT',
+          status: 'TO_BE_COLLECTED' as const,
+          notes: 'Added after incident type change — please review',
+        })),
+      })
+    }
+  }
+
   const claim = await prisma.claimPreparation.update({
     where: { id: existing.id },
     data: {
       policyId,
+      incidentType: nextIncidentType,
       incidentDate:
         input.incidentDate === undefined
           ? existing.incidentDate
@@ -362,11 +455,7 @@ export async function updateClaimPreparation(input: {
           ? new Date()
           : existing.individualConfirmedAt,
     },
-    include: {
-      policy: true,
-      checklistItems: true,
-      documents: true,
-    },
+    include: claimInclude,
   })
 
   if (input.role === 'FIELD_WORKER') {
@@ -376,7 +465,10 @@ export async function updateClaimPreparation(input: {
       actionType: 'CLAIM_PREP_UPDATED',
       entityType: 'ClaimPreparation',
       entityId: claim.id,
-      metadata: { preparationStatus: claim.preparationStatus },
+      metadata: {
+        preparationStatus: claim.preparationStatus,
+        incidentTypeChanged,
+      },
     })
   }
 
@@ -517,7 +609,7 @@ export async function suggestPoliciesForIncident(input: {
         : 'Not an automatic match. Further verification may be needed.',
     })),
     disclaimer:
-      'BimaMitra does not declare a policy eligible for a claim. Confirm requirements with the insurer or scheme authority.',
+      'Suraksha Saathi does not declare a policy eligible for a claim. Confirm requirements with the insurer or scheme authority.',
   }
 }
 

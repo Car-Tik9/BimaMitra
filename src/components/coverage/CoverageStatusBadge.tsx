@@ -4,7 +4,7 @@ import { cn } from '@/lib/cn'
 import type { CoverageStatus } from '@/coverage/types'
 
 const TONE: Record<CoverageStatus['kind'], string> = {
-  active: 'bg-leaf/15 text-[#0B7A4B] border-leaf/30',
+  active: 'bg-success/10 text-success border-success/25',
   endingSoon: 'bg-[#FFF1D6] text-[#9A6700] border-[#F5D48A]',
   expired: 'bg-[#FDE8E8] text-[#B42318] border-[#F3B4B4]',
   unknown: 'bg-[#EEF1EE] text-muted border-line',

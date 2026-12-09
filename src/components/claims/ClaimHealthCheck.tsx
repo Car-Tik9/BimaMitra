@@ -13,23 +13,23 @@ const STYLE: Record<
   }
 > = {
   RED: {
-    panel: 'border-[#F3B4B0] bg-[#FDECEC]',
-    iconWrap: 'bg-[#B42318] text-white',
-    chip: 'border-[#F3B4B0] bg-white text-[#B42318]',
+    panel: 'border-error/25 bg-error/8',
+    iconWrap: 'bg-error text-white',
+    chip: 'border-error/25 bg-white text-error',
     icon: CircleAlert,
     word: { en: 'Fix first', te: 'ముందు సరిచేయండి' },
   },
   AMBER: {
-    panel: 'border-[#F5D48A] bg-[#FFF1D6]',
-    iconWrap: 'bg-[#F28C00] text-white',
-    chip: 'border-[#F5D48A] bg-white text-[#9A6700]',
+    panel: 'border-warning/30 bg-warning/10',
+    iconWrap: 'bg-warning text-white',
+    chip: 'border-warning/30 bg-white text-warning',
     icon: AlertTriangle,
     word: { en: 'Check', te: 'చూడండి' },
   },
   GREEN: {
-    panel: 'border-[#B7E4C7] bg-[#E8F7EF]',
-    iconWrap: 'bg-[#075C43] text-white',
-    chip: 'border-[#B7E4C7] bg-white text-[#075C43]',
+    panel: 'border-success/25 bg-success/8',
+    iconWrap: 'bg-success text-white',
+    chip: 'border-success/25 bg-white text-success',
     icon: CheckCircle2,
     word: { en: 'Good', te: 'సరే' },
   },
@@ -44,7 +44,7 @@ export function ClaimHealthCheck({ report, lang, loading }: Props) {
     return (
       <div className="rounded-[1.25rem] border border-line bg-white p-4 shadow-soft sm:p-5">
         <div className="flex items-center gap-3">
-          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#075C43]/10 text-[#075C43]">
+          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-indigo-light text-indigo">
             <ShieldCheck className="h-5 w-5" aria-hidden />
           </span>
           <div>
@@ -102,7 +102,7 @@ export function ClaimHealthCheck({ report, lang, loading }: Props) {
               </div>
               <p className="mt-2 text-sm text-muted">{check.detail[lang]}</p>
               {check.action ? (
-                <p className="mt-1 text-sm font-semibold text-[#075C43]">→ {check.action[lang]}</p>
+                <p className="mt-1 text-sm font-semibold text-indigo">→ {check.action[lang]}</p>
               ) : null}
             </li>
           )

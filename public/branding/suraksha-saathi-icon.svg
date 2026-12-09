@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Suraksha Saathi">
+  <rect width="64" height="64" rx="16" fill="#293477"/>
+  <!-- Shield -->
+  <path
+    d="M32 10.5c9.2 3.6 16.8 4.4 22.5 5.5v18.2c0 13.2-8.9 22.1-22.5 25.1C18.4 56.3 9.5 47.4 9.5 34.2V16c5.7-1.1 13.3-1.9 22.5-5.5Z"
+    fill="#EEF0FF"
+  />
+  <path
+    d="M32 13.2c8.2 3.2 14.9 3.9 20 4.9v16.1c0 11.5-7.7 19.2-20 21.8-12.3-2.6-20-10.3-20-21.8V18.1c5.1-1 11.8-1.7 20-4.9Z"
+    fill="none"
+    stroke="#5868C8"
+    stroke-width="1.6"
+  />
+  <!-- Two companion figures -->
+  <circle cx="26.2" cy="28.2" r="4.1" fill="#293477"/>
+  <circle cx="37.8" cy="28.2" r="4.1" fill="#293477"/>
+  <path
+    d="M18.8 42.8c1.2-6.2 4.9-9.4 7.4-9.4 2.1 0 3.7 1.4 5.8 1.4s3.7-1.4 5.8-1.4c2.5 0 6.2 3.2 7.4 9.4"
+    fill="none"
+    stroke="#293477"
+    stroke-width="3.4"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Amber care accent -->
+  <circle cx="46.8" cy="18.4" r="3.4" fill="#F2A541"/>
+</svg>

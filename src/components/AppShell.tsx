@@ -1,9 +1,12 @@
 import { useEffect } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { ChatLauncher } from '@/components/ChatLauncher'
+import { useAuth } from '@/auth/AuthProvider'
 import { Footer } from '@/components/Footer'
 import { Header } from '@/components/Header'
+import { AppSidebar } from '@/components/layout/AppSidebar'
 import { useLanguage } from '@/i18n/LanguageProvider'
+import { cn } from '@/lib/cn'
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -17,6 +20,8 @@ function ScrollToTop() {
 
 export function AppShell() {
   const { messages } = useLanguage()
+  const { session } = useAuth()
+  const withSidebar = Boolean(session)
 
   return (
     <div className="flex min-h-svh flex-col">
@@ -28,10 +33,15 @@ export function AppShell() {
         {messages.skip}
       </a>
       <Header />
-      <main id="content" tabIndex={-1} className="flex-1 outline-none">
-        <Outlet />
-      </main>
-      <Footer />
+      <div className={cn('flex flex-1', withSidebar && 'lg:gap-0')}>
+        {withSidebar ? <AppSidebar /> : null}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <main id="content" tabIndex={-1} className="flex-1 outline-none">
+            <Outlet />
+          </main>
+          <Footer />
+        </div>
+      </div>
       <ChatLauncher />
     </div>
   )

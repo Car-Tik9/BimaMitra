@@ -280,7 +280,7 @@ export function HomeAuthCard() {
         </div>
 
         {showIllustration ? (
-          <div className="relative flex items-center justify-center rounded-[1.25rem] bg-[linear-gradient(160deg,rgb(232_247_239)_0%,rgb(255_249_238)_100%)] px-3 py-4 sm:py-5 lg:px-4 lg:py-3">
+          <div className="relative flex items-center justify-center rounded-[1.25rem] bg-[linear-gradient(160deg,rgb(238_240_255)_0%,rgb(245_246_253)_100%)] px-3 py-4 sm:py-5 lg:px-4 lg:py-3">
             <FamilyProtectionIllustration alt={home.protectAlt} className="w-full max-w-[14.5rem] sm:max-w-[15.5rem]" />
           </div>
         ) : null}
@@ -325,8 +325,8 @@ function AuthProgress({
               className={cn(
                 'inline-flex min-h-8 items-center rounded-full px-3 text-sm font-semibold',
                 active && 'bg-forest text-white',
-                done && 'bg-leaf/15 text-forest',
-                !active && !done && 'bg-ivory text-muted',
+                done && 'bg-indigo-light text-indigo',
+                !active && !done && 'bg-background text-muted',
               )}
               aria-current={active ? 'step' : undefined}
             >

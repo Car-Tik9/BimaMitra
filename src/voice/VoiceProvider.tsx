@@ -22,7 +22,7 @@ import {
   type BrowserRecognition,
 } from '@/voice/speech'
 
-const LOG = '[BimaMitra voice]'
+const LOG = '[Suraksha Saathi voice]'
 
 export type VoicePhase = 'idle' | 'listening' | 'processing' | 'success' | 'speaking' | 'error'
 

@@ -26,10 +26,10 @@ export function DashboardNav({ label, items, active, onChange }: DashboardNavPro
           const Icon = item.icon
           const isActive = !item.to && item.id === active
           const className = cn(
-            'inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-base font-semibold transition',
+            'inline-flex min-h-11 items-center gap-2 rounded-control px-4 text-base font-semibold transition',
             isActive
-              ? 'bg-forest text-white shadow-soft'
-              : 'cursor-pointer border border-line bg-white text-ink hover:bg-ivory',
+              ? 'bg-indigo text-white shadow-soft ring-2 ring-amber/40 ring-offset-1 ring-offset-background'
+              : 'cursor-pointer border border-line bg-white text-ink hover:bg-indigo-light',
           )
 
           return (
