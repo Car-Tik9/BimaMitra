@@ -37,6 +37,7 @@ export async function searchPolicy(
   question: string,
   policy: PolicyDocument,
   scheme: Scheme | null,
+  options: { k?: number; maxPerSource?: number } = {},
 ): Promise<Match[]> {
   const key = `${policy.id}:${policy.updatedAt}:${scheme?.id ?? ''}`
   let index = indexes.get(key)
@@ -47,7 +48,7 @@ export async function searchPolicy(
   }
   const { chunks, vectors } = await index
   const [query] = await embed([question])
-  return rank(query, vectors, chunks)
+  return rank(query, vectors, chunks, options.k, undefined, options.maxPerSource)
 }
 
 /** Warms the model and index so the first question is quick. */
