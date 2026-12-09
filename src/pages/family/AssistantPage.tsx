@@ -4,6 +4,7 @@ import { ArrowLeft, ExternalLink, MessageCircle, Phone, RotateCcw, Send } from '
 import { FAQ_SUGGESTIONS, keywordAnswer, unknownAnswer } from '@/ai/policyFaq'
 import { describePolicy, pickPolicies, policyLabel } from '@/ai/policyChat'
 import { searchPolicy } from '@/ai/policySearch'
+import { askPolicyModel, type PolicyModelAnswer } from '@/agent/policyAskClient'
 import type { Match } from '@/ai/rag'
 import { RoleGuard } from '@/components/auth/RoleGuard'
 import { schemeService } from '@/coverage/SchemeService'
@@ -74,7 +75,15 @@ const QUESTIONS: Question[] = [
   },
 ]
 
-type PolicyAnswer = { id: string; label: string; direct: string | null; matches: Match[]; searchFailed: boolean }
+type PolicyAnswer = {
+  id: string
+  label: string
+  direct: string | null
+  matches: Match[]
+  searchFailed: boolean
+  /** Written by the AI model from this policy's own text, when the model is running. */
+  written: PolicyModelAnswer | null
+}
 
 type Msg =
   | { id: number; from: 'bot' | 'user'; text: string }
@@ -261,16 +270,25 @@ function Assistant() {
           const direct = keywordAnswer(text, policy, scheme, lang)
           let matches: Match[] = []
           let searchFailed = false
+          let written: PolicyModelAnswer | null = null
           // A saved fact (nominee, dates, amounts) answers the question on its own; extra passages only add noise.
           const factual = direct != null && !direct.includes('•')
+          // The model reads English only (Qwen cannot write readable Telugu), so Telugu questions keep the plain answers.
           if (!TELUGU.test(text) && !factual) {
             try {
-              matches = (await searchPolicy(text, policy, scheme)).slice(0, 2)
+              const found = await searchPolicy(text, policy, scheme, { k: 6, maxPerSource: 4 })
+              written = await askPolicyModel({
+                question: text,
+                policyLabel: policyLabel(policy, lang),
+                details: describePolicy(policy, 'en'),
+                passages: found,
+              })
+              matches = found.slice(0, 2)
             } catch {
               searchFailed = true
             }
           }
-          return { id: policy.id, label: policyLabel(policy, lang), direct, matches, searchFailed }
+          return { id: policy.id, label: policyLabel(policy, lang), direct, matches, searchFailed, written }
         }),
       )
       setMessages((m) => [...m, { id: nextId.current++, from: 'bot', answers }])
@@ -626,12 +644,40 @@ function PolicyAnswers({ answers, lang }: { answers: PolicyAnswer[]; lang: Lang 
   return (
     <div className="grid gap-3">
       {answers.map((answer) => {
-        const nothing = !answer.direct && !answer.matches.length
+        const nothing = !answer.direct && !answer.written && !answer.matches.length
         return (
           <article key={answer.id} className="rounded-2xl rounded-bl-sm bg-forest/10 p-4">
             {showLabels ? <h3 className="text-base font-bold text-forest">{answer.label}</h3> : null}
-            {answer.direct ? <p className="mt-1 whitespace-pre-line text-base leading-relaxed text-ink">{answer.direct}</p> : null}
-            {answer.matches.length ? (
+            {answer.written ? (
+              <div className="mt-1">
+                <p className="whitespace-pre-line text-base leading-relaxed text-ink">{answer.written.text}</p>
+                {answer.written.sources.length ? (
+                  <details className="mt-2">
+                    <summary className="min-h-10 cursor-pointer text-sm font-bold text-forest">
+                      {t('Where this came from', 'ఇది ఎక్కడి నుంచి వచ్చింది')}
+                    </summary>
+                    <ul className="mt-1 space-y-2">
+                      {answer.written.sources.map((source) => (
+                        <li key={source.n} className="rounded-control bg-white p-3">
+                          <p className="text-base text-ink">{source.text}</p>
+                          <p className="mt-1 text-xs font-semibold text-muted">
+                            [{source.n}] {t('Source', 'మూలం')}: {source.source}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                ) : null}
+                <p className="mt-2 text-xs text-muted">
+                  {t(
+                    'Written by an AI from your policy text. Please check the source, and ask the insurer if unsure.',
+                    'మీ పాలసీ పాఠం నుండి AI రాసింది. మూలాన్ని చూడండి, సందేహం ఉంటే బీమా కంపెనీని అడగండి.',
+                  )}
+                </p>
+              </div>
+            ) : null}
+            {!answer.written && answer.direct ? <p className="mt-1 whitespace-pre-line text-base leading-relaxed text-ink">{answer.direct}</p> : null}
+            {!answer.written && answer.matches.length ? (
               <div className="mt-2">
                 <p className="text-sm font-bold text-ink">{t('Found in your policy', 'మీ పాలసీలో దొరికింది')}</p>
                 <ul className="mt-1 space-y-2">
