@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { HandHelping, MessageCircleQuestion, ShieldCheck, Landmark, X } from 'lucide-react'
+import { HandHelping, BotMessageSquare, ShieldCheck, Landmark, X } from 'lucide-react'
 import { useAuth } from '@/auth/AuthProvider'
 import { useLanguage } from '@/i18n/LanguageProvider'
 
@@ -89,7 +89,7 @@ export function ChatLauncher() {
         aria-label={open ? t('Close Ask BIMA menu', 'Ask BIMA మెనూ మూసివేయి') : t('Open Ask BIMA menu', 'Ask BIMA మెనూ తెరువు')}
         className="inline-flex min-h-14 cursor-pointer items-center gap-2 rounded-full bg-forest px-5 text-base font-bold text-white shadow-[0_12px_28px_-10px_rgb(21_35_30_/_0.7)] transition hover:bg-forest/95"
       >
-        {open ? <X className="h-6 w-6" aria-hidden /> : <MessageCircleQuestion className="h-6 w-6" aria-hidden />}
+        {open ? <X className="h-6 w-6" aria-hidden /> : <BotMessageSquare className="h-6 w-6" aria-hidden />}
         {t('Ask BIMA', 'Ask BIMA')}
       </button>
     </div>
