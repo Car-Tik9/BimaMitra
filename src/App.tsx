@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from '@/auth/AuthProvider'
 import { AppShell } from '@/components/AppShell'
 import { LanguageProvider } from '@/i18n/LanguageProvider'
+import { AssistantPage } from '@/pages/family/AssistantPage'
 import { CoverageDetailsPage } from '@/pages/family/CoverageDetailsPage'
 import { FamilyHomePage } from '@/pages/family/FamilyDashboardPage'
 import { NotificationsPage } from '@/pages/family/NotificationsPage'
@@ -44,6 +45,7 @@ export default function App() {
                 <Route path="family/policies/:id" element={<PolicyDetailPage />} />
                 <Route path="family/claims/new" element={<FamilyClaimPreparationPage />} />
                 <Route path="family/claims/:id" element={<FamilyClaimPreparationPage />} />
+                <Route path="family/assistant" element={<AssistantPage />} />
                 <Route path="family/renewal-reminders" element={<RenewalRemindersPage />} />
                 <Route path="family/notifications" element={<NotificationsPage />} />
                 <Route path="field-worker/login" element={<Navigate to="/" replace />} />
