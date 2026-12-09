@@ -88,7 +88,15 @@ export async function update(req: Request, res: Response, next: NextFunction) {
         claimId: String(req.params.id),
         userId: user.id,
         role: user.role,
-        ...body,
+        policyId: body.policyId,
+        incidentType: body.incidentType,
+        incidentDate: body.incidentDate,
+        incidentLocation: body.incidentLocation,
+        affectedPersonOrProperty: body.affectedPersonOrProperty,
+        incidentDescription: body.incidentDescription,
+        preparationStatus: body.preparationStatus,
+        individualConfirmed: body.individualConfirmed,
+        expectedUpdatedAt: body.expectedUpdatedAt,
       }),
     )
   } catch (error) {

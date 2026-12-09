@@ -101,7 +101,7 @@ export function RegistrationForm({ submitting, serverError, lockedMobile, onSubm
           <option value="">{auth.statePlaceholder}</option>
           {INDIAN_STATES.map((item) => (
             <option key={item.value} value={item.value}>
-              {item[locale]}
+              {item[locale === 'te' ? 'te' : 'en']}
             </option>
           ))}
         </select>

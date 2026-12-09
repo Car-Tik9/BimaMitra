@@ -96,6 +96,21 @@ function Notifications() {
                       {copy.openPolicy}
                     </Link>
                   ) : null}
+                  {item.assistanceRequestId ? (
+                    <Link
+                      to={`/individual/assistance/${item.assistanceRequestId}`}
+                      className="inline-flex min-h-10 items-center rounded-control bg-forest px-4 text-sm font-bold text-white"
+                    >
+                      Open assistance
+                    </Link>
+                  ) : item.claimPreparationId ? (
+                    <Link
+                      to={`/individual/claims/${item.claimPreparationId}`}
+                      className="inline-flex min-h-10 items-center rounded-control bg-forest px-4 text-sm font-bold text-white"
+                    >
+                      Open claim
+                    </Link>
+                  ) : null}
                   {!item.isRead ? (
                     <button
                       type="button"

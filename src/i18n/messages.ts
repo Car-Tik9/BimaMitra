@@ -1,4 +1,4 @@
-export type Locale = 'en' | 'te'
+export type Locale = 'en' | 'te' | 'hi'
 
 export type InfoPageId = 'about' | 'privacy' | 'contact' | 'family' | 'worker'
 
@@ -402,6 +402,44 @@ export type Messages = {
       string
     >
   }
+  assistance: {
+    needHelp: string
+    requestAssistance: string
+    requestInformation: string
+    myClaimAssistance: string
+    claimsSubtitle: string
+    claimsTotal: string
+    viewAllClaims: string
+    continuePreparation: string
+    viewClaimDetails: string
+    viewSummary: string
+    noPolicyLinked: string
+    notAssigned: string
+    policyLabel: string
+    fieldWorkerLabel: string
+    pendingDocumentsCount: string
+    pendingAssistanceCount: string
+    incidentDateMissing: string
+    searchClaims: string
+    filterStatus: string
+    filterAllStatuses: string
+    claimsListTitle: string
+    claimsListEmpty: string
+    backToDashboard: string
+    claimAssistance: string
+    unassignedAssistance: string
+    linkedRequests: string
+    sent: string
+    received: string
+    pending: string
+    unread: string
+    completed: string
+    messages: string
+    send: string
+    openRequest: string
+    requestTypes: Record<string, string>
+    statuses: Record<string, string>
+  }
   ngos: {
     sectionTitle: string
     sectionSubtitle: string
@@ -438,14 +476,14 @@ export type Messages = {
   }
 }
 
-export const messages: Record<Locale, Messages> = {
+const baseMessages: Record<'en' | 'te', Messages> = {
   en: {
-    documentTitle: 'BimaMitra — Your Insurance Companion',
+    documentTitle: 'Suraksha Saathi — Your Insurance Companion',
     skip: 'Skip to content',
     languageLabel: 'Language',
     localeEnglish: 'English',
     localeTelugu: 'తెలుగు',
-    appName: 'BimaMitra',
+    appName: 'Suraksha Saathi',
     tagline: 'Your Insurance Companion',
     heroTitle: 'Understand. Track. Get Support.',
     heroBody: 'Your simple guide for insurance policies, renewal reminders and claim assistance.',
@@ -457,7 +495,7 @@ export const messages: Record<Locale, Messages> = {
     workerBody: 'Assist individuals.',
     continue: 'Continue',
     home: {
-      welcome: 'Welcome to BimaMitra',
+      welcome: 'Welcome to Suraksha Saathi',
       chooseContinue: 'Choose how you want to continue.',
       familyRole: 'Individual',
       workerRole: 'Field Worker',
@@ -495,11 +533,11 @@ export const messages: Record<Locale, Messages> = {
     pages: {
       about: {
         title: 'About',
-        body: 'BimaMitra helps rural families understand insurance, track renewal dates, and get claim guidance.',
+        body: 'Suraksha Saathi helps rural families understand insurance, track renewal dates, and get claim guidance.',
       },
       privacy: {
         title: 'Privacy',
-        body: 'Account details stay with BimaMitra. We use them only to help with insurance support.',
+        body: 'Account details stay with Suraksha Saathi. We use them only to help with insurance support.',
       },
       contact: {
         title: 'Contact',
@@ -541,7 +579,7 @@ export const messages: Record<Locale, Messages> = {
       changeNumber: 'Change number',
       back: 'Back',
       accessTitle: 'This number is not authorised',
-      accessBody: 'Field worker access is given by BimaMitra. Ask your supervisor to authorise your mobile number. There is no public registration.',
+      accessBody: 'Field worker access is given by Suraksha Saathi. Ask your supervisor to authorise your mobile number. There is no public registration.',
       sampleWorkers: 'Sample workers: {list}.',
       sampleFamily: 'Sample individual: {name}, {mobile}.',
       logout: 'Log out',
@@ -598,8 +636,8 @@ export const messages: Record<Locale, Messages> = {
       policiesBody: 'Policies you add will appear here.',
       renewalsTitle: 'Renewal Reminders',
       renewalsEmpty: 'No renewal reminders yet. Add a policy to track important dates.',
-      claimsTitle: 'Claim Assistance',
-      claimsEmpty: 'No claim guidance yet. Add a policy to get document and step help.',
+      claimsTitle: 'My Claim Assistance',
+      claimsEmpty: 'No claim preparations yet. Start a claim to track documents and next steps.',
       helpTitle: 'Help & Support',
       helpBody: 'Use Voice Help or switch language anytime. Field workers can also guide you.',
       addPolicy: 'Add insurance policy',
@@ -850,7 +888,7 @@ export const messages: Record<Locale, Messages> = {
       langTelugu: 'Telugu',
       langHindi: 'Hindi',
       registrationConsentText:
-        'The individual agrees that BimaMitra may create their account with help from this field worker, and that they can log in later with this mobile number.',
+        'The individual agrees that Suraksha Saathi may create their account with help from this field worker, and that they can log in later with this mobile number.',
       ongoingAssistanceText:
         'The individual also agrees to assign this field worker for ongoing assistance. They can revoke access later.',
       registerConsentRequired: 'Registration consent from the individual is required.',
@@ -912,6 +950,67 @@ export const messages: Record<Locale, Messages> = {
         NON_RENEWABLE: 'Not renewable',
       },
     },
+    assistance: {
+      needHelp: 'Need Help With Your Claim?',
+      requestAssistance: 'Request Assistance',
+      requestInformation: 'Request Information From Individual',
+      myClaimAssistance: 'My Claim Assistance',
+      claimsSubtitle: 'Track and manage your claim preparation.',
+      claimsTotal: '{count} claim preparations',
+      viewAllClaims: 'View all claims ({count})',
+      continuePreparation: 'Continue Preparation',
+      viewClaimDetails: 'View Claim Details',
+      viewSummary: 'View Summary',
+      noPolicyLinked: 'No policy linked',
+      notAssigned: 'Not assigned',
+      policyLabel: 'Policy',
+      fieldWorkerLabel: 'Field worker',
+      pendingDocumentsCount: '{count} pending documents',
+      pendingAssistanceCount: '{count} pending assistance',
+      incidentDateMissing: 'Incident date not added',
+      searchClaims: 'Search by reference, type, or policy',
+      filterStatus: 'Status',
+      filterAllStatuses: 'All statuses',
+      claimsListTitle: 'All claim preparations',
+      claimsListEmpty: 'No claims match your search.',
+      backToDashboard: 'Back to dashboard',
+      claimAssistance: 'Claim Assistance',
+      unassignedAssistance: 'Unassigned Claim Assistance',
+      linkedRequests: 'Linked requests',
+      sent: 'Sent',
+      received: 'Received',
+      pending: 'Pending',
+      unread: 'Unread / action needed',
+      completed: 'Completed',
+      messages: 'Messages',
+      send: 'Send',
+      openRequest: 'Open request',
+      requestTypes: {
+        UNDERSTAND_REQUIREMENTS: 'Understand requirements',
+        IDENTIFY_POLICY: 'Identify a policy',
+        COMPLETE_INCIDENT_DETAILS: 'Complete incident details',
+        UNDERSTAND_DOCUMENTS: 'Understand documents',
+        HELP_UPLOADING_DOCUMENTS: 'Help uploading documents',
+        GENERAL_CLAIM_ASSISTANCE: 'General claim assistance',
+        MISSING_DOCUMENTS: 'Missing documents',
+        ADDITIONAL_INCIDENT_DETAILS: 'Additional incident details',
+        POLICY_INFORMATION: 'Policy information',
+        INSURED_PERSON_CONFIRMATION: 'Insured-person confirmation',
+        DOCUMENT_CLARIFICATION: 'Document clarification',
+        REVIEW_ENTERED_DETAILS: 'Review entered details',
+        OTHER_INFORMATION: 'Other information',
+      },
+      statuses: {
+        REQUESTED: 'Requested',
+        ACCEPTED: 'Accepted',
+        IN_PROGRESS: 'In progress',
+        WAITING_FOR_INDIVIDUAL: 'Waiting for individual',
+        WAITING_FOR_FIELD_WORKER: 'Waiting for field worker',
+        RESPONDED: 'Responded',
+        COMPLETED: 'Completed',
+        CANCELLED: 'Cancelled',
+      },
+    },
     ngos: {
       sectionTitle: 'Additional Support',
       sectionSubtitle: 'Optional help near you. You can continue your claim without opening these.',
@@ -953,12 +1052,12 @@ export const messages: Record<Locale, Messages> = {
     },
   },
   te: {
-    documentTitle: 'బీమామిత్ర — మీ బీమా తోడు',
+    documentTitle: 'Suraksha Saathi — మీ బీమా తోడు',
     skip: 'ముఖ్యమైన భాగానికి వెళ్లండి',
     languageLabel: 'భాష',
     localeEnglish: 'English',
     localeTelugu: 'తెలుగు',
-    appName: 'బీమామిత్ర',
+    appName: 'Suraksha Saathi',
     tagline: 'మీ బీమా తోడు',
     heroTitle: 'అర్థం చేసుకోండి. గమనించండి. సహాయం పొందండి.',
     heroBody: 'పాలసీలు, పునరుద్ధరణ గుర్తులు మరియు క్లెయిమ్ సహాయం కోసం మీ సులభమైన మార్గదర్శి.',
@@ -970,7 +1069,7 @@ export const messages: Record<Locale, Messages> = {
     workerBody: 'వ్యక్తులకు సహాయం చేయండి.',
     continue: 'కొనసాగండి',
     home: {
-      welcome: 'బీమామిత్రకు స్వాగతం',
+      welcome: 'Suraksha Saathiకు స్వాగతం',
       chooseContinue: 'మీరు ఎలా కొనసాగాలో ఎంచుకోండి.',
       familyRole: 'వ్యక్తి',
       workerRole: 'ఫీల్డ్ వర్కర్',
@@ -1008,11 +1107,11 @@ export const messages: Record<Locale, Messages> = {
     pages: {
       about: {
         title: 'గురించి',
-        body: 'బీమామిత్ర గ్రామీణ కుటుంబాలకు బీమా అర్థం చేసుకోవడంలో, పునరుద్ధరణ తేదీలు గమనించడంలో, క్లెయిమ్ సహాయంలో తోడ్పడుతుంది.',
+        body: 'Suraksha Saathi గ్రామీణ కుటుంబాలకు బీమా అర్థం చేసుకోవడంలో, పునరుద్ధరణ తేదీలు గమనించడంలో, క్లెయిమ్ సహాయంలో తోడ్పడుతుంది.',
       },
       privacy: {
         title: 'గోప్యత',
-        body: 'ఖాతా వివరాలు బీమామిత్ర వద్ద ఉంటాయి. బీమా సహాయం కోసమే వాడతాం.',
+        body: 'ఖాతా వివరాలు Suraksha Saathi వద్ద ఉంటాయి. బీమా సహాయం కోసమే వాడతాం.',
       },
       contact: {
         title: 'సంప్రదించండి',
@@ -1054,7 +1153,7 @@ export const messages: Record<Locale, Messages> = {
       changeNumber: 'నంబర్ మార్చండి',
       back: 'వెనక్కి',
       accessTitle: 'ఈ నంబర్‌కు అనుమతి లేదు',
-      accessBody: 'ఫీల్డ్ వర్కర్ యాక్సెస్ బీమామిత్ర ఇస్తుంది. మీ సూపర్‌వైజర్‌ను మీ మొబైల్ నంబర్‌ను అనుమతించమని అడగండి. పబ్లిక్ నమోదు లేదు.',
+      accessBody: 'ఫీల్డ్ వర్కర్ యాక్సెస్ Suraksha Saathi ఇస్తుంది. మీ సూపర్‌వైజర్‌ను మీ మొబైల్ నంబర్‌ను అనుమతించమని అడగండి. పబ్లిక్ నమోదు లేదు.',
       sampleWorkers: 'ఉదాహరణ వర్కర్లు: {list}.',
       sampleFamily: 'ఉదాహరణ వ్యక్తి: {name}, {mobile}.',
       logout: 'లాగ్ అవుట్',
@@ -1111,8 +1210,8 @@ export const messages: Record<Locale, Messages> = {
       policiesBody: 'మీరు జోడించే పాలసీలు ఇక్కడ కనిపిస్తాయి.',
       renewalsTitle: 'పునరుద్ధరణ గుర్తులు',
       renewalsEmpty: 'ఇంకా పునరుద్ధరణ గుర్తులు లేవు. ముఖ్యమైన తేదీలు గమనించడానికి పాలసీ జోడించండి.',
-      claimsTitle: 'క్లెయిమ్ సహాయం',
-      claimsEmpty: 'ఇంకా క్లెయిమ్ మార్గదర్శకం లేదు. పత్రాలు మరియు దశల సహాయం కోసం పాలసీ జోడించండి.',
+      claimsTitle: 'నా క్లెయిమ్ సహాయం',
+      claimsEmpty: 'ఇంకా క్లెయిమ్ సిద్ధతలు లేవు. పత్రాలు మరియు తదుపరి దశలు ట్రాక్ చేయడానికి క్లెయిమ్ ప్రారంభించండి.',
       helpTitle: 'సహాయం & మద్దతు',
       helpBody: 'ఎప్పుడైనా వాయిస్ సహాయం వాడండి లేదా భాష మార్చండి. ఫీల్డ్ వర్కర్లు కూడా మీకు సహాయం చేయగలరు.',
       addPolicy: 'బీమా పాలసీ జోడించండి',
@@ -1425,6 +1524,67 @@ export const messages: Record<Locale, Messages> = {
         NON_RENEWABLE: 'పునరుద్ధరణకు కాదు',
       },
     },
+    assistance: {
+      needHelp: 'మీ క్లెయిమ్‌కు సహాయం కావాలా?',
+      requestAssistance: 'సహాయం అభ్యర్థించండి',
+      requestInformation: 'వ్యక్తి నుంచి సమాచారం అడగండి',
+      myClaimAssistance: 'నా క్లెయిమ్ సహాయం',
+      claimsSubtitle: 'మీ క్లెయిమ్ సిద్ధం చేయడాన్ని ట్రాక్ చేసి నిర్వహించండి.',
+      claimsTotal: '{count} క్లెయిమ్ సిద్ధతలు',
+      viewAllClaims: 'అన్ని క్లెయిమ్‌లు చూడండి ({count})',
+      continuePreparation: 'సిద్ధం కొనసాగించండి',
+      viewClaimDetails: 'క్లెయిమ్ వివరాలు చూడండి',
+      viewSummary: 'సారాంశం చూడండి',
+      noPolicyLinked: 'పాలసీ లింక్ కాలేదు',
+      notAssigned: 'కేటాయించలేదు',
+      policyLabel: 'పాలసీ',
+      fieldWorkerLabel: 'ఫీల్డ్ వర్కర్',
+      pendingDocumentsCount: '{count} పెండింగ్ పత్రాలు',
+      pendingAssistanceCount: '{count} పెండింగ్ సహాయం',
+      incidentDateMissing: 'సంఘటన తేదీ జోడించలేదు',
+      searchClaims: 'రిఫరెన్స్, రకం లేదా పాలసీతో వెతకండి',
+      filterStatus: 'స్థితి',
+      filterAllStatuses: 'అన్ని స్థితులు',
+      claimsListTitle: 'అన్ని క్లెయిమ్ సిద్ధతలు',
+      claimsListEmpty: 'మీ వెతుకులకు సరిపోయే క్లెయిమ్‌లు లేవు.',
+      backToDashboard: 'డాష్‌బోర్డ్‌కు తిరిగి వెళ్లండి',
+      claimAssistance: 'క్లెయిమ్ సహాయం',
+      unassignedAssistance: 'కేటాయించని క్లెయిమ్ సహాయం',
+      linkedRequests: 'అనుసంధాన అభ్యర్థనలు',
+      sent: 'పంపినవి',
+      received: 'అందుకున్నవి',
+      pending: 'పెండింగ్',
+      unread: 'చదవని / చర్య అవసరం',
+      completed: 'పూర్తయినవి',
+      messages: 'సందేశాలు',
+      send: 'పంపండి',
+      openRequest: 'అభ్యర్థన తెరవండి',
+      requestTypes: {
+        UNDERSTAND_REQUIREMENTS: 'అవసరాలను అర్థం చేసుకోండి',
+        IDENTIFY_POLICY: 'పాలసీని గుర్తించండి',
+        COMPLETE_INCIDENT_DETAILS: 'సంఘటన వివరాలు పూర్తి చేయండి',
+        UNDERSTAND_DOCUMENTS: 'పత్రాలను అర్థం చేసుకోండి',
+        HELP_UPLOADING_DOCUMENTS: 'పత్రాలు అప్‌లోడ్ సహాయం',
+        GENERAL_CLAIM_ASSISTANCE: 'సాధారణ క్లెయిమ్ సహాయం',
+        MISSING_DOCUMENTS: 'తప్పిపోయిన పత్రాలు',
+        ADDITIONAL_INCIDENT_DETAILS: 'అదనపు సంఘటన వివరాలు',
+        POLICY_INFORMATION: 'పాలసీ సమాచారం',
+        INSURED_PERSON_CONFIRMATION: 'బీమా వ్యక్తి నిర్ధారణ',
+        DOCUMENT_CLARIFICATION: 'పత్ర వివరణ',
+        REVIEW_ENTERED_DETAILS: 'నమోదు చేసిన వివరాలు సమీక్షించండి',
+        OTHER_INFORMATION: 'ఇతర సమాచారం',
+      },
+      statuses: {
+        REQUESTED: 'అభ్యర్థించబడింది',
+        ACCEPTED: 'అంగీకరించబడింది',
+        IN_PROGRESS: 'పురోగతిలో ఉంది',
+        WAITING_FOR_INDIVIDUAL: 'వ్యక్తి కోసం వేచి ఉంది',
+        WAITING_FOR_FIELD_WORKER: 'ఫీల్డ్ వర్కర్ కోసం వేచి ఉంది',
+        RESPONDED: 'స్పందించారు',
+        COMPLETED: 'పూర్తయింది',
+        CANCELLED: 'రద్దయింది',
+      },
+    },
     ngos: {
       sectionTitle: 'అదనపు మద్దతు',
       sectionSubtitle: 'మీ దగ్గర ఐచ్ఛిక సహాయం. వీటిని తెరవకుండానే క్లెయిమ్ కొనసాగించవచ్చు.',
@@ -1462,6 +1622,99 @@ export const messages: Record<Locale, Messages> = {
         VERIFIED: 'ధృవీకరించబడింది',
         PARTIALLY_VERIFIED: 'పాక్షికంగా ధృవీకరించబడింది',
         UNVERIFIED: 'ఇంకా ధృవీకరించలేదు',
+      },
+    },
+  },
+}
+
+export const messages: Record<Locale, Messages> = {
+  ...baseMessages,
+  hi: {
+    ...baseMessages.en,
+    documentTitle: 'Suraksha Saathi — आपका बीमा साथी',
+    languageLabel: 'भाषा',
+    appName: 'Suraksha Saathi',
+    tagline: 'आपका बीमा साथी',
+    home: {
+      ...baseMessages.en.home,
+      welcome: 'Suraksha Saathi में आपका स्वागत है',
+    },
+    pages: {
+      ...baseMessages.en.pages,
+      about: {
+        title: 'परिचय',
+        body: 'Suraksha Saathi ग्रामीण परिवारों को बीमा समझने, नवीनीकरण तिथियाँ ट्रैक करने और क्लेम मार्गदर्शन पाने में मदद करता है।',
+      },
+      privacy: {
+        title: 'गोपनीयता',
+        body: 'खाता विवरण Suraksha Saathi के पास रहते हैं। हम इन्हें केवल बीमा सहायता के लिए उपयोग करते हैं।',
+      },
+    },
+    auth: {
+      ...baseMessages.en.auth,
+      accessBody:
+        'फील्ड वर्कर पहुँच Suraksha Saathi देता है। अपने सुपरवाइज़र से अपना मोबाइल नंबर अधिकृत करवाएँ। सार्वजनिक पंजीकरण नहीं है।',
+    },
+    continue: 'जारी रखें',
+    assistance: {
+      needHelp: 'अपने क्लेम में मदद चाहिए?',
+      requestAssistance: 'सहायता का अनुरोध करें',
+      requestInformation: 'व्यक्ति से जानकारी मांगें',
+      myClaimAssistance: 'मेरी क्लेम सहायता',
+      claimsSubtitle: 'अपनी क्लेम तैयारी को ट्रैक और प्रबंधित करें।',
+      claimsTotal: '{count} क्लेम तैयारियाँ',
+      viewAllClaims: 'सभी क्लेम देखें ({count})',
+      continuePreparation: 'तैयारी जारी रखें',
+      viewClaimDetails: 'क्लेम विवरण देखें',
+      viewSummary: 'सारांश देखें',
+      noPolicyLinked: 'कोई पॉलिसी जुड़ी नहीं',
+      notAssigned: 'असाइन नहीं',
+      policyLabel: 'पॉलिसी',
+      fieldWorkerLabel: 'फील्ड वर्कर',
+      pendingDocumentsCount: '{count} लंबित दस्तावेज़',
+      pendingAssistanceCount: '{count} लंबित सहायता',
+      incidentDateMissing: 'घटना की तिथि नहीं जोड़ी गई',
+      searchClaims: 'संदर्भ, प्रकार या पॉलिसी से खोजें',
+      filterStatus: 'स्थिति',
+      filterAllStatuses: 'सभी स्थितियाँ',
+      claimsListTitle: 'सभी क्लेम तैयारियाँ',
+      claimsListEmpty: 'आपकी खोज से मेल खाने वाले क्लेम नहीं हैं।',
+      backToDashboard: 'डैशबोर्ड पर वापस जाएँ',
+      claimAssistance: 'क्लेम सहायता',
+      unassignedAssistance: 'बिना सौंपे क्लेम सहायता',
+      linkedRequests: 'जुड़े अनुरोध',
+      sent: 'भेजे गए',
+      received: 'प्राप्त',
+      pending: 'बाकी',
+      unread: 'अपठित / कार्रवाई आवश्यक',
+      completed: 'पूरा हुआ',
+      messages: 'संदेश',
+      send: 'भेजें',
+      openRequest: 'अनुरोध खोलें',
+      requestTypes: {
+        UNDERSTAND_REQUIREMENTS: 'ज़रूरतें समझें',
+        IDENTIFY_POLICY: 'पॉलिसी पहचानें',
+        COMPLETE_INCIDENT_DETAILS: 'घटना विवरण पूरा करें',
+        UNDERSTAND_DOCUMENTS: 'दस्तावेज़ समझें',
+        HELP_UPLOADING_DOCUMENTS: 'दस्तावेज़ अपलोड सहायता',
+        GENERAL_CLAIM_ASSISTANCE: 'सामान्य क्लेम सहायता',
+        MISSING_DOCUMENTS: 'गुम दस्तावेज़',
+        ADDITIONAL_INCIDENT_DETAILS: 'अतिरिक्त घटना विवरण',
+        POLICY_INFORMATION: 'पॉलिसी जानकारी',
+        INSURED_PERSON_CONFIRMATION: 'बीमित व्यक्ति की पुष्टि',
+        DOCUMENT_CLARIFICATION: 'दस्तावेज़ स्पष्टीकरण',
+        REVIEW_ENTERED_DETAILS: 'दर्ज विवरण की समीक्षा',
+        OTHER_INFORMATION: 'अन्य जानकारी',
+      },
+      statuses: {
+        REQUESTED: 'अनुरोध किया गया',
+        ACCEPTED: 'स्वीकार किया गया',
+        IN_PROGRESS: 'जारी है',
+        WAITING_FOR_INDIVIDUAL: 'व्यक्ति की प्रतीक्षा',
+        WAITING_FOR_FIELD_WORKER: 'फील्ड वर्कर की प्रतीक्षा',
+        RESPONDED: 'जवाब मिला',
+        COMPLETED: 'पूरा हुआ',
+        CANCELLED: 'रद्द',
       },
     },
   },

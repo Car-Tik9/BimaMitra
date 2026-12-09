@@ -117,7 +117,7 @@ function CoverageDetails() {
 
   return (
     <section className="pb-14 sm:pb-20">
-      <div className="border-b border-line/80 bg-[linear-gradient(105deg,rgb(255_249_238)_0%,rgb(232_247_239)_100%)]">
+      <div className="bm-banner border-b border-line/80">
         <PageContainer>
           <div className="py-8 sm:py-10">
             <p className="text-base font-semibold text-forest">{messages.appName}</p>

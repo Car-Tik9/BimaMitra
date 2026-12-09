@@ -1,0 +1,24 @@
+{
+  "name": "Suraksha Saathi",
+  "short_name": "Suraksha Saathi",
+  "description": "Your Insurance Companion — policies, renewals and claim assistance.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F5F6FD",
+  "theme_color": "#293477",
+  "lang": "en",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/branding/suraksha-saathi-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

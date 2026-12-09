@@ -12,14 +12,24 @@ import { useAuth } from '@/auth/AuthProvider'
 import { claimLabels } from '@/claims/labels'
 import { useLanguage } from '@/i18n/LanguageProvider'
 import { cn } from '@/lib/cn'
+import { CLAIM_TYPES, claimTypeConfig, type ClaimType } from '@/claims/claimTypes'
+import { ClaimContextCard } from '@/components/claims/ClaimContextCard'
+import { AssistanceRequestPanel } from '@/components/claims/AssistanceRequestPanel'
+import { Alert } from '@/components/ui/Alert'
+import { Badge } from '@/components/ui/Badge'
+import { Button } from '@/components/ui/Button'
+import { Card } from '@/components/ui/Card'
+import { Input, Textarea } from '@/components/ui/Input'
+import { ProgressSteps } from '@/components/ui/ProgressSteps'
 
-const INCIDENTS = [
-  'ILLNESS_HOSPITALISATION',
-  'ACCIDENT',
-  'CROP_LOSS',
-  'LIVESTOCK_LOSS',
-  'DEATH_OF_EARNING_MEMBER',
-] as const
+const CLAIM_JOURNEY = [
+  { id: 'incident-type', label: 'What happened' },
+  { id: 'incident-details', label: 'Incident details' },
+  { id: 'policy-matching', label: 'Policy matching' },
+  { id: 'guidance', label: 'Guidance' },
+  { id: 'documents', label: 'Documents' },
+  { id: 'review', label: 'Review' },
+]
 
 export function WorkerClaimPreparationPage() {
   return (
@@ -39,7 +49,7 @@ export function IndividualClaimPreparationPage() {
 
 function ClaimPreparationWizard() {
   const { messages, locale } = useLanguage()
-  const lang = locale === 'te' ? 'te' : 'en'
+  const lang = locale
   const [pendingConfirmation, setPendingConfirmation] = useState(0)
   const { session } = useAuth()
   const fw = messages.fieldWorker
@@ -50,7 +60,7 @@ function ClaimPreparationWizard() {
   const existingId = routeParams.id || params.get('id') || undefined
 
   const [step, setStep] = useState(1)
-  const [incidentType, setIncidentType] = useState<(typeof INCIDENTS)[number]>('ILLNESS_HOSPITALISATION')
+  const [incidentType, setIncidentType] = useState<ClaimType>('ILLNESS_HOSPITALISATION')
   const [incidentDate, setIncidentDate] = useState('')
   const [incidentLocation, setIncidentLocation] = useState('')
   const [affected, setAffected] = useState('')
@@ -71,16 +81,37 @@ function ClaimPreparationWizard() {
     return individualIdParam
   }, [session, individualIdParam])
 
+  function applyClaim(next: ClaimPreparation) {
+    setClaim(next)
+    if (CLAIM_TYPES.includes(next.incidentType as ClaimType)) {
+      setIncidentType(next.incidentType as ClaimType)
+    }
+    setIncidentDate(next.incidentDate || '')
+    setIncidentLocation(next.incidentLocation || '')
+    setAffected(next.affectedPersonOrProperty || '')
+    setDescription(next.incidentDescription || '')
+    setPolicyId(next.policyId || '')
+  }
+
   useEffect(() => {
     if (!existingId) return
-    void claimService.get(existingId).then((result) => {
+    let active = true
+    const loadClaim = async () => {
+      const result = await claimService.get(existingId)
+      if (!active) return
       if (!result.ok) {
         setError(result.message || fw.loadError)
         return
       }
-      setClaim(result.value)
+      applyClaim(result.value)
       setStep(4)
-    })
+    }
+    void loadClaim()
+    const timer = window.setInterval(() => void loadClaim(), 15_000)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+    }
   }, [existingId, fw.loadError])
 
   // Re-run the health check whenever the claim, its checklist or its documents change.
@@ -171,6 +202,7 @@ function ClaimPreparationWizard() {
     if (!claim) return
     const result = await claimService.update(claim.id, {
       preparationStatus: 'READY_FOR_INDIVIDUAL_REVIEW',
+      expectedUpdatedAt: claim.updatedAt,
     })
     if (result.ok) setClaim(result.value)
   }
@@ -180,75 +212,121 @@ function ClaimPreparationWizard() {
     const result = await claimService.update(claim.id, {
       individualConfirmed: true,
       preparationStatus: 'READY_FOR_EXTERNAL_SUBMISSION',
+      expectedUpdatedAt: claim.updatedAt,
     })
     if (result.ok) setClaim(result.value)
   }
 
   const claimReady = step >= 4 && Boolean(claim)
+  const journeyStep =
+    step <= 3
+      ? step
+      : claim?.preparationStatus === 'READY_FOR_INDIVIDUAL_REVIEW' ||
+          claim?.preparationStatus === 'READY_FOR_EXTERNAL_SUBMISSION'
+        ? 6
+        : claim?.documents.length || claim?.checklist.some((item) => item.status !== 'TO_BE_COLLECTED')
+          ? 5
+          : 4
+
+  async function saveIncidentEdit() {
+    if (!claim) return
+    setBusy(true)
+    const result = await claimService.update(claim.id, {
+      incidentType,
+      incidentDate: incidentDate || null,
+      incidentLocation: incidentLocation || null,
+      affectedPersonOrProperty: affected || null,
+      incidentDescription: description || null,
+      expectedUpdatedAt: claim.updatedAt,
+    })
+    setBusy(false)
+    if (result.ok) {
+      applyClaim(result.value)
+      setStep(4)
+    } else {
+      setError(result.message || fw.loadError)
+    }
+  }
 
   return (
     <section className="py-10 sm:py-14">
       <PageContainer width={claimReady ? 'default' : 'narrow'}>
         {!claimReady ? (
           <>
-            <p className="text-lg font-semibold text-forest">{messages.appName}</p>
+            <p className="text-lg font-semibold text-indigo">{messages.appName}</p>
             <h1 className="mt-2 text-3xl font-bold text-ink">{fw.prepareClaim}</h1>
             <p className="mt-3 text-base text-muted">{fw.claimHelp}</p>
           </>
         ) : null}
 
+        <ProgressSteps steps={CLAIM_JOURNEY} current={journeyStep} className="mt-6" />
+
         {error ? (
-          <p role="alert" className="mt-4 text-base font-semibold text-saffron">
+          <Alert tone="error" className="mt-4">
             {error}
-          </p>
+          </Alert>
+        ) : null}
+
+        {claim && !claimReady ? (
+          <div className="mt-5">
+            <ClaimContextCard claim={claim} lang={lang} />
+          </div>
         ) : null}
 
         {step === 1 ? (
-          <div className="mt-6 space-y-3">
+          <Card className="mt-6 space-y-3">
             <p className="font-semibold text-ink">{fw.incidentType}</p>
-            {INCIDENTS.map((item) => (
+            <div className="grid gap-3 sm:grid-cols-2">
+            {CLAIM_TYPES.map((item) => {
+              const config = claimTypeConfig[item]
+              const Icon = config.icon
+              return (
               <button
                 key={item}
                 type="button"
                 onClick={() => setIncidentType(item)}
-                className={`block min-h-12 w-full rounded-control border px-4 text-left font-semibold ${
-                  incidentType === item ? 'border-forest bg-forest/10 text-forest' : 'border-line bg-white'
+                className={`flex min-h-28 w-full items-start gap-3 rounded-[1.25rem] border p-4 text-left ${
+                  incidentType === item ? 'border-indigo bg-indigo-light text-indigo' : 'border-line bg-white'
                 }`}
               >
-                {claimLabels.incident(item, lang)}
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-indigo-light text-indigo">
+                  <Icon className="h-5 w-5" aria-hidden />
+                </span>
+                <span>
+                  <span className="block font-bold">{claimLabels.incident(item, lang)}</span>
+                  <span className="mt-1 block text-sm font-normal text-muted">{config.description}</span>
+                </span>
               </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => setStep(2)}
-              className="min-h-12 w-full rounded-control bg-forest text-base font-bold text-white"
-            >
+              )
+            })}
+            </div>
+            <Button size="lg" className="w-full" onClick={() => setStep(2)}>
               {messages.continue}
-            </button>
-          </div>
+            </Button>
+          </Card>
         ) : null}
 
         {step === 2 ? (
-          <div className="mt-6 space-y-3">
-            <input type="date" value={incidentDate} onChange={(e) => setIncidentDate(e.target.value)} className="min-h-12 w-full rounded-control border border-line px-3" />
-            <input value={incidentLocation} onChange={(e) => setIncidentLocation(e.target.value)} placeholder={fw.incidentLocation} className="min-h-12 w-full rounded-control border border-line px-3" />
-            <input value={affected} onChange={(e) => setAffected(e.target.value)} placeholder={fw.affected} className="min-h-12 w-full rounded-control border border-line px-3" />
-            <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder={fw.incidentDescription} className="min-h-28 w-full rounded-control border border-line px-3 py-2" />
-            <button type="button" disabled={busy} onClick={() => void loadSuggestions()} className="min-h-12 w-full rounded-control bg-forest text-base font-bold text-white">
-              {messages.continue}
-            </button>
-          </div>
+          <Card className="mt-6 space-y-3">
+            <Input type="date" value={incidentDate} onChange={(e) => setIncidentDate(e.target.value)} />
+            <Input value={incidentLocation} onChange={(e) => setIncidentLocation(e.target.value)} placeholder={fw.incidentLocation} />
+            <Input value={affected} onChange={(e) => setAffected(e.target.value)} placeholder={fw.affected} />
+            <Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder={fw.incidentDescription} />
+            <Button size="lg" disabled={busy} onClick={() => void (claim ? saveIncidentEdit() : loadSuggestions())} className="w-full">
+              {claim ? 'Save incident' : messages.continue}
+            </Button>
+          </Card>
         ) : null}
 
         {step === 3 ? (
-          <div className="mt-6 space-y-3">
+          <Card className="mt-6 space-y-3">
             <p className="text-sm text-muted">{disclaimer}</p>
             {pendingConfirmation > 0 ? (
-              <p role="status" className="rounded-control border border-saffron/50 bg-saffron/10 p-3 text-sm font-semibold text-ink">
+              <Alert tone="warning">
                 {lang === 'te'
                   ? `${pendingConfirmation} పాలసీ(లు) కుటుంబ నిర్ధారణ కోసం వేచి ఉన్నాయి. కుటుంబం నిర్ధారించిన తర్వాత వాటిని ఇక్కడ ఎంచుకోవచ్చు.`
                   : `${pendingConfirmation} ${pendingConfirmation === 1 ? 'policy is' : 'policies are'} waiting for the individual to confirm. You can choose ${pendingConfirmation === 1 ? 'it' : 'them'} here after the individual confirms.`}
-              </p>
+              </Alert>
             ) : null}
             {!suggestions.length ? (
               <p className="text-sm text-muted">
@@ -263,39 +341,39 @@ function ClaimPreparationWizard() {
                 type="button"
                 onClick={() => setPolicyId(item.id)}
                 className={`block w-full rounded-control border px-4 py-3 text-left ${
-                  policyId === item.id ? 'border-forest bg-forest/10' : 'border-line bg-white'
+                  policyId === item.id ? 'border-indigo bg-indigo-light' : 'border-line bg-white'
                 }`}
               >
                 <p className="font-bold text-ink">{claimLabels.insurance(item.insuranceType, lang)}</p>
                 <p className="text-sm text-muted">{item.insurerName || '—'}</p>
-                <p className="text-sm font-semibold text-forest">
+                <p className="text-sm font-semibold text-indigo">
                   {item.possiblyRelevant ? fw.maybeRelevant : fw.needsVerification}
                 </p>
               </button>
             ))}
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void createClaim()}
-              className="min-h-12 w-full rounded-control bg-forest text-base font-bold text-white"
-            >
+            <Button size="lg" disabled={busy} onClick={() => void createClaim()} className="w-full">
               {fw.saveClaimPrep}
-            </button>
-          </div>
+            </Button>
+          </Card>
         ) : null}
 
         {claimReady && claim ? (
           <div className="mt-6 grid grid-cols-1 gap-6 min-[900px]:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] min-[900px]:items-start min-[900px]:gap-7">
             <div className="min-w-0 space-y-4">
-              <div className="rounded-[1.25rem] border border-[#B7E4C7] bg-[#E8F7EF] p-5 shadow-soft sm:p-6">
-                <p className="text-sm font-semibold text-[#075C43]">{messages.appName}</p>
+              <ClaimContextCard
+                claim={claim}
+                lang={lang}
+                onEditIncident={() => setStep(1)}
+              />
+              <Card className="border-indigo-secondary/25 bg-indigo-light p-5 sm:p-6">
+                <p className="text-sm font-semibold text-indigo">{messages.appName}</p>
                 <h1 className="mt-1 text-3xl font-bold text-ink">{fw.prepareClaim}</h1>
                 <p className="mt-2 max-w-2xl text-base text-muted">{fw.claimHelp}</p>
-              </div>
+              </Card>
 
-              <ClaimHealthCheck report={health} lang={lang} loading={healthStamp !== claimStamp} />
+              <ClaimHealthCheck report={health} lang={lang === 'te' ? 'te' : 'en'} loading={healthStamp !== claimStamp} />
 
-              <div className="rounded-[1.25rem] border border-line bg-white p-4 shadow-soft sm:p-5">
+              <Card>
                 <p className="text-lg font-bold text-ink">{fw.requirements}</p>
                 <ul className="mt-3 flex flex-wrap gap-2">
                   {(claim.requirements.documentsNeeded.length
@@ -304,27 +382,26 @@ function ClaimPreparationWizard() {
                   )
                     .filter(Boolean)
                     .map((item) => (
-                      <li
-                        key={item}
-                        className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#B7E4C7] bg-[#E8F7EF] px-3 text-sm font-semibold text-[#075C43]"
-                      >
-                        <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden />
-                        {item}
+                      <li key={item}>
+                        <Badge tone="success" className="min-h-10 gap-2 text-sm font-semibold">
+                          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden />
+                          {item}
+                        </Badge>
                       </li>
                     ))}
                 </ul>
-              </div>
+              </Card>
 
-              <div className="rounded-[1.25rem] border border-line bg-white p-4 shadow-soft sm:p-5">
+              <Card>
                 <p className="text-lg font-bold text-ink">{fw.checklist}</p>
                 <ul className="mt-3 space-y-3">
                   {claim.checklist.map((item) => {
                     const uploaded = claim.documents.filter((doc) => doc.checklistItemId === item.id)
                     return (
-                      <li key={item.id} className="rounded-[1.1rem] border border-line bg-[#FFFCF7] p-3 sm:p-4">
+                      <li key={item.id} className="rounded-[1.1rem] border border-line bg-background p-3 sm:p-4">
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div className="flex min-w-0 items-start gap-2">
-                            <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#075C43]/10 text-[#075C43]">
+                            <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-indigo-light text-indigo">
                               <FileText className="h-4 w-4" aria-hidden />
                             </span>
                             <div className="min-w-0">
@@ -346,7 +423,7 @@ function ClaimPreparationWizard() {
                               className={cn(
                                 'min-h-9 rounded-full border px-3 text-xs font-bold',
                                 item.status === status
-                                  ? 'border-[#075C43] bg-[#075C43] text-white'
+                                  ? 'border-indigo bg-indigo text-white'
                                   : 'border-line bg-white text-ink',
                               )}
                             >
@@ -355,8 +432,8 @@ function ClaimPreparationWizard() {
                           ))}
                         </div>
 
-                        <label className="mt-3 flex min-h-16 cursor-pointer flex-col items-center justify-center rounded-[1rem] border border-dashed border-[#075C43]/35 bg-white px-3 py-3 text-center">
-                          <Upload className="h-5 w-5 text-[#075C43]" aria-hidden />
+                        <label className="mt-3 flex min-h-16 cursor-pointer flex-col items-center justify-center rounded-[1rem] border border-dashed border-indigo-secondary/40 bg-white px-3 py-3 text-center">
+                          <Upload className="h-5 w-5 text-indigo" aria-hidden />
                           <span className="mt-1 text-sm font-semibold text-ink">
                             {lang === 'te' ? 'పత్రం అప్‌లోడ్ చేయండి' : 'Upload document'}
                           </span>
@@ -372,12 +449,11 @@ function ClaimPreparationWizard() {
                         {uploaded.length > 0 ? (
                           <ul className="mt-2 space-y-1">
                             {uploaded.map((doc) => (
-                              <li
-                                key={doc.id}
-                                className="inline-flex max-w-full items-center gap-2 rounded-full border border-[#B7E4C7] bg-[#E8F7EF] px-3 py-1 text-xs font-semibold text-[#075C43]"
-                              >
-                                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                                <span className="truncate">{doc.originalFilename}</span>
+                              <li key={doc.id}>
+                                <Badge tone="success" className="max-w-full gap-2 py-1 font-semibold">
+                                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                                  <span className="truncate">{doc.originalFilename}</span>
+                                </Badge>
                               </li>
                             ))}
                           </ul>
@@ -386,33 +462,32 @@ function ClaimPreparationWizard() {
                     )
                   })}
                 </ul>
-              </div>
+              </Card>
 
-              <div className="flex flex-col gap-3 rounded-[1.25rem] border border-[#B7E4C7] bg-[#E8F7EF] p-4 sm:flex-row sm:items-center sm:justify-between">
+              <Card className="flex flex-col gap-3 border-success/25 bg-success/8 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-base font-semibold text-ink">
                   {fw.status}:{' '}
-                  <span className="text-[#075C43]">{claimLabels.preparation(claim.preparationStatus, lang)}</span>
+                  <span className="text-success">{claimLabels.preparation(claim.preparationStatus, lang)}</span>
                 </p>
                 {session?.role === 'field-worker' ? (
-                  <button
-                    type="button"
-                    onClick={() => void markReady()}
-                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-control bg-[#075C43] px-5 text-sm font-bold text-white"
-                  >
+                  <Button size="lg" onClick={() => void markReady()}>
                     {fw.readyForFamily}
                     <ArrowRight className="h-4 w-4" aria-hidden />
-                  </button>
+                  </Button>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => void individualConfirm()}
-                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-control bg-[#075C43] px-5 text-sm font-bold text-white"
-                  >
+                  <Button size="lg" onClick={() => void individualConfirm()}>
                     {fw.familyConfirm}
                     <ArrowRight className="h-4 w-4" aria-hidden />
-                  </button>
+                  </Button>
                 )}
-              </div>
+              </Card>
+
+              <AssistanceRequestPanel
+                claimPreparationId={claim.id}
+                role={session?.role === 'field-worker' ? 'field-worker' : 'individual'}
+                lang={lang}
+                onChanged={() => void claimService.get(claim.id).then((result) => result.ok && setClaim(result.value))}
+              />
             </div>
 
             <aside className="min-w-0 min-[900px]:sticky min-[900px]:top-6">
@@ -424,7 +499,7 @@ function ClaimPreparationWizard() {
         <p className="mt-8">
           <Link
             to={session?.role === 'individual' ? '/individual/dashboard?section=claims' : '/field-worker/dashboard'}
-            className="text-lg font-semibold text-forest underline"
+            className="text-lg font-semibold text-indigo underline"
             onClick={(event) => {
               if (session?.role === 'field-worker') {
                 event.preventDefault()

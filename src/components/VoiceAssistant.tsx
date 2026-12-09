@@ -1,8 +1,10 @@
 import { useId } from 'react'
-import { Mic } from 'lucide-react'
+import { Headset, Mic } from 'lucide-react'
 import { useLanguage } from '@/i18n/LanguageProvider'
 import { cn } from '@/lib/cn'
 import { useVoice, type VoiceNotice } from '@/voice/VoiceProvider'
+
+const ICON = 'h-[1.125rem] w-[1.125rem]'
 
 type VoiceAssistantProps = {
   compact?: boolean
@@ -18,6 +20,8 @@ export function VoiceAssistant({ compact = false }: VoiceAssistantProps) {
   const state = voiceState(voice.phase, voice.recognitionSupported, voice.notice)
 
   if (compact) {
+    const listening = voice.phase === 'listening'
+    const VoiceIcon = listening ? Mic : Headset
     return (
       <div className="relative">
         <span id={statusId} className="sr-only" aria-live="polite">
@@ -30,29 +34,28 @@ export function VoiceAssistant({ compact = false }: VoiceAssistantProps) {
           onClick={voice.toggle}
           aria-label={voiceCopy.voiceHelp}
           aria-describedby={statusId}
-          aria-pressed={voice.phase === 'listening'}
+          aria-pressed={listening}
           aria-busy={voice.phase === 'processing'}
           title={state === 'idle' ? voiceCopy.hint : statusLine}
           className={cn(
-            'relative inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-sm font-bold shadow-soft transition sm:min-h-12 sm:gap-2 sm:px-4 sm:text-base',
-            state === 'error' && 'border-2 border-ink bg-white text-ink',
-            state === 'success' && 'bg-forest text-white',
-            state === 'processing' && 'bg-forest text-white',
-            state === 'speaking' && 'bg-forest text-white',
-            (state === 'listening' || state === 'idle') && 'bg-saffron text-ink',
+            'relative inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-amber px-3 text-sm font-bold text-ink shadow-soft transition hover:bg-amber/90 sm:px-4 sm:text-base',
+            state === 'error' && 'bg-white text-ink ring-2 ring-ink/20',
+            (state === 'success' || state === 'processing' || state === 'speaking') &&
+              'bg-indigo text-white hover:bg-indigo/95',
+            listening && 'ring-2 ring-amber ring-offset-2 ring-offset-white',
           )}
         >
-          {voice.recognitionSupported ? (
+          {listening ? (
             <span
-              className="mic-ring pointer-events-none absolute inset-0 rounded-full border-2 border-saffron"
-              data-active={voice.phase === 'listening' ? 'true' : 'false'}
+              className="mic-ring pointer-events-none absolute inset-0 rounded-full border-2 border-amber"
+              data-active="true"
               aria-hidden="true"
             />
           ) : null}
-          <span className="relative grid h-7 w-7 place-items-center rounded-full bg-white/25 sm:h-8 sm:w-8">
-            <Mic className="h-4 w-4 sm:h-[1.125rem] sm:w-[1.125rem]" aria-hidden="true" strokeWidth={2.4} />
+          <VoiceIcon className={cn('relative shrink-0', ICON)} aria-hidden="true" strokeWidth={2.35} />
+          <span className="relative hidden sm:inline">
+            {listening ? voiceCopy.listening : voiceCopy.voiceHelp}
           </span>
-          <span className="relative max-w-[5.5rem] truncate sm:max-w-none">{voiceCopy.voiceHelp}</span>
         </button>
       </div>
     )
@@ -121,7 +124,11 @@ export function VoiceAssistant({ compact = false }: VoiceAssistantProps) {
             (state === 'listening' || state === 'idle') && 'bg-saffron text-ink',
           )}
         >
-          <Mic className="h-8 w-8" aria-hidden="true" strokeWidth={2.25} />
+          {voice.phase === 'listening' || voice.phase === 'processing' ? (
+            <Mic className="h-8 w-8" aria-hidden="true" strokeWidth={2.25} />
+          ) : (
+            <Headset className="h-8 w-8" aria-hidden="true" strokeWidth={2.25} />
+          )}
         </span>
       </button>
     </div>

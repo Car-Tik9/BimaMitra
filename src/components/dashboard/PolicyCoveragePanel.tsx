@@ -113,7 +113,7 @@ export function PolicyCoveragePanel({
           ))}
         </ul>
       ) : (
-        <p className="rounded-control border border-dashed border-line bg-ivory/50 px-4 py-5 text-base text-muted">
+        <p className="rounded-control border border-dashed border-line bg-indigo-light/70 px-4 py-5 text-base text-muted">
           {copy.emptyBody}
         </p>
       )}
@@ -148,7 +148,7 @@ export function PolicyCoveragePanel({
                     <div className="flex flex-wrap gap-2">
                       <Link
                         to={`/individual/policies/${policy.id}/edit`}
-                        className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-line bg-ivory px-3 text-sm font-bold text-forest"
+                        className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-line bg-indigo-light px-3 text-sm font-bold text-indigo"
                       >
                         <Pencil className="h-4 w-4" aria-hidden />
                         {form.edit}

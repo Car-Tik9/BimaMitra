@@ -18,12 +18,12 @@ function assertAccountActive(user: User) {
   if (user.role === 'FIELD_WORKER' && !user.authorised) {
     throw new AppError(
       'worker-not-authorised',
-      'Field worker access is given by BimaMitra. Ask your supervisor to add your worker ID.',
+      'Field worker access is given by Suraksha Saathi. Ask your supervisor to add your worker ID.',
       403,
     )
   }
   if (user.role === 'ADMIN' && !user.authorised) {
-    throw new AppError('worker-not-authorised', 'Admin access is given by BimaMitra.', 403)
+    throw new AppError('worker-not-authorised', 'Admin access is given by Suraksha Saathi.', 403)
   }
 }
 

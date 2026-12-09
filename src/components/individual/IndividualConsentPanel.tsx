@@ -98,7 +98,7 @@ export function IndividualConsentPanel({ individualId }: { individualId: string 
       </ul>
 
       {workers.length > 0 ? (
-        <div className="space-y-2 rounded-control border border-line bg-ivory p-3">
+        <div className="space-y-2 rounded-control border border-line bg-indigo-light p-3">
           <label className="block text-sm font-semibold text-ink" htmlFor="consent-worker">
             {fw.grantConsent}
           </label>

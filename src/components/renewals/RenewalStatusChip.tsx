@@ -3,7 +3,7 @@ import type { RenewalDisplayStatus } from '@/renewals/types'
 import { useLanguage } from '@/i18n/LanguageProvider'
 
 const styles: Record<RenewalDisplayStatus, string> = {
-  ACTIVE: 'bg-[#E8F7EF] text-forest border-[#B7E4C7]',
+  ACTIVE: 'bg-success/10 text-success border-success/25',
   RENEWAL_APPROACHING: 'bg-[#FFF1D6] text-[#9A6700] border-[#F5D48A]',
   EXPIRING_TODAY: 'bg-[#FFF1D6] text-[#9A6700] border-[#F5D48A]',
   EXPIRED: 'bg-[#FDECEC] text-[#B42318] border-[#F3B4B0]',

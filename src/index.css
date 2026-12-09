@@ -4,19 +4,39 @@
   --font-sans: "Noto Sans", "Noto Sans Telugu", "Nirmala UI", "Segoe UI", sans-serif;
   --font-telugu: "Noto Sans Telugu", "Noto Sans", "Nirmala UI", "Segoe UI", sans-serif;
 
-  --color-forest: #075c43;
-  --color-leaf: #12a66a;
-  --color-saffron: #f28c00;
-  --color-ivory: #fff9ee;
-  --color-ink: #15231e;
-  --color-muted: #65736c;
-  --color-line: #e8ede8;
+  /* Indigo + Amber design system */
+  --color-indigo: #293477;
+  --color-indigo-secondary: #5868c8;
+  --color-indigo-light: #eef0ff;
+  --color-amber: #f2a541;
+  --color-amber-light: #fff3dd;
+  --color-surface: #ffffff;
+  --color-background: #f5f6fd;
+  --color-ink: #20243a;
+  --color-muted: #657080;
+  --color-line: #e5e7f2;
+
+  /* Semantic status — green only for success meaning */
+  --color-success: #16865b;
+  --color-warning: #b7791f;
+  --color-error: #c0392b;
+  --color-info: #356dad;
+
+  /*
+   * Legacy aliases — map old green/cream class names onto indigo surfaces.
+   * Do not use forest/leaf as decorative greens.
+   */
+  --color-forest: var(--color-indigo);
+  --color-leaf: var(--color-indigo-secondary);
+  --color-saffron: var(--color-amber);
+  --color-ivory: var(--color-indigo-light);
   --color-white: #ffffff;
 
   --radius-card: 1.125rem;
   --radius-control: 0.875rem;
 
-  --shadow-soft: 0 10px 28px -20px rgb(21 35 30 / 0.28);
+  --shadow-soft: 0 12px 32px -22px rgb(41 52 119 / 0.28);
+  --shadow-card: 0 8px 24px -18px rgb(41 52 119 / 0.22);
 
   --spacing-section: 3.5rem;
 }
@@ -30,9 +50,9 @@ body {
   min-height: 100svh;
   overflow-x: hidden;
   background:
-    radial-gradient(1200px 480px at 12% -8%, rgb(18 166 106 / 0.08), transparent 58%),
-    radial-gradient(900px 420px at 92% 4%, rgb(242 140 0 / 0.06), transparent 52%),
-    var(--color-ivory);
+    radial-gradient(1100px 420px at 8% -6%, rgb(88 104 200 / 0.07), transparent 55%),
+    radial-gradient(900px 380px at 96% 0%, rgb(242 165 65 / 0.05), transparent 50%),
+    var(--color-background);
   color: var(--color-ink);
   font-family: var(--font-sans);
   font-size: 1.0625rem;
@@ -47,6 +67,7 @@ html[lang="te"] body {
 
 #root {
   min-height: 100svh;
+  background: transparent;
 }
 
 h1,
@@ -58,9 +79,9 @@ h3 {
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-ivory);
+  outline: 3px solid var(--color-surface);
   outline-offset: 2px;
-  box-shadow: 0 0 0 6px var(--color-forest);
+  box-shadow: 0 0 0 6px var(--color-indigo-secondary);
 }
 
 main:focus-visible {
@@ -69,7 +90,7 @@ main:focus-visible {
 }
 
 ::selection {
-  background: var(--color-saffron);
+  background: rgb(88 104 200 / 0.28);
   color: var(--color-ink);
 }
 
@@ -128,6 +149,21 @@ main:focus-visible {
   display: block;
   width: 100%;
   height: 2.75rem;
+}
+
+.bm-card {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.bm-sidebar {
+  background: linear-gradient(180deg, #293477 0%, #1f295f 100%);
+}
+
+.bm-banner {
+  background: linear-gradient(105deg, #eef0ff 0%, #f5f6fd 58%, #fff3dd 100%);
 }
 
 @media (prefers-reduced-motion: reduce) {

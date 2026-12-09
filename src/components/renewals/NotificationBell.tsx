@@ -35,11 +35,11 @@ export function NotificationBell() {
     <Link
       to="/individual/notifications"
       aria-label={messages.renewals.notifications}
-      className="relative inline-flex h-11 w-11 items-center justify-center rounded-control border border-line bg-white text-ink"
+      className="relative inline-flex h-11 w-11 items-center justify-center rounded-control border border-line bg-white text-indigo transition hover:bg-indigo-light"
     >
-      <Bell className="h-5 w-5" aria-hidden />
+      <Bell className="h-[1.125rem] w-[1.125rem]" aria-hidden strokeWidth={2.25} />
       {count > 0 ? (
-        <span className="absolute -right-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-full bg-saffron px-1 text-xs font-bold text-ink">
+        <span className="absolute -top-1 -right-1 grid min-h-5 min-w-5 place-items-center rounded-full bg-amber px-1 text-xs font-bold text-ink">
           {count > 99 ? '99+' : count}
         </span>
       ) : null}

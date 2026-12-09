@@ -80,6 +80,10 @@ enum NotificationType {
   RENEWAL_15
   RENEWAL_7
   RENEWAL_EXPIRY
+  CLAIM_ASSISTANCE_REQUESTED
+  CLAIM_ASSISTANCE_MESSAGE
+  CLAIM_ASSISTANCE_STATUS
+  CLAIM_ASSISTANCE_UNASSIGNED
 }
 
 enum PolicyInputMethod {
@@ -179,6 +183,33 @@ enum FollowUpStatus {
   CANCELLED
 }
 
+enum ClaimAssistanceRequestType {
+  UNDERSTAND_REQUIREMENTS
+  IDENTIFY_POLICY
+  COMPLETE_INCIDENT_DETAILS
+  UNDERSTAND_DOCUMENTS
+  HELP_UPLOADING_DOCUMENTS
+  GENERAL_CLAIM_ASSISTANCE
+  MISSING_DOCUMENTS
+  ADDITIONAL_INCIDENT_DETAILS
+  POLICY_INFORMATION
+  INSURED_PERSON_CONFIRMATION
+  DOCUMENT_CLARIFICATION
+  REVIEW_ENTERED_DETAILS
+  OTHER_INFORMATION
+}
+
+enum ClaimAssistanceStatus {
+  REQUESTED
+  ACCEPTED
+  IN_PROGRESS
+  WAITING_FOR_INDIVIDUAL
+  WAITING_FOR_FIELD_WORKER
+  RESPONDED
+  COMPLETED
+  CANCELLED
+}
+
 enum DirectoryEntryType {
   GOVERNMENT_SCHEME
   NGO
@@ -220,6 +251,11 @@ model User {
   notifications                 Notification[]                    @relation("UserNotifications")
   assignmentsCreated            IndividualFieldWorkerAssignment[] @relation("AssignmentCreator")
   serviceAreas                  FieldWorkerServiceArea[]          @relation("WorkerServiceAreas")
+  assistanceRequestsAsIndividual ClaimAssistanceRequest[]         @relation("AssistanceRequestIndividual")
+  assistanceRequestsRequested   ClaimAssistanceRequest[]          @relation("AssistanceRequestRequester")
+  assistanceRequestsReceived    ClaimAssistanceRequest[]          @relation("AssistanceRequestRecipient")
+  assistanceMessagesSent        ClaimAssistanceMessage[]          @relation("AssistanceMessageSender")
+  assistanceStatusChanges       ClaimAssistanceStatusHistory[]    @relation("AssistanceStatusActor")
 
   @@index([createdByFieldWorkerId])
   @@index([role, accountStatus])
@@ -312,22 +348,27 @@ model PolicyReminder {
 }
 
 model Notification {
-  id               String           @id @default(uuid())
-  userId           String
-  policyId         String?
-  reminderId       String?          @unique
-  notificationType NotificationType
-  title            String
-  message          String
-  isRead           Boolean          @default(false)
-  createdAt        DateTime         @default(now())
-  readAt           DateTime?
-  user             User             @relation("UserNotifications", fields: [userId], references: [id], onDelete: Cascade)
-  policy           PolicyDocument?  @relation(fields: [policyId], references: [id], onDelete: SetNull)
-  reminder         PolicyReminder?  @relation(fields: [reminderId], references: [id], onDelete: SetNull)
+  id                   String                  @id @default(uuid())
+  userId               String
+  policyId             String?
+  reminderId           String?                 @unique
+  claimPreparationId   String?
+  assistanceRequestId  String?
+  notificationType     NotificationType
+  title                String
+  message              String
+  isRead               Boolean                 @default(false)
+  createdAt            DateTime                @default(now())
+  readAt               DateTime?
+  user                 User                    @relation("UserNotifications", fields: [userId], references: [id], onDelete: Cascade)
+  policy               PolicyDocument?         @relation(fields: [policyId], references: [id], onDelete: SetNull)
+  reminder             PolicyReminder?         @relation(fields: [reminderId], references: [id], onDelete: SetNull)
+  claimPreparation     ClaimPreparation?       @relation(fields: [claimPreparationId], references: [id], onDelete: SetNull)
+  assistanceRequest    ClaimAssistanceRequest? @relation(fields: [assistanceRequestId], references: [id], onDelete: SetNull)
 
   @@index([userId, isRead, createdAt])
   @@index([userId, createdAt])
+  @@index([assistanceRequestId])
   @@map("notifications")
 }
 
@@ -409,6 +450,7 @@ model AssistanceSession {
 
 model ClaimPreparation {
   id                       String                    @id @default(uuid())
+  claimReference           String                    @unique
   individualId             String
   policyId                 String?
   fieldWorkerId            String?
@@ -429,10 +471,73 @@ model ClaimPreparation {
   assistanceSession        AssistanceSession?        @relation(fields: [assistanceSessionId], references: [id], onDelete: SetNull)
   checklistItems           ClaimDocumentChecklist[]
   documents                ClaimSupportingDocument[]
+  assistanceRequests       ClaimAssistanceRequest[]
+  notifications            Notification[]
 
   @@index([individualId, updatedAt])
   @@index([fieldWorkerId, updatedAt])
   @@map("claim_preparations")
+}
+
+model ClaimAssistanceRequest {
+  id                 String                      @id @default(uuid())
+  claimPreparationId String
+  individualId       String
+  requesterId        String
+  recipientId        String?
+  requesterRole      Role
+  recipientRole      Role?
+  requestType        ClaimAssistanceRequestType
+  title              String
+  description        String                      @db.Text
+  status             ClaimAssistanceStatus       @default(REQUESTED)
+  dueAt              DateTime?
+  checklistItemId    String?
+  createdAt          DateTime                    @default(now())
+  updatedAt          DateTime                    @updatedAt
+  completedAt        DateTime?
+  claimPreparation   ClaimPreparation            @relation(fields: [claimPreparationId], references: [id], onDelete: Cascade)
+  individual         User                        @relation("AssistanceRequestIndividual", fields: [individualId], references: [id], onDelete: Cascade)
+  requester          User                        @relation("AssistanceRequestRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  recipient          User?                       @relation("AssistanceRequestRecipient", fields: [recipientId], references: [id], onDelete: SetNull)
+  messages           ClaimAssistanceMessage[]
+  statusHistory      ClaimAssistanceStatusHistory[]
+  notifications      Notification[]
+
+  @@index([claimPreparationId, status])
+  @@index([individualId, status])
+  @@index([recipientId, status])
+  @@index([requesterId, createdAt])
+  @@map("claim_assistance_requests")
+}
+
+model ClaimAssistanceMessage {
+  id                  String                 @id @default(uuid())
+  assistanceRequestId String
+  senderId            String
+  message             String                 @db.Text
+  attachmentDocumentId String?
+  createdAt           DateTime               @default(now())
+  assistanceRequest   ClaimAssistanceRequest @relation(fields: [assistanceRequestId], references: [id], onDelete: Cascade)
+  sender              User                   @relation("AssistanceMessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([assistanceRequestId, createdAt])
+  @@map("claim_assistance_messages")
+}
+
+model ClaimAssistanceStatusHistory {
+  id                  String                 @id @default(uuid())
+  assistanceRequestId String
+  fromStatus          ClaimAssistanceStatus?
+  toStatus            ClaimAssistanceStatus
+  actorId             String
+  note                String?
+  createdAt           DateTime               @default(now())
+  assistanceRequest   ClaimAssistanceRequest @relation(fields: [assistanceRequestId], references: [id], onDelete: Cascade)
+  actor               User                   @relation("AssistanceStatusActor", fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([assistanceRequestId, createdAt])
+  @@map("claim_assistance_status_history")
 }
 
 model ClaimDocumentChecklist {

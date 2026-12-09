@@ -20,6 +20,15 @@ export const claimCreateSchema = z.object({
 
 export const claimUpdateSchema = z.object({
   policyId: z.string().uuid().optional().nullable(),
+  incidentType: z
+    .enum([
+      'ILLNESS_HOSPITALISATION',
+      'ACCIDENT',
+      'CROP_LOSS',
+      'LIVESTOCK_LOSS',
+      'DEATH_OF_EARNING_MEMBER',
+    ])
+    .optional(),
   incidentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
   incidentLocation: z.string().trim().max(200).optional().nullable(),
   affectedPersonOrProperty: z.string().trim().max(200).optional().nullable(),
@@ -35,6 +44,8 @@ export const claimUpdateSchema = z.object({
     ])
     .optional(),
   individualConfirmed: z.boolean().optional(),
+  /** ISO timestamp of the claim's last known updatedAt — rejects silent overwrites. */
+  expectedUpdatedAt: z.string().datetime().optional(),
 })
 
 export const checklistUpdateSchema = z.object({

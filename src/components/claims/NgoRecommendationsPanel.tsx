@@ -9,9 +9,9 @@ type PanelMode = 'ngos' | 'schemes' | null
 type VerificationFilter = 'ALL' | NgoVerificationStatus
 
 function verificationClass(status: NgoVerificationStatus) {
-  if (status === 'VERIFIED') return 'border-[#B7E4C7] bg-[#E8F7EF] text-[#075C43]'
-  if (status === 'PARTIALLY_VERIFIED') return 'border-[#F5D48A] bg-[#FFF1D6] text-[#9A6700]'
-  return 'border-line bg-white text-[#65736C]'
+  if (status === 'VERIFIED') return 'border-success/25 bg-success/10 text-success'
+  if (status === 'PARTIALLY_VERIFIED') return 'border-warning/30 bg-warning/10 text-warning'
+  return 'border-line bg-white text-muted'
 }
 
 function DetailCard({
@@ -56,7 +56,12 @@ function DetailCard({
           {item.serviceTags.map((tag) => (
             <span
               key={tag}
-              className="inline-flex min-h-8 items-center rounded-full border border-[#075C43]/15 bg-[#075C43]/5 px-3 text-xs font-semibold text-[#075C43]"
+              className={cn(
+                'inline-flex min-h-8 items-center rounded-full border px-3 text-xs font-semibold',
+                mode === 'ngos'
+                  ? 'border-indigo-secondary/25 bg-indigo-light text-indigo'
+                  : 'border-amber/40 bg-amber/15 text-warning',
+              )}
             >
               {tag}
             </span>
@@ -86,14 +91,17 @@ function DetailCard({
       ) : null}
 
       {mode === 'schemes' ? (
-        <p className="mt-2 text-sm font-semibold text-[#9A6700]">{labels.confirmEligibility}</p>
+        <p className="mt-2 text-sm font-semibold text-warning">{labels.confirmEligibility}</p>
       ) : null}
 
       <div className="mt-3 flex flex-wrap gap-2">
         {item.mobile ? (
           <a
             href={`tel:${item.mobile}`}
-            className="inline-flex min-h-11 items-center gap-2 rounded-control bg-[#075C43] px-4 text-sm font-bold text-white"
+            className={cn(
+              'inline-flex min-h-11 items-center gap-2 rounded-control px-4 text-sm font-bold',
+              mode === 'ngos' ? 'bg-indigo text-white' : 'bg-amber text-ink',
+            )}
           >
             <Phone className="h-4 w-4" aria-hidden />
             {labels.call}
@@ -209,7 +217,7 @@ function SupportDrawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative flex max-h-[92vh] w-full flex-col rounded-t-[1.5rem] bg-[#FFF9EE] shadow-soft sm:ml-auto sm:h-full sm:max-h-none sm:w-full sm:max-w-xl sm:rounded-none"
+        className="relative flex max-h-[92vh] w-full flex-col rounded-t-[1.5rem] bg-background shadow-soft sm:ml-auto sm:h-full sm:max-h-none sm:w-full sm:max-w-xl sm:rounded-none"
       >
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-4 sm:px-5">
           <div>
@@ -247,7 +255,7 @@ function SupportDrawer({
                   onClick={() => setFilter(option)}
                   className={cn(
                     'min-h-10 rounded-full border px-3 text-xs font-bold',
-                    filter === option ? 'border-[#075C43] bg-[#075C43] text-white' : 'border-line bg-white text-ink',
+                    filter === option ? 'border-indigo bg-indigo text-white' : 'border-line bg-white text-ink',
                   )}
                 >
                   {option === 'ALL' ? filterAll : labels.verification[option]}
@@ -303,7 +311,12 @@ function PreviewChip({
           {item.serviceTags.slice(0, 2).map((tag) => (
             <span
               key={tag}
-              className="inline-flex min-h-7 items-center rounded-full border border-[#075C43]/15 bg-[#075C43]/5 px-2.5 text-[11px] font-semibold text-[#075C43]"
+              className={cn(
+                'inline-flex min-h-7 items-center rounded-full border px-2.5 text-[11px] font-semibold',
+                item.type === 'NGO'
+                  ? 'border-indigo-secondary/25 bg-indigo-light text-indigo'
+                  : 'border-amber/40 bg-amber/15 text-warning',
+              )}
             >
               {tag}
             </span>
@@ -312,7 +325,7 @@ function PreviewChip({
       ) : null}
       {showLocation && item.locationLabel ? (
         <p className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-muted">
-          <MapPin className="h-3.5 w-3.5 shrink-0 text-[#075C43]" aria-hidden />
+          <MapPin className="h-3.5 w-3.5 shrink-0 text-indigo" aria-hidden />
           {item.locationLabel}
         </p>
       ) : null}
@@ -377,7 +390,7 @@ export function NgoRecommendationsPanel({
   return (
     <section className="min-w-0 rounded-[1.25rem] border border-line bg-white p-4 shadow-soft sm:p-5">
       <div className="flex min-w-0 items-start gap-3">
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#075C43]/10 text-[#075C43]">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-indigo-light text-indigo">
           <HeartHandshake className="h-5 w-5" aria-hidden />
         </span>
         <div className="min-w-0">
@@ -388,22 +401,22 @@ export function NgoRecommendationsPanel({
 
       {loading ? <p className="mt-4 text-base text-muted">{copy.loading}</p> : null}
       {error ? (
-        <p role="alert" className="mt-4 text-base font-semibold text-saffron">
+        <p role="alert" className="mt-4 text-base font-semibold text-error">
           {error}
         </p>
       ) : null}
 
       {!loading && !error ? (
         <div className="mt-4 grid grid-cols-1 gap-4 max-[899px]:min-[640px]:grid-cols-2">
-          <article className="flex min-w-0 flex-col rounded-[1.25rem] border border-[#B7E4C7] bg-[#E8F7EF] p-4">
+          <article className="flex min-w-0 flex-col rounded-[1.25rem] border border-indigo-secondary/25 bg-indigo-light p-4">
             <div className="flex min-w-0 items-start gap-3">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-[#075C43]">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-indigo">
                 <Users className="h-5 w-5" aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="text-base font-bold text-ink">{copy.ngoCardTitle}</h3>
-                  <span className="inline-flex min-h-7 items-center rounded-full bg-white px-2.5 text-xs font-bold text-[#075C43]">
+                  <span className="inline-flex min-h-7 items-center rounded-full bg-white px-2.5 text-xs font-bold text-indigo">
                     {copy.countLabel.replace('{count}', String(ngos.length))}
                   </span>
                 </div>
@@ -421,22 +434,22 @@ export function NgoRecommendationsPanel({
               type="button"
               disabled={ngos.length === 0}
               onClick={() => setPanel('ngos')}
-              className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-control bg-[#075C43] px-4 text-sm font-bold text-white disabled:opacity-50"
+              className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-control bg-indigo px-4 text-sm font-bold text-white disabled:opacity-50"
             >
               {copy.viewNgos}
               <ArrowRight className="h-4 w-4" aria-hidden />
             </button>
           </article>
 
-          <article className="flex min-w-0 flex-col rounded-[1.25rem] border border-[#F5D48A] bg-[#FFF1D6] p-4">
+          <article className="flex min-w-0 flex-col rounded-[1.25rem] border border-amber/40 bg-amber/15 p-4">
             <div className="flex min-w-0 items-start gap-3">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-[#F28C00]">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-amber">
                 <Building2 className="h-5 w-5" aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="text-base font-bold text-ink">{copy.schemesCardTitle}</h3>
-                  <span className="inline-flex min-h-7 items-center rounded-full bg-white px-2.5 text-xs font-bold text-[#9A6700]">
+                  <span className="inline-flex min-h-7 items-center rounded-full bg-white px-2.5 text-xs font-bold text-warning">
                     {copy.countLabel.replace('{count}', String(schemes.length))}
                   </span>
                 </div>
@@ -452,7 +465,7 @@ export function NgoRecommendationsPanel({
               type="button"
               disabled={schemes.length === 0}
               onClick={() => setPanel('schemes')}
-              className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-control border border-[#F28C00] bg-white px-4 text-sm font-bold text-[#9A6700] disabled:opacity-50"
+              className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-control border border-amber bg-white px-4 text-sm font-bold text-warning disabled:opacity-50"
             >
               {copy.exploreSchemes}
               <ArrowRight className="h-4 w-4" aria-hidden />
@@ -461,8 +474,8 @@ export function NgoRecommendationsPanel({
         </div>
       ) : null}
 
-      <p className="mt-4 flex items-start gap-2 rounded-[1rem] border border-[#B7E4C7] bg-[#E8F7EF] px-3 py-2 text-sm font-semibold text-ink">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#075C43]" aria-hidden />
+      <p className="mt-4 flex items-start gap-2 rounded-[1rem] border border-indigo-secondary/25 bg-indigo-light px-3 py-2 text-sm font-semibold text-ink">
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-indigo" aria-hidden />
         <span>{copy.disclaimer}</span>
       </p>
 

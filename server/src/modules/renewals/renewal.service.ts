@@ -375,6 +375,8 @@ export async function listNotifications(userId: string) {
       createdAt: item.createdAt.toISOString(),
       readAt: item.readAt?.toISOString() ?? null,
       policyId: item.policyId,
+      claimPreparationId: item.claimPreparationId,
+      assistanceRequestId: item.assistanceRequestId,
       policy: item.policy
         ? {
             id: item.policy.id,

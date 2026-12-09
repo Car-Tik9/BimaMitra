@@ -7,7 +7,7 @@ export function HeroSection() {
   return (
     <section className="relative overflow-hidden">
       <div
-        className="pointer-events-none absolute inset-0 bg-[linear-gradient(105deg,rgb(255_249_238)_0%,rgb(255_249_238)_52%,rgb(7_92_67_/_0.06)_100%)]"
+        className="pointer-events-none absolute inset-0 bg-[linear-gradient(105deg,rgb(245_246_253)_0%,rgb(238_240_255)_52%,rgb(255_243_221_/_0.55)_100%)]"
         aria-hidden
       />
       <PageContainer className="relative">
@@ -17,11 +17,11 @@ export function HeroSection() {
               {messages.heroTitle}
             </h1>
             <p className="mt-4 max-w-md text-lg leading-relaxed text-muted">{messages.heroBody}</p>
-            <span className="mt-5 block h-1.5 w-14 rounded-full bg-saffron" aria-hidden />
+            <span className="mt-5 block h-1.5 w-14 rounded-full bg-amber" aria-hidden />
           </div>
 
           <div className="hero-media relative mx-auto w-full max-w-[26rem] md:mx-0 md:max-w-[28rem] lg:max-w-[30rem] lg:justify-self-end">
-            <div className="overflow-hidden rounded-[1.375rem] shadow-[0_18px_40px_-24px_rgb(7_92_67_/_0.45)] ring-1 ring-line/70">
+            <div className="overflow-hidden rounded-[1.375rem] shadow-[0_18px_40px_-24px_rgb(41_52_119_/_0.4)] ring-1 ring-line/70">
               <img
                 src="/rural-family.jpg"
                 alt={messages.heroImageAlt}

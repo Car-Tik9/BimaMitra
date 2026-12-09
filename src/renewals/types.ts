@@ -38,6 +38,8 @@ export type AppNotification = {
   createdAt: string
   readAt: string | null
   policyId: string | null
+  claimPreparationId: string | null
+  assistanceRequestId: string | null
   policy: {
     id: string
     insuranceType: string

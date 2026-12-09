@@ -72,8 +72,10 @@ export type IndividualProfile = {
 
 export type ClaimPreparation = {
   id: string
+  claimReference: string
   individualId: string
   policyId: string | null
+  fieldWorkerId?: string | null
   incidentType: string
   incidentDate: string | null
   incidentLocation: string | null
@@ -81,7 +83,26 @@ export type ClaimPreparation = {
   incidentDescription: string | null
   preparationStatus: string
   individualConfirmedAt: string | null
+  createdAt: string
   updatedAt: string
+  policy: {
+    id: string
+    insuranceType: string
+    insurerName: string | null
+    policyNumberMasked: string | null
+    status: string
+  } | null
+  fieldWorker: { id: string; fullName: string } | null
+  pendingDocumentCount: number
+  pendingAssistanceCount: number
+  assistanceSummary: Array<{
+    id: string
+    requestType: string
+    status: string
+    requesterRole: string
+    recipientRole: string | null
+    updatedAt: string
+  }>
   requirements: {
     documentsNeeded: string[]
     claimSteps: string[]

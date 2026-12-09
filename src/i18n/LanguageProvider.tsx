@@ -6,7 +6,7 @@ const STORAGE_KEY = 'bimamitra.locale'
 type LanguageContextValue = {
   locale: Locale
   messages: Messages
-  setLocale: (locale: Locale | 'hi') => void
+  setLocale: (locale: Locale) => void
 }
 
 const LanguageContext = createContext<LanguageContextValue | null>(null)
@@ -14,7 +14,7 @@ const LanguageContext = createContext<LanguageContextValue | null>(null)
 function readLocale(): Locale {
   try {
     const saved = localStorage.getItem(STORAGE_KEY)
-    if (saved === 'en' || saved === 'te') return saved
+    if (saved === 'en' || saved === 'te' || saved === 'hi') return saved
   } catch {
     // Private-mode storage can throw. English stays the default.
   }
@@ -24,9 +24,8 @@ function readLocale(): Locale {
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(readLocale)
 
-  function setLocale(next: Locale | 'hi') {
-    // App chrome supports English/Telugu; Hindi is an individual preferred-language option.
-    setLocaleState(next === 'hi' ? 'en' : next)
+  function setLocale(next: Locale) {
+    setLocaleState(next)
   }
 
   useLayoutEffect(() => {

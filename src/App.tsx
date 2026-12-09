@@ -3,6 +3,7 @@ import { AuthProvider } from '@/auth/AuthProvider'
 import { AppShell } from '@/components/AppShell'
 import { LanguageProvider } from '@/i18n/LanguageProvider'
 import { CoverageDetailsPage } from '@/pages/individual/CoverageDetailsPage'
+import { ClaimsListPage } from '@/pages/individual/ClaimsListPage'
 import { IndividualHomePage } from '@/pages/individual/IndividualDashboardPage'
 import { NotificationsPage } from '@/pages/individual/NotificationsPage'
 import { RenewalRemindersPage } from '@/pages/individual/RenewalRemindersPage'
@@ -22,6 +23,7 @@ import {
   WorkerClaimPreparationPage,
 } from '@/pages/shared/ClaimPreparationPage'
 import { VoiceProvider } from '@/voice/VoiceProvider'
+import { AssistanceRequestDetailPage } from '@/pages/shared/AssistanceRequestDetailPage'
 
 /** Redirects legacy /family/... URLs to /individual/... keeping the rest of the path and query. */
 function LegacyFamilyRedirect() {
@@ -63,8 +65,10 @@ export default function App() {
                 <Route path="individual/policies/new" element={<PolicyEntryPage />} />
                 <Route path="individual/policies/:id/edit" element={<PolicyEditPage />} />
                 <Route path="individual/policies/:id" element={<PolicyDetailPage />} />
+                <Route path="individual/claims" element={<ClaimsListPage />} />
                 <Route path="individual/claims/new" element={<IndividualClaimPreparationPage />} />
                 <Route path="individual/claims/:id" element={<IndividualClaimPreparationPage />} />
+                <Route path="individual/assistance/:id" element={<AssistanceRequestDetailPage role="individual" />} />
                 <Route path="individual/renewal-reminders" element={<RenewalRemindersPage />} />
                 <Route path="individual/notifications" element={<NotificationsPage />} />
 
@@ -83,6 +87,7 @@ export default function App() {
                 <Route path="field-worker/individuals/:individualId" element={<IndividualAssistPage />} />
                 <Route path="field-worker/families/*" element={<LegacyFieldWorkerFamiliesRedirect />} />
                 <Route path="field-worker/assistance" element={<AssistanceListPage />} />
+                <Route path="field-worker/assistance/:id" element={<AssistanceRequestDetailPage role="field-worker" />} />
                 <Route path="field-worker/claims/new" element={<WorkerClaimPreparationPage />} />
                 <Route path="field-worker/claims/:id" element={<WorkerClaimPreparationPage />} />
 
