@@ -6,6 +6,7 @@ import { PageContainer } from '@/components/PageContainer'
 import { claimService, type ClaimHealthReport } from '@/claims/ClaimService'
 import { ClaimHealthCheck } from '@/components/claims/ClaimHealthCheck'
 import { NgoRecommendationsPanel } from '@/components/claims/NgoRecommendationsPanel'
+import { PolicyCoverageCheck } from '@/components/claims/PolicyCoverageCheck'
 import { WhatHappenedCard } from '@/components/claims/WhatHappenedCard'
 import { saveOfflineDraft } from '@/fieldWorker/offlineDrafts'
 import type { ClaimPreparation } from '@/fieldWorker/types'
@@ -270,20 +271,25 @@ function ClaimPreparationWizard() {
               </p>
             ) : null}
             {suggestions.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setPolicyId(item.id)}
-                className={`block w-full rounded-control border px-4 py-3 text-left ${
-                  policyId === item.id ? 'border-forest bg-forest/10' : 'border-line bg-white'
-                }`}
-              >
-                <p className="font-bold text-ink">{claimLabels.insurance(item.insuranceType, lang)}</p>
-                <p className="text-sm text-muted">{item.insurerName || '—'}</p>
-                <p className="text-sm font-semibold text-forest">
-                  {item.possiblyRelevant ? fw.maybeRelevant : fw.needsVerification}
-                </p>
-              </button>
+              <div key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => setPolicyId(item.id)}
+                  className={`block w-full rounded-control border px-4 py-3 text-left ${
+                    policyId === item.id ? 'border-forest bg-forest/10' : 'border-line bg-white'
+                  }`}
+                >
+                  <p className="font-bold text-ink">{claimLabels.insurance(item.insuranceType, lang)}</p>
+                  <p className="text-sm text-muted">{item.insurerName || '—'}</p>
+                  <p className="text-sm font-semibold text-forest">
+                    {item.possiblyRelevant ? fw.maybeRelevant : fw.needsVerification}
+                  </p>
+                </button>
+                {/* C-2: does this policy cover what happened? (rules first, AI only if unsure) */}
+                {session?.role === 'individual' ? (
+                  <PolicyCoverageCheck policyId={item.id} incident={incidentType} description={description} lang={lang} />
+                ) : null}
+              </div>
             ))}
             <button
               type="button"

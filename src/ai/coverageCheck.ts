@@ -34,6 +34,15 @@ const EVENTS: Event[] = [
   { id: 'eyes', types: ['HEALTH'], asked: /spectacle|glasses|specs|contact lens|కళ్లద్దా/i, name: { en: 'spectacles', te: 'కళ్లద్దాలు' }, covers: /spectacle/i, excludes: /spectacle|contact lens/i },
   { id: 'dental', types: ['HEALTH'], asked: /dental|teeth|tooth|dentist|పళ్ళు|దంత/i, name: { en: 'dental treatment', te: 'దంత చికిత్స' }, covers: /dental/i, excludes: /dental/i },
   { id: 'hearing', types: ['HEALTH'], asked: /hearing aid|hearing machine/i, name: { en: 'hearing aids', te: 'వినికిడి యంత్రం' }, covers: /hearing/i, excludes: /hearing/i },
+  // Animal deaths before illness and injury: "my cows died of disease" is about the animals.
+  {
+    id: 'animal-death',
+    types: ['LIVESTOCK'],
+    asked: /(cow|buffalo|goat|sheep|bull|ox|animal|cattle|ఆవు|గేదె|మేక|పశువు).*(died|dead|death|dies|die|చనిపో|మరణ)|(died|death|dead).*(cow|buffalo|goat|animal|cattle)/i,
+    name: { en: 'the death of an insured animal', te: 'బీమా చేసిన పశువు మరణం' },
+    covers: /death of (the )?(insured )?animal|death.*(disease|accident|flood|lightning|snake)/i,
+    excludes: /tag|theft|sale|slaughter|within \d+ days/i,
+  },
   {
     id: 'injury',
     types: ['HEALTH', 'OTHER'],
@@ -60,14 +69,6 @@ const EVENTS: Event[] = [
     covers: /hospitali[sz]ation|in-patient|day.?care|surgery|procedure/i,
     waits: /cataract|hernia|stone|joint|specific|surgery|pre-existing|initial waiting/i,
     excludes: /cosmetic|beauty|plastic/i,
-  },
-  {
-    id: 'animal-death',
-    types: ['LIVESTOCK'],
-    asked: /(cow|buffalo|goat|sheep|bull|ox|animal|cattle|ఆవు|గేదె|మేక|పశువు).*(died|dead|death|dies|die|చనిపో|మరణ)|(died|death|dead).*(cow|buffalo|goat|animal|cattle)/i,
-    name: { en: 'the death of an insured animal', te: 'బీమా చేసిన పశువు మరణం' },
-    covers: /death of (the )?(insured )?animal|death.*(disease|accident|flood|lightning|snake)/i,
-    excludes: /tag|theft|sale|slaughter|within \d+ days/i,
   },
 ]
 
