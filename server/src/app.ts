@@ -15,6 +15,7 @@ import {
   notificationsRouter,
   renewalRemindersRouter,
 } from './modules/renewals/renewal.routes.js'
+import { ngosRouter } from './modules/ngos/ngo.routes.js'
 import { schemesRouter } from './modules/schemes/scheme.routes.js'
 import { usersRouter } from './modules/users/users.routes.js'
 
@@ -36,6 +37,8 @@ export function createApp() {
   app.use('/api/v1/users', usersRouter)
   app.use('/api/v1/policies', policiesRouter)
   app.use('/api/v1/schemes', schemesRouter)
+  app.use('/api/v1/ngos', ngosRouter)
+  app.use('/api/ngos', ngosRouter)
   app.use('/api/v1/field-worker', fieldWorkerRouter)
   app.use('/api/v1/families', familyConsentRouter)
   app.use('/api/v1/claim-preparations', claimsRouter)
