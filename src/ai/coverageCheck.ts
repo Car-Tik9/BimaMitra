@@ -43,6 +43,15 @@ const EVENTS: Event[] = [
     covers: /death of (the )?(insured )?animal|death.*(disease|accident|flood|lightning|snake)/i,
     excludes: /tag|theft|sale|slaughter|within \d+ days/i,
   },
+  // A person's death, after animal deaths ("my cow died") and before injury ("died after a fall" is a death claim).
+  {
+    id: 'death',
+    types: ['LIFE', 'OTHER'],
+    asked: /\b(died|dead|death|passed away|killed|no more)\b|చనిపో|మరణ/i,
+    name: { en: 'a death in the family', te: 'కుటుంబంలో మరణం' },
+    covers: /death|died|nominee|sum assured|life cover/i,
+    excludes: /suicide|self.?inflict|alcohol|drug|war/i,
+  },
   {
     id: 'injury',
     types: ['HEALTH', 'OTHER'],

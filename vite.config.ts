@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath, URL } from 'node:url'
@@ -33,4 +34,6 @@ export default defineConfig({
   },
   server: { proxy },
   preview: { proxy },
+  // src/voice/*.test.ts use Node's own test runner (npm run test:engine), not vitest.
+  test: { exclude: ['**/node_modules/**', '**/dist/**', 'src/voice/**'] },
 })

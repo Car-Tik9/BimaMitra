@@ -98,3 +98,14 @@ describe('mistakes seen on 9 Dec', () => {
     expect(eventPolicyTypes('my cow died')).toEqual(['LIVESTOCK'])
   })
 })
+
+describe('a death in the family (seen on 9 Dec: "my father died after falling" asked about health policies)', () => {
+  it('goes to life and personal-accident policies, not health', () => {
+    expect(detectEvent('my father died after falling through a cliff, i need money')?.id).toBe('death')
+    expect(eventPolicyTypes('my husband passed away last week')).toEqual(['LIFE', 'OTHER'])
+  })
+  it('animal deaths and plain injuries are unchanged', () => {
+    expect(detectEvent('our cow died yesterday')?.id).toBe('animal-death')
+    expect(detectEvent('my husband fell from the tractor and broke his leg')?.id).toBe('injury')
+  })
+})

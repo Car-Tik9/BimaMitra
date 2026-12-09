@@ -4,6 +4,8 @@ import { ArrowLeft, ExternalLink, BotMessageSquare, Phone, RotateCcw, Send } fro
 import { FAQ_SUGGESTIONS, keywordAnswer, unknownAnswer } from '@/ai/policyFaq'
 import { answeredNothing, describePolicy, expandForSearch, namedPolicies, pickPolicies, policyLabel } from '@/ai/policyChat'
 import { checkCoverage, detectEvent, eventPolicyTypes } from '@/ai/coverageCheck'
+import { deathAnswer } from '@/ai/deathAnswer'
+import { periodText, policyPeriod } from '@/policies/policyDates'
 import { policyDocumentChunks, searchPolicy } from '@/ai/policySearch'
 import { askPolicyModel, type PolicyModelAnswer } from '@/agent/policyAskClient'
 import type { Match } from '@/ai/rag'
@@ -88,6 +90,8 @@ type PolicyAnswer = {
   written: PolicyModelAnswer | null
   /** True when `written` came from the fixed coverage rules (quoting the policy), not from the AI. */
   byRules?: boolean
+  /** Answered from the saved policy details, not the document. */
+  fromDetails?: boolean
 }
 
 type Msg =
@@ -306,10 +310,29 @@ function Assistant() {
     }
     // "my son has dengue", "spectacles", "my cow died": only the kinds of policy that can pay for it.
     const eventTypes = eventPolicyTypes(text)
-    const pool = eventTypes ? list.filter((policy) => eventTypes.includes(policy.insuranceType)) : list
+    const fitting = eventTypes ? list.filter((policy) => eventTypes.includes(policy.insuranceType)) : list
+    // Something happening now: a policy that has ended (or not started) cannot pay, so it is never offered.
+    const pool = eventTypes ? fitting.filter((policy) => policyPeriod(policy) === 'active') : list
+    const ended = eventTypes ? fitting.filter((policy) => policyPeriod(policy) !== 'active') : []
+    if (eventTypes && !options.only && !pool.length && ended.length) {
+      const textLang = lang === 'te' ? 'te' : 'en'
+      const lines = ended.map((policy) => `• ${policyLabel(policy, lang)}: ${periodText(policy, policyPeriod(policy), textLang)}`).join('\n')
+      setMessages((m) => [
+        ...m,
+        say(
+          'bot',
+          `${lines}\n${t('To see government schemes that could help, tap "I have no insurance".', 'సహాయం చేసే ప్రభుత్వ పథకాల కోసం "నాకు బీమా లేదు" నొక్కండి.')}`,
+        ),
+      ])
+      return
+    }
     if (eventTypes && !options.only && !pool.length) {
       const have = [...new Set(list.map((policy) => policyLabel(policy, lang).split(' · ')[0]))].join(', ') || t('none', 'ఏవీ లేవు')
-      const need = eventTypes.includes('LIVESTOCK') ? t('livestock insurance', 'పశు బీమా') : t('health insurance', 'ఆరోగ్య బీమా')
+      const need = eventTypes.includes('LIVESTOCK')
+        ? t('livestock insurance', 'పశు బీమా')
+        : eventTypes.includes('LIFE')
+          ? t('life or accident insurance', 'జీవిత లేదా ప్రమాద బీమా')
+          : t('health insurance', 'ఆరోగ్య బీమా')
       setMessages((m) => [
         ...m,
         say(
@@ -350,6 +373,11 @@ function Assistant() {
           let written: PolicyModelAnswer | null = null
           // Common events ("leg fracture", "fever", "my cow died", "spectacles"): fixed rules read the policy's own
           // covered / waiting / not-covered lines. More reliable than the small model, and works offline.
+          // A death, with no document to read: answer from the saved details (whose name, how much, nominee).
+          if (detectEvent(text)?.id === 'death' && !policy.hasDocument) {
+            const died = deathAnswer(policy, lang === 'te' ? 'te' : 'en')
+            if (died) return { id: policy.id, label: policyLabel(policy, lang), direct: null, matches: [], searchFailed: false, written: died, byRules: true, fromDetails: true }
+          }
           if (detectEvent(text) && policy.hasDocument) {
             try {
               const ruled = checkCoverage(text, await policyDocumentChunks(policy, scheme), lang)
@@ -827,7 +855,12 @@ function PolicyAnswers({ answers, lang }: { answers: PolicyAnswer[]; lang: Lang 
                   </details>
                 ) : null}
                 <p className="mt-2 text-xs text-muted">
-                  {answer.byRules
+                  {answer.fromDetails
+                    ? t(
+                        'From your saved policy details. Only the insurer decides a claim.',
+                        'మీ సేవ్ చేసిన పాలసీ వివరాల నుండి. క్లెయిమ్‌పై నిర్ణయం బీమా కంపెనీదే.',
+                      )
+                    : answer.byRules
                     ? t(
                         'Checked against your policy document (quoted above). Only the insurer decides a claim.',
                         'మీ పాలసీ పత్రంతో సరిచూశాం (పైన ఉల్లేఖించాం). క్లెయిమ్‌పై నిర్ణయం బీమా కంపెనీదే.',

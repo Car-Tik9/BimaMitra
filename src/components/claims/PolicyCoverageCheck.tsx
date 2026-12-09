@@ -13,20 +13,32 @@ const STYLE: Record<CoverageFinding['level'], { icon: typeof BookOpenCheck; box:
 }
 
 /** Claim assistance C-2: whether this policy covers what happened, with the level of confidence shown. */
-export function PolicyCoverageCheck({ policyId, incident, description, lang }: { policyId: string; incident: Incident; description: string; lang: Lang }) {
+export function PolicyCoverageCheck({
+  policyId,
+  incident,
+  description,
+  lang,
+  incidentDate,
+}: {
+  policyId: string
+  incident: Incident
+  description: string
+  lang: Lang
+  incidentDate?: string | null
+}) {
   const t = (en: string, te: string) => (lang === 'te' ? te : en)
-  const key = `${policyId}|${incident}|${description}|${lang}`
+  const key = `${policyId}|${incident}|${description}|${lang}|${incidentDate ?? ''}`
   const [result, setResult] = useState<{ key: string; finding: CoverageFinding } | null>(null)
 
   useEffect(() => {
     let active = true
-    void checkPolicyForIncident(policyId, incident, description, lang).then((finding) => {
+    void checkPolicyForIncident(policyId, incident, description, lang, incidentDate).then((finding) => {
       if (active) setResult({ key, finding })
     })
     return () => {
       active = false
     }
-  }, [key, policyId, incident, description, lang])
+  }, [key, policyId, incident, description, lang, incidentDate])
 
   if (result?.key !== key)
     return (

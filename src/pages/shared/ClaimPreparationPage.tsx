@@ -208,7 +208,7 @@ function ClaimPreparationWizard() {
       result.value.items.map(async (item) => ({
         id: item.id,
         label: `${claimLabels.insurance(item.insuranceType, lang)}${item.insurerName ? ` (${item.insurerName})` : ''}`,
-        finding: await checkPolicyForIncident(item.id, incidentType, description, ourLang),
+        finding: await checkPolicyForIncident(item.id, incidentType, description, ourLang, incidentDate),
       })),
     )
     const answer = decide(candidates)
@@ -418,7 +418,7 @@ function ClaimPreparationWizard() {
                 </button>
                 {/* C-2: does this policy cover what happened? (rules first, AI only if unsure) */}
                 {session?.role === 'individual' ? (
-                  <PolicyCoverageCheck policyId={item.id} incident={incidentType} description={description} lang={ourLang} />
+                  <PolicyCoverageCheck policyId={item.id} incident={incidentType} description={description} lang={ourLang} incidentDate={incidentDate} />
                 ) : null}
               </div>
             ))}

@@ -12,6 +12,7 @@ import { checkCoverage } from '@/ai/coverageCheck'
 import { describePolicy, expandForSearch, MODEL_NOT_FOUND, policyLabel } from '@/ai/policyChat'
 import { policyDocumentChunks, searchPolicy } from '@/ai/policySearch'
 import { policyService } from '@/policies/PolicyService'
+import { periodText, policyPeriod } from '@/policies/policyDates'
 import type { InsuranceType } from '@/policies/types'
 
 type Lang = 'en' | 'te'
@@ -87,12 +88,22 @@ const UNSURE = (lang: Lang): CoverageFinding => ({
   sources: [],
 })
 
-export async function checkPolicyForIncident(policyId: string, incident: Incident, description: string, lang: Lang): Promise<CoverageFinding> {
+export async function checkPolicyForIncident(
+  policyId: string,
+  incident: Incident,
+  description: string,
+  lang: Lang,
+  /** Day it happened (YYYY-MM-DD); today when not known. */
+  incidentDate?: string | null,
+): Promise<CoverageFinding> {
   const loaded = await policyService.get(policyId)
   if (!loaded.ok) return UNSURE(lang)
   const policy = loaded.value
   const mismatch = policyTypeMismatch(incident, policy.insuranceType, lang)
   if (mismatch) return mismatch
+  // A policy not in force on the day it happened cannot pay for it.
+  const period = policyPeriod(policy, incidentDate || undefined)
+  if (period !== 'active') return { level: 'mismatch', text: periodText(policy, period, lang, !incidentDate), sources: [] }
 
   const question = coverageQuestion(incident, description)
   try {
