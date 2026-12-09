@@ -1,36 +1,72 @@
-# BimaMitra AI: Reasoning Engine & Life Plan
+# BimaMitra AI: Reasoning Engine, Chat Agent & Life Plan
 
-Branch: `ai/rag-bayesian-plan` · Owner: Shubham (reasoning) · Chatbot / RAG: Vrinda
+Branch: `ai/rag-bayesian-plan` · Owner: Shubham (reasoning + agent) · Chatbot / RAG: Vrinda
 
 This file tracks progress on this branch. It is updated with every commit.
 
 ## What this branch adds
 
-A family tells us **only what they know**. The app works out which government schemes they can get, how likely the uncertain ones are, and asks **one question at a time**: the question that helps the most. It runs fully offline on the phone.
+A family tells us **only what they know**, by tapping answers or by typing in English or Telugu. The app works out which government schemes they can get, how likely the uncertain ones are, and asks **one question at a time**: the question that helps the most.
 
 ```
-Profile (partial facts) ──► Rules ──► ELIGIBLE / NOT / UNKNOWN
-                              │
-                              ▼
-                     Bayesian network ──► "PM-JAY 39% likely"
-                              │
-                              ▼
-                     Next best question ──► "Which ration card do you have?"
+"I am 45, grow paddy, 3 cows"
+        │
+        ▼
+ Agent (laptop / Trust server)          Phone (₹6,000–20,000 Android)
+ local LLM proposes facts ──► quote check + "no" guard + keyword rules
+                                        │
+                                        ▼
+                         "Did I understand correctly?" ✓ / ✗
+                                        │
+                                        ▼
+               Rules ──► Bayesian network ──► next best question
+                                        │
+                                        ▼
+               Reply built from the engine (never invented by the LLM)
 ```
 
-**Design rule:** rules decide what's certain, the Bayesian network handles what's uncertain, and the LLM chatbot only talks. It never decides eligibility.
+**Design rules**
+- Rules decide what's certain, the Bayesian network handles what's uncertain, and the LLM only *reads* what people say. It never decides eligibility or writes facts about schemes.
+- A missed fact is cheap (the engine just asks about it). A wrong fact is not, so every fact is grounded in the user's own words and confirmed by the user.
+- **The phone does no heavy work.** The LLM runs on a laptop or Trust server. The phone runs the engine and keyword rules (a few KB, milliseconds), and chat falls back to them with no network.
 
-## Try it
+## Run the demo
+
+You need Node 24+ and, for the AI model, [Ollama](https://ollama.com).
 
 ```bash
 npm install
-npm run dev                       # open http://localhost:5173/plan → "Load example family"
+ollama pull qwen2.5:3b        # once, ~1.9 GB (or import the GGUF from the model drive, see below)
+ollama serve                  # if it isn't already running
 
-node shared/engine/demo.ts        # terminal demo (add "te" for Telugu)
-node --test shared/engine/engine.test.ts
+npm run agent                 # terminal 1: AI agent on :4100
+npm run demo                  # terminal 2: production build with offline support on :5173
 ```
 
-No login, no server, no internet needed for `/plan`.
+Open `http://localhost:5173/plan`. Without Ollama or the agent, chat still works using the keyword rules.
+
+**Using the model drive instead of downloading:** create a file `Modelfile` containing
+`FROM /Volumes/PENTAGON128/1_llamacpp_gguf/q4_0/Qwen2.5-3B-Instruct-Q4_0-pure-embq8.gguf`, then run
+`ollama create qwen2.5-3b-drive -f Modelfile` and start the agent with `AGENT_MODEL=qwen2.5-3b-drive npm run agent`.
+
+### 3-minute demo script
+
+1. **Start again.** Type: *I am 45, I grow paddy on 2 acres and I have 3 cows. We have a bank account.*
+   The bot shows each fact with the words it came from. Tap **Yes, use these**. Five schemes turn green.
+2. The bot asks the **one most useful question**: *Which ration card?* Tap **White card**. PM-JAY becomes eligible.
+3. Type in Telugu: *మట్టి ఇంట్లో ఉంటాం, మాకు ఎవరూ ఆదాయపు పన్ను కట్టరు* ("we live in a mud house, nobody pays income tax").
+   The "no" is read correctly, PMAY-G becomes eligible, and all 8 schemes are now checked.
+4. **Turn off Wi-Fi and reload.** The app still opens, the answers are still there, and chat still understands *We have 2 goats* on the phone itself.
+
+Points to say: the AI never decides eligibility; every fact is confirmed by the user; nothing heavy runs on the phone.
+
+### Other commands
+
+```bash
+npm run dev                   # development server (no offline support)
+npm run test:engine           # engine + extraction tests (27)
+node shared/engine/demo.ts    # terminal demo of the engine (add "te" for Telugu)
+```
 
 ## Where things are
 
@@ -39,40 +75,51 @@ No login, no server, no internet needed for `/plan`.
 | `shared/engine/contracts.ts` | Shared types: `Profile`, `LifePlan`, `SchemeResult`, `Question` |
 | `shared/engine/schemes.ts` | 8 scheme rules (PM-JAY, PMAY-G, PMFBY, KCC, PMSBY, PMJJBY, livestock, APY) |
 | `shared/engine/network.ts` | Bayesian network: 9 nodes incl. a hidden "economic situation" node, probability tables |
-| `shared/engine/rules.ts` | Three-way rule check |
-| `shared/engine/infer.ts` | Exact inference by enumeration (milliseconds) |
-| `shared/engine/nextQuestion.ts` | Picks the question with the biggest expected drop in uncertainty |
+| `shared/engine/rules.ts` · `infer.ts` · `nextQuestion.ts` | Three-way rule check · exact inference · best next question |
 | `shared/engine/buildLifePlan.ts` | One call → ranked schemes, reasons (en/te), risks, next question |
-| `src/pages/plan/LifePlanPage.tsx` | The `/plan` screen |
+| `shared/engine/extract.ts` | Facts from text: keyword rules (en/te), quote check, "no" guard, merge with LLM facts |
+| `shared/engine/reply.ts` | The bot's reply, built from what changed in the plan |
+| `agent/server.ts` · `agent/ollama.ts` | Agent service: `/agent/chat`, `/agent/plan`, `/agent/health`; Ollama client |
+| `src/pages/plan/LifePlanPage.tsx` · `src/components/plan/ChatPanel.tsx` | The `/plan` screen and chat |
+| `public/sw.js` · `public/manifest.webmanifest` | Offline support and install-to-home-screen |
 
-`shared/engine` has no dependencies, so the app, the server and the chatbot all use the same code. In the frontend, import it as `@engine/...`.
+`shared/engine` has no dependencies, so the phone, the agent and any server use the same code. In the frontend, import it as `@engine/...`.
 
-## For the chatbot (Vrinda)
+## Agent API (for Vrinda's service or any client)
 
-```ts
-import { applyFields, buildLifePlan } from '@engine/index.ts'
-
-profile = applyFields(profile, { livestockCount: 3 }, 'CHAT')   // facts the LLM extracted
-const plan = buildLifePlan(profile)
-// plan.schemes      → status, probability, reason.en / reason.te, source
-// plan.nextQuestion → text.en / text.te + options[] (each option has a ready-made `patch`)
+```
+POST /agent/chat  { "message": "...", "profile": {...} }  →  { facts: [{field, value, quote, from, label}], mode, ms }
+POST /agent/plan  { "profile": {...} }                    →  LifePlan
+GET  /agent/health                                        →  { model, llm: true|false }
 ```
 
-The LLM should explain `plan`, cite `source`, and end with `plan.nextQuestion`. It must not judge eligibility itself.
+`/agent/chat` only *proposes* facts. The client shows them for confirmation, then calls `applyFields` + `buildLifePlan`.
+
+## Test results (9 Dec, MacBook with 8 GB RAM)
+
+| What | Result |
+|---|---|
+| Fact extraction, plain LLM (qwen2.5:1.5b) | 11/14 facts found, **14 invented** |
+| With quote check (1.5B) | 10/14, 2 wrong (Telugu "no bank account" read as yes) |
+| With quote check (3B) | 7/14, **0 wrong** |
+| Final pipeline (3B + rules + guards), 10 test sentences | All correct in automated tests; English 2.4 s, Telugu 1.9 s end to end |
+| Engine speed | Typical <5 ms, empty profile ~150 ms |
+| App bundle on first load | 126 KB compressed (was 152 KB). OCR and AI-search libraries load only when used |
 
 ## Status
 
 | Area | Status | Notes |
 |---|---|---|
-| Rules engine | ✅ Done | 8 schemes, reasons in English and Telugu |
-| Bayesian network + inference | ✅ Done | Exact; empty profile ~150 ms, typical <5 ms |
-| Next best question | ✅ Done | Ration card → house → income tax for the demo family |
-| Life Plan screen `/plan` | ✅ Done | Tap answers, read aloud, remove facts, likelihood bars |
+| Rules engine, Bayesian network, next question | ✅ Done | 8 schemes, reasons in English and Telugu |
+| Life Plan screen `/plan` | ✅ Done | Likelihood bars, remove facts, read aloud |
+| Chat agent with confirmations | ✅ Done | LLM + rules, quote check, "no" guard, number guard |
+| Works offline | ✅ Done | After one visit; chat falls back to on-phone rules |
+| Lighter first load for cheap phones | ✅ Done | Pages other than Home and Life Plan load on demand |
 | Scheme rules verified | 🟡 In progress | All marked `verified: false`; check against official sites |
 | Risks | 🟡 Basic | Become accurate once saved policies count as "enrolled" |
-| Probabilities | 🟡 Estimates | Expert guesses; to be checked with Trust staff, later learned from data |
+| Probabilities | 🟡 Estimates | Expert guesses; to be checked with Trust staff |
 | Saved policies → enrolled | ⬜ Next | |
-| Chatbot + RAG integration | ⬜ Next | Vrinda |
+| Scheme Q&A with RAG citations | ⬜ Next | Vrinda; reuse `src/ai/rag.ts` |
 
 ⚠️ Scheme rules are simplified for the demo (e.g. a white ration card stands in for the PM-JAY SECC list). Don't show them to real families until they're verified.
 
@@ -80,6 +127,8 @@ The LLM should explain `plan`, cite `source`, and end with `plan.nextQuestion`. 
 
 | Commit | What changed |
 |---|---|
+| *(this commit)* | Chat agent (`agent/`), grounded fact extraction (en/te), chat with confirmations on `/plan`, offline support, lazy-loaded pages, demo script |
+| `cd3db33` | This README |
 | `ef6a380` | Life Plan screen at `/plan`, linked from header and home page |
 | `44d512a` | Reasoning engine: rules, Bayesian network, next-best-question, tests, terminal demo |
 | `784d2f9` | `docs/AI_WORK_SPLIT.md`: how the AI work is split between Shubham and Vrinda |
