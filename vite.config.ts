@@ -8,6 +8,8 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
+      // Reasoning engine shared with the server and chatbot (rules + Bayesian network).
+      '@engine': fileURLToPath(new URL('./shared/engine', import.meta.url)),
     },
   },
   server: {

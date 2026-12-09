@@ -15,6 +15,7 @@ import { FieldWorkerDashboardPage } from '@/pages/field-worker/FieldWorkerDashbo
 import { FindFamilyPage } from '@/pages/field-worker/FindFamilyPage'
 import { RegisterFamilyPage } from '@/pages/field-worker/RegisterFamilyPage'
 import { HomePage } from '@/pages/HomePage'
+import { LifePlanPage } from '@/pages/plan/LifePlanPage'
 import { InfoPage } from '@/pages/InfoPage'
 import {
   FamilyClaimPreparationPage,
@@ -31,6 +32,7 @@ export default function App() {
             <Routes>
               <Route element={<AppShell />}>
                 <Route index element={<HomePage />} />
+                <Route path="plan" element={<LifePlanPage />} />
                 <Route path="about" element={<InfoPage page="about" />} />
                 <Route path="privacy" element={<InfoPage page="privacy" />} />
                 <Route path="contact" element={<InfoPage page="contact" />} />
