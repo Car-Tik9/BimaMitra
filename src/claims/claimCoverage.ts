@@ -50,10 +50,20 @@ const INCIDENT_NAME: Record<Incident, { en: string; te: string }> = {
   DEATH_OF_EARNING_MEMBER: { en: 'a death in the family', te: 'కుటుంబంలో మరణం' },
 }
 
-/** The question asked of the rules and search: the family's own words first, then the incident words. */
+/**
+ * The question asked of the rules and search. The family's own words decide; the incident type's
+ * words are used only when nothing was described. (Adding them always made the rules find an event:
+ * "our house roof collapsed" was answered as a covered illness on 9 Dec.)
+ */
 export function coverageQuestion(incident: Incident, description: string): string {
-  return `${description.trim()} ${INCIDENT_WORDS[incident]}`.trim()
+  const words = description.trim()
+  if (!words) return INCIDENT_WORDS[incident]
+  // Livestock loss, crop loss and death each mean one thing, so their words are safe to add. Illness and
+  // accident are broad: there the family's own words must show what happened.
+  return UNAMBIGUOUS.includes(incident) ? `${words} ${INCIDENT_WORDS[incident]}` : words
 }
+
+const UNAMBIGUOUS: Incident[] = ['LIVESTOCK_LOSS', 'CROP_LOSS', 'DEATH_OF_EARNING_MEMBER']
 
 export function policyTypeMismatch(incident: Incident, type: InsuranceType, lang: Lang): CoverageFinding | null {
   if (POLICY_FITS[incident].includes(type)) return null

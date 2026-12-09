@@ -30,6 +30,10 @@ describe('claim coverage check (C-2)', () => {
     const a = checkCoverage(coverageQuestion('LIVESTOCK_LOSS', 'Our bullock was bitten by a snake'), livestock, 'en')!
     expect(a.text).toContain('no tag, no claim')
   })
+  it('the family\'s own words decide: something no policy covers is not turned into a covered event (seen 9 Dec)', () => {
+    expect(checkCoverage(coverageQuestion('ILLNESS_HOSPITALISATION', 'Our house roof collapsed in the heavy rain yesterday'), health, 'en')).toBeNull()
+    expect(coverageQuestion('ACCIDENT', '')).toContain('accident')
+  })
   it('"cows died of disease" is an animal death, not an illness (seen 9 Dec)', () => {
     const a = checkCoverage(coverageQuestion('LIVESTOCK_LOSS', 'Two of my cows died 3 days ago because of disease'), livestock, 'en')!
     expect(a.text).toContain('death of an insured animal')

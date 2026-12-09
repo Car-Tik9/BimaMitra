@@ -164,7 +164,11 @@ export function mergeAiIntake(text: string, rules: Intake, ai: Partial<Record<In
       if (!checked(s.value, s.quote, today).date) continue
       out.incidentDate = s.value
     } else {
-      out[field] = s.value.slice(0, 80)
+      // "Who" and "where" must be words the person actually said (the AI once offered "village"
+      // for a sentence that never mentioned one, quoting the whole sentence as its source).
+      const value = s.value.trim().replace(/^(near|at|in)\s+(the\s+)?/i, '')
+      if (!value || !text.toLowerCase().includes(value.toLowerCase())) continue
+      out[field] = s.value.trim().slice(0, 80)
     }
     out.quotes[field] = s.quote
     out.from[field] = 'ai'

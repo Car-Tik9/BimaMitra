@@ -7,6 +7,7 @@ import { claimService, type ClaimHealthReport } from '@/claims/ClaimService'
 import { ClaimHealthCheck } from '@/components/claims/ClaimHealthCheck'
 import { NgoRecommendationsPanel } from '@/components/claims/NgoRecommendationsPanel'
 import { ClaimHelperChat } from '@/components/claims/ClaimHelperChat'
+import { CoverageDecisionBanner } from '@/components/claims/CoverageDecisionBanner'
 import { NextStepsPanel } from '@/components/claims/NextStepsPanel'
 import { PolicyCoverageCheck } from '@/components/claims/PolicyCoverageCheck'
 import { WhatHappenedCard } from '@/components/claims/WhatHappenedCard'
@@ -15,6 +16,8 @@ import type { ClaimPreparation } from '@/fieldWorker/types'
 import { useAuth } from '@/auth/AuthProvider'
 import { claimLabels } from '@/claims/labels'
 import { documentGuide, NO_GUIDE } from '@/claims/documentGuide'
+import { decide, type Decision } from '@/claims/autoDecide'
+import { checkPolicyForIncident } from '@/claims/claimCoverage'
 import { useLanguage } from '@/i18n/LanguageProvider'
 import { cn } from '@/lib/cn'
 
@@ -55,6 +58,9 @@ function ClaimPreparationWizard() {
   const existingId = routeParams.id || params.get('id') || undefined
 
   const [step, setStep] = useState(1)
+  /** The automatic answer after the questions: the policy that covers it, or none (then NGOs). */
+  const [decision, setDecision] = useState<Decision | null>(null)
+  const [deciding, setDeciding] = useState(false)
   /** A question sent from "What to do next" to the claim helper chat. */
   const [helperQuestion, setHelperQuestion] = useState<{ question: string; n: number } | null>(null)
   const [incidentType, setIncidentType] = useState<(typeof INCIDENTS)[number]>('ILLNESS_HOSPITALISATION')
@@ -108,7 +114,7 @@ function ClaimPreparationWizard() {
     }
   }, [claimId, claimStamp])
 
-  async function createClaim() {
+  async function createClaim(chosenPolicyId?: string) {
     if (!individualId && session?.role === 'field-worker') {
       setError(fw.selectFamilyFirst)
       return
@@ -123,7 +129,7 @@ function ClaimPreparationWizard() {
       incidentLocation: incidentLocation || null,
       affectedPersonOrProperty: affected || null,
       incidentDescription: description || null,
-      policyId: policyId || null,
+      policyId: (chosenPolicyId ?? policyId) || null,
       clientRequestId,
     }
     if (!navigator.onLine) {
@@ -146,6 +152,41 @@ function ClaimPreparationWizard() {
     }
     setClaim(result.value)
     setStep(4)
+  }
+
+  /**
+   * Straight to the answer (individuals): check every saved policy against what happened (C-2:
+   * rules first, AI only if unsure). If one covers it, open the claim with that policy; if none
+   * does, show NGO suggestions and government schemes instead.
+   */
+  async function autoDecide() {
+    setDeciding(true)
+    setError(null)
+    const result = await claimService.suggestPolicies(incidentType, individualId)
+    if (!result.ok) {
+      setDeciding(false)
+      setError(result.message || fw.loadError)
+      return
+    }
+    setSuggestions(result.value.items)
+    setPendingConfirmation(result.value.pendingConfirmation ?? 0)
+    setDisclaimer(result.value.disclaimer)
+    const candidates = await Promise.all(
+      result.value.items.map(async (item) => ({
+        id: item.id,
+        label: `${claimLabels.insurance(item.insuranceType, lang)}${item.insurerName ? ` (${item.insurerName})` : ''}`,
+        finding: await checkPolicyForIncident(item.id, incidentType, description, lang),
+      })),
+    )
+    const answer = decide(candidates)
+    setDecision(answer)
+    setDeciding(false)
+    if (answer.status === 'none') {
+      setStep(5)
+      return
+    }
+    setPolicyId(answer.best.id)
+    await createClaim(answer.best.id)
   }
 
   async function loadSuggestions() {
@@ -252,8 +293,13 @@ function ClaimPreparationWizard() {
             <input value={incidentLocation} onChange={(e) => setIncidentLocation(e.target.value)} placeholder={fw.incidentLocation} className="min-h-12 w-full rounded-control border border-line px-3" />
             <input value={affected} onChange={(e) => setAffected(e.target.value)} placeholder={fw.affected} className="min-h-12 w-full rounded-control border border-line px-3" />
             <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder={fw.incidentDescription} className="min-h-28 w-full rounded-control border border-line px-3 py-2" />
-            <button type="button" disabled={busy} onClick={() => void loadSuggestions()} className="min-h-12 w-full rounded-control bg-forest text-base font-bold text-white">
-              {messages.continue}
+            <button
+              type="button"
+              disabled={busy || deciding}
+              onClick={() => void (session?.role === 'individual' ? autoDecide() : loadSuggestions())}
+              className="min-h-12 w-full rounded-control bg-forest text-base font-bold text-white disabled:opacity-60"
+            >
+              {deciding ? (lang === 'te' ? 'మీ పాలసీలను సరిచూస్తున్నాం…' : 'Checking your policies…') : messages.continue}
             </button>
           </div>
         ) : null}
@@ -307,6 +353,30 @@ function ClaimPreparationWizard() {
           </div>
         ) : null}
 
+        {step === 5 && decision?.status === 'none' ? (
+          <div className="mt-6 space-y-4">
+            <CoverageDecisionBanner decision={decision} lang={lang} />
+            <NgoRecommendationsPanel claimType={incidentType} individualId={individualId} />
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void createClaim('')}
+                className="min-h-12 flex-1 rounded-control border border-forest bg-white px-4 text-base font-bold text-forest"
+              >
+                {lang === 'te' ? 'అయినా క్లెయిమ్ పత్రాలు సిద్ధం చేయండి' : 'Prepare the claim papers anyway'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setStep(3)}
+                className="min-h-12 flex-1 rounded-control border border-line bg-white px-4 text-base font-semibold text-ink"
+              >
+                {lang === 'te' ? 'పాలసీని నేనే ఎంచుకుంటాను' : 'Choose a policy myself'}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
         {claimReady && claim ? (
           <div className="mt-6 grid grid-cols-1 gap-6 min-[900px]:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] min-[900px]:items-start min-[900px]:gap-7">
             <div className="min-w-0 space-y-4">
@@ -315,6 +385,8 @@ function ClaimPreparationWizard() {
                 <h1 className="mt-1 text-3xl font-bold text-ink">{fw.prepareClaim}</h1>
                 <p className="mt-2 max-w-2xl text-base text-muted">{fw.claimHelp}</p>
               </div>
+
+              {decision && decision.status !== 'none' ? <CoverageDecisionBanner decision={decision} lang={lang} /> : null}
 
               <ClaimHealthCheck report={health} lang={lang} loading={healthStamp !== claimStamp} />
 

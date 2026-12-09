@@ -82,6 +82,11 @@ describe('merging the AI suggestions', () => {
     expect(merged.from.incidentDate).toBe('rules')
     expect(merged.affected).not.toBe('Bullock')
   })
+  it('drops a "where" or "who" the person never said, even with a valid quote (seen 9 Dec)', () => {
+    const t = 'Our house roof collapsed in the heavy rain yesterday'
+    const merged = mergeAiIntake(t, intakeByRules(t, TODAY), { location: { value: 'village', quote: t } }, TODAY)
+    expect(merged.location).toBeUndefined()
+  })
   it('never overrides what the rules found', () => {
     const t = 'My husband broke his leg yesterday'
     const merged = mergeAiIntake(t, intakeByRules(t, TODAY), { incidentType: { value: 'ILLNESS_HOSPITALISATION', quote: 'broke his leg' } }, TODAY)
