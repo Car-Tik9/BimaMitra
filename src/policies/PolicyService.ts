@@ -16,6 +16,7 @@ function mapError(code?: string): PolicyErrorCode {
     case 'invalid-request':
     case 'validation-failed':
     case 'not-found':
+    case 'duplicate-policy':
       return code
     default:
       return 'network'

@@ -44,17 +44,61 @@ function toAmount(raw: string | undefined): string | undefined {
   return match ? match[0].replace(/,/g, '') : undefined
 }
 
+/** Well-known insurers, so a letterhead like "LIC of India" is found even when no "Insurer:" label exists. */
+const KNOWN_INSURERS: [RegExp, string][] = [
+  [/\bLife Insurance Corporation(?: of India)?\b|\bLIC(?:\s+of\s+India)?\b/i, 'Life Insurance Corporation of India (LIC)'],
+  [/\bHDFC\s+Life\b/i, 'HDFC Life Insurance'],
+  [/\bSBI\s+Life\b/i, 'SBI Life Insurance'],
+  [/\bICICI\s+Pru(?:dential)?\b/i, 'ICICI Prudential Life Insurance'],
+  [/\bMax\s+Life\b/i, 'Max Life Insurance'],
+  [/\bBajaj\s+(?:Allianz|General)\b/i, 'Bajaj Allianz'],
+  [/\bStar\s+Health\b/i, 'Star Health and Allied Insurance'],
+  [/\bNiva\s+Bupa\b/i, 'Niva Bupa Health Insurance'],
+  [/\bCare\s+Health\b/i, 'Care Health Insurance'],
+  [/\bNew\s+India\s+Assurance\b/i, 'The New India Assurance'],
+  [/\bUnited\s+India\s+Insurance\b/i, 'United India Insurance'],
+  [/\bOriental\s+Insurance\b/i, 'The Oriental Insurance'],
+  [/\bNational\s+Insurance\s+Co/i, 'National Insurance Company'],
+  [/\bHDFC\s+ERGO\b/i, 'HDFC ERGO General Insurance'],
+  [/\bICICI\s+Lombard\b/i, 'ICICI Lombard General Insurance'],
+  [/\bTata\s+AIG\b/i, 'Tata AIG General Insurance'],
+  [/\bAgriculture\s+Insurance\s+Co/i, 'Agriculture Insurance Company of India'],
+  [/\bIFFCO[\s-]*Tokio\b/i, 'IFFCO-Tokio General Insurance'],
+  [/\bSBI\s+General\b/i, 'SBI General Insurance'],
+  [/\bRoyal\s+Sundaram\b/i, 'Royal Sundaram General Insurance'],
+  [/\bGo\s*Digit\b/i, 'Go Digit General Insurance'],
+  [/\bKotak\s+(?:Mahindra\s+)?(?:Life|General)\b/i, 'Kotak Mahindra Insurance'],
+  [/\bAditya\s+Birla\s+(?:Sun\s+Life|Health)\b/i, 'Aditya Birla Insurance'],
+  [/\bPNB\s+MetLife\b/i, 'PNB MetLife India Insurance'],
+]
+
+/** Finds the insurer from the letterhead (first lines) or a known insurer name anywhere in the text. */
+function findInsurer(text: string): string | undefined {
+  const lines = text.split('\n').map((raw) => raw.replace(/\s+/g, ' ').replace(/\(\s*sample\s*\)/i, '').trim()).filter(Boolean)
+  const head = lines.slice(0, 5).find(
+    (line) =>
+      line.length >= 8 && line.length <= 90 && !/[:]/.test(line) && line.split(' ').length <= 10 &&
+      /\b(?:insurance|assurance)\b/i.test(line) && !/\b(?:policy|schedule|certificate|scheme)\b/i.test(line),
+  )
+  if (head) return KNOWN_INSURERS.find(([pattern]) => pattern.test(head))?.[1] ?? head
+  for (const [pattern, name] of KNOWN_INSURERS) if (pattern.test(text)) return name
+  return undefined
+}
+
 export function parsePolicyText(text: string): ExtractedPolicy {
-  const frequency = labelled(text, 'premium frequency|payment frequency|frequency|premium mode|mode of payment')?.toLowerCase()
+  const premiumLine = labelled(text, 'premium amount|total premium|annual premium|farmer premium|premium')?.toLowerCase() ?? ''
+  const frequency = labelled(text, 'premium frequency|payment frequency|frequency|premium mode|mode of payment')?.toLowerCase() ?? (/per (?:year|annum)|yearly|annual/.test(premiumLine) ? 'yearly' : /per month|monthly/.test(premiumLine) ? 'monthly' : /per season|one.?time|single/.test(premiumLine) ? 'single' : undefined)
+  const period = labelled(text, 'period of insurance|policy period|season period|period of cover|policy term')
+  const range = period?.split(/\s+(?:to|till|until)\s+|\s+[-–]\s+/i)
   const result: ExtractedPolicy = {
-    insurerName: labelled(text, 'insurer name|insurer|insurance company|name of (?:the )?insurer'),
+    insurerName: labelled(text, 'insurer name|insurer|insurance company|name of (?:the )?insurer|company name') ?? findInsurer(text),
     policyNumber: labelled(text, String.raw`policy (?:number|no\.?)|certificate (?:number|no\.?)`),
-    policyholderName: labelled(text, String.raw`policy ?holder(?:'s)? name|policy ?holder|name of (?:the )?insured|insured name|member name`),
+    policyholderName: labelled(text, String.raw`policy ?holder(?:'s)? name|policy ?holder|name of (?:the )?(?:insured|life assured)|life assured(?:'s)? name|life assured|insured name|insured person|owner name|farmer name|member name`),
     nomineeName: labelled(text, String.raw`nominee(?:'s)? name|name of (?:the )?nominee|nominee`),
-    startDate: toIsoDate(labelled(text, 'policy start date|start date|commencement date|date of commencement|risk start date|valid from')),
-    expiryDate: toIsoDate(labelled(text, 'policy expiry date|expiry date|end date|valid (?:till|upto|up to|until|to)|date of expiry')),
-    sumInsured: toAmount(labelled(text, 'sum insured|sum assured|cover amount|coverage amount')),
-    premiumAmount: toAmount(labelled(text, 'premium amount|total premium|annual premium|premium')),
+    startDate: toIsoDate(range?.[0] && labelled(text, 'policy start date|start date|commencement date|date of commencement|risk start date|valid from') === undefined ? range[0] : labelled(text, 'policy start date|start date|commencement date|date of commencement|risk start date|valid from')),
+    expiryDate: toIsoDate(range?.[1] && labelled(text, 'policy expiry date|expiry date|end date|valid (?:till|upto|up to|until|to)|date of expiry') === undefined ? range[1] : labelled(text, 'policy expiry date|expiry date|end date|valid (?:till|upto|up to|until|to)|date of expiry')),
+    sumInsured: toAmount(labelled(text, 'sum insured|sum assured|insured declared value|declared value|idv|cover amount|coverage amount')),
+    premiumAmount: toAmount(labelled(text, 'premium amount|total premium|annual premium|farmer premium|premium')),
     premiumFrequency: !frequency
       ? undefined
       : /half/.test(frequency) ? 'HALF_YEARLY'

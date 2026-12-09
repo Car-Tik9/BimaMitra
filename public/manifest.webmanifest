@@ -1,0 +1,10 @@
+{
+  "name": "BimaMitra",
+  "short_name": "BimaMitra",
+  "description": "Insurance and scheme guide for rural families. English and Telugu. Works offline.",
+  "start_url": "/plan",
+  "display": "standalone",
+  "background_color": "#FFF9EE",
+  "theme_color": "#075C43",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

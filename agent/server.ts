@@ -1,0 +1,113 @@
+/**
+ * BimaMitra agent: a small HTTP service that runs on a laptop / Trust server, never on the villager's phone.
+ *
+ * - POST /agent/chat  { message, profile, lang, policies? }
+ *     → facts proposed from the message (LLM + rules, grounded), and if it is a question,
+ *       an explanation written by the model from retrieved context (RAG)
+ * - POST /agent/plan  { profile }           → LifePlan from the shared engine
+ * - POST /agent/policy-ask { question, policyLabel, details, passages } → answer about ONE policy, written only from
+ *     the saved details and retrieved policy passages (cited; says so when it is not there)
+ * - GET  /agent/health                      → whether the local model is reachable
+ *
+ * No dependencies and no database: `node agent/server.ts`. Needs Ollama for the LLM; without it,
+ * /chat still works using the keyword rules.
+ */
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import { buildLifePlan } from '../shared/engine/buildLifePlan.ts'
+import type { Profile } from '../shared/engine/contracts.ts'
+import { extractByRules, mergeFacts, type LlmFact } from '../shared/engine/extract.ts'
+import { isQuestion } from '../shared/engine/questions.ts'
+import { answerQuestion, type Answer, type PolicySummary } from './answer.ts'
+import { extractWithLlm, ollamaReady, warmUp, MODEL } from './ollama.ts'
+import { answerFromPolicy } from './policyAnswer.ts'
+import { buildIndex } from './rag.ts'
+
+const PORT = Number(process.env.AGENT_PORT ?? 4100)
+const MAX_MESSAGE = 1000
+
+function send(res: ServerResponse, status: number, body: unknown) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' })
+  res.end(JSON.stringify(body))
+}
+
+async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
+  let raw = ''
+  for await (const chunk of req) {
+    raw += chunk
+    if (raw.length > 100_000) throw new Error('Request too large')
+  }
+  return raw ? (JSON.parse(raw) as Record<string, unknown>) : {}
+}
+
+function asProfile(value: unknown): Profile {
+  const p = value as Partial<Profile> | undefined
+  return { householdId: String(p?.householdId ?? 'anon'), facts: p?.facts ?? {}, enrolled: Array.isArray(p?.enrolled) ? p.enrolled : [] }
+}
+
+const server = createServer(async (req, res) => {
+  const started = performance.now()
+  try {
+    if (req.method === 'GET' && req.url === '/agent/health') {
+      return send(res, 200, { status: 'ok', model: MODEL, llm: await ollamaReady() })
+    }
+    if (req.method === 'POST' && req.url === '/agent/plan') {
+      const body = await readJson(req)
+      return send(res, 200, buildLifePlan(asProfile(body.profile)))
+    }
+    if (req.method === 'POST' && req.url === '/agent/chat') {
+      const body = await readJson(req)
+      const message = String(body.message ?? '').trim().slice(0, MAX_MESSAGE)
+      if (!message) return send(res, 400, { code: 'empty-message', message: 'Please type or say something.' })
+
+      let llm: LlmFact[] = []
+      let mode: 'llm' | 'rules' = 'llm'
+      try {
+        llm = await extractWithLlm(message)
+      } catch (error) {
+        mode = 'rules' // model down or slow: the rules still give safe facts
+        console.warn(`LLM unavailable, using rules only: ${(error as Error).message}`)
+      }
+      const facts = mode === 'llm' ? mergeFacts(message, llm) : extractByRules(message)
+
+      let answer: Answer | null = null
+      // Telugu is on hold: qwen2.5:3b cannot write readable Telugu (tested 9 Dec). The app shows the
+      // verified Telugu scheme summary instead. Remove the language check once a Telugu option is chosen.
+      const telugu = /[ఀ-౿]/.test(message)
+      if (isQuestion(message) && mode === 'llm' && !telugu) {
+        const lang = 'en' as const
+        const policies = Array.isArray(body.policies) ? (body.policies as PolicySummary[]) : null
+        try {
+          answer = await answerQuestion(message, asProfile(body.profile), policies, lang)
+        } catch (error) {
+          console.warn(`Could not answer: ${(error as Error).message}`)
+        }
+      }
+      const ms = Math.round(performance.now() - started)
+      console.log(`chat ${ms}ms mode=${mode} facts=${facts.map((f) => `${f.field}=${f.value}(${f.from})`).join(',') || 'none'}${answer ? ` answer=${answer.text.length}ch sources=${answer.sources.length}` : ''}`)
+      return send(res, 200, { facts, mode, ms, answer })
+    }
+    if (req.method === 'POST' && req.url === '/agent/policy-ask') {
+      const body = await readJson(req)
+      if (!(await ollamaReady())) return send(res, 503, { code: 'model-unavailable', message: 'The local model is not running.' })
+      try {
+        const answer = await answerFromPolicy(body)
+        console.log(`policy-ask ${Math.round(performance.now() - started)}ms answer=${answer.text.length}ch sources=${answer.sources.length}`)
+        return send(res, 200, answer)
+      } catch (error) {
+        console.warn(`Could not answer a policy question: ${(error as Error).message}`)
+        return send(res, 502, { code: 'answer-failed', message: (error as Error).message })
+      }
+    }
+    send(res, 404, { code: 'not-found' })
+  } catch (error) {
+    send(res, 400, { code: 'bad-request', message: (error as Error).message })
+  }
+})
+
+server.listen(PORT, () => {
+  console.log(`BimaMitra agent on http://localhost:${PORT} (model ${MODEL})`)
+  void warmUp()
+  void buildIndex()
+    .then((i) => console.log(`Knowledge index ready: ${i.passages.length} passages`))
+    .catch((e: Error) => console.warn(`Knowledge index not built yet (${e.message}); answers need Ollama with bge-m3`))
+})

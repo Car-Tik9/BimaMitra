@@ -1,0 +1,285 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { BookOpen, Check, LoaderCircle, Send, Sparkles, Volume2, X } from 'lucide-react'
+import { applyFields, buildLifePlan } from '@engine/index.ts'
+import type { AnswerOption, Facts, Lang, LifePlan, Profile, Text } from '@engine/contracts.ts'
+import { factsToPatch, type ExtractedFact } from '@engine/extract.ts'
+import { composeReply, greeting } from '@engine/reply.ts'
+import { askAgent, type AgentAnswer, type AgentReply, type PolicySummary } from '@/agent/agentClient'
+import { cn } from '@/lib/cn'
+
+type Message =
+  | { id: number; role: 'user'; text: string }
+  | { id: number; role: 'bot'; text: Text; options?: AnswerOption[] }
+  | { id: number; role: 'confirm'; facts: ExtractedFact[]; mode: AgentReply['mode']; done: boolean }
+  | { id: number; role: 'answer'; answer: AgentAnswer; options?: AnswerOption[] }
+
+const COPY = {
+  placeholder: { en: 'Tell me about your family, or ask "explain PMFBY"', te: 'ఇక్కడ రాయండి, ఉదా. "నాకు 3 ఆవులు, 2 ఎకరాలు ఉన్నాయి"' },
+  send: { en: 'Send', te: 'పంపండి' },
+  understood: { en: 'Did I understand correctly? Untick anything wrong.', te: 'సరిగ్గా అర్థం చేసుకున్నానా? తప్పు ఉంటే టిక్ తీసేయండి.' },
+  confirm: { en: 'Yes, use these', te: 'అవును, వాడండి' },
+  nothing: {
+    en: "I couldn't find family details in that. You can also tap an answer below.",
+    te: 'అందులో కుటుంబ వివరాలు కనిపించలేదు. కింద ఉన్న సమాధానాన్ని కూడా నొక్కవచ్చు.',
+  },
+  thinking: { en: 'Reading…', te: 'చదువుతున్నాను…' },
+  answerKind: {
+    model: { en: 'Explained by the local AI, using only verified scheme information', te: 'ధృవీకరించిన పథక సమాచారంతో మాత్రమే స్థానిక AI వివరించింది' },
+    summary: { en: 'Short summary from verified scheme information', te: 'ధృవీకరించిన పథక సమాచారం నుండి సంక్షిప్త వివరణ' },
+  },
+  sources: { en: 'Sources', te: 'ఆధారాలు' },
+  listen: { en: 'Listen', te: 'వినండి' },
+  mode: {
+    llm: { en: 'Read by the local AI model', te: 'స్థానిక AI మోడల్ చదివింది' },
+    rules: { en: 'AI model busy: read by keyword rules', te: 'AI బిజీగా ఉంది: కీవర్డ్ నియమాలతో చదివాం' },
+    offline: { en: 'Offline: read on this phone', te: 'ఇంటర్నెట్ లేదు: ఈ ఫోన్‌లోనే చదివాం' },
+  },
+}
+
+function speak(text: string, lang: Lang) {
+  if (!window.speechSynthesis) return
+  window.speechSynthesis.cancel()
+  const u = new SpeechSynthesisUtterance(text)
+  u.lang = lang === 'te' ? 'te-IN' : 'en-IN'
+  window.speechSynthesis.speak(u)
+}
+
+type Props = {
+  profile: Profile
+  plan: LifePlan
+  lang: Lang
+  onProfile: (profile: Profile) => void
+  /** Saved policies of a signed-in family, so questions about them can be answered. */
+  policies: PolicySummary[] | null
+}
+
+export function ChatPanel({ profile, plan, lang, onProfile, policies }: Props) {
+  const t = (x: Text) => x[lang]
+  const nextId = useRef(1)
+  const id = () => nextId.current++
+  const [messages, setMessages] = useState<Message[]>(() => [
+    { id: 0, role: 'bot', text: greeting(plan), options: plan.nextQuestion?.options },
+  ])
+  const [input, setInput] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [unticked, setUnticked] = useState<Set<string>>(new Set())
+  const endRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [messages, busy])
+
+  /** Applies facts, then answers with what changed and the next question. */
+  function apply(patch: Partial<Facts>) {
+    const next = applyFields(profile, patch, 'CHAT')
+    const after = buildLifePlan(next)
+    onProfile(next)
+    setMessages((m) => [...m, { id: id(), role: 'bot', text: composeReply(plan, after), options: after.nextQuestion?.options }])
+  }
+
+  function tapOption(option: AnswerOption) {
+    setMessages((m) => [...m, { id: id(), role: 'user', text: t(option.label) }])
+    apply(option.patch)
+  }
+
+  async function send(event: FormEvent) {
+    event.preventDefault()
+    const text = input.trim()
+    if (!text || busy) return
+    setInput('')
+    setMessages((m) => [...m, { id: id(), role: 'user', text }])
+    setBusy(true)
+    const result = await askAgent(text, profile, lang, policies)
+    setBusy(false)
+    const next: Message[] = []
+    if (result.answer) {
+      // Keep the plan's next question under a pure question, so the conversation goes on.
+      next.push({ id: id(), role: 'answer', answer: result.answer, options: result.facts.length ? undefined : plan.nextQuestion?.options })
+    }
+    if (result.facts.length) {
+      setUnticked(new Set())
+      next.push({ id: id(), role: 'confirm', facts: result.facts, mode: result.mode, done: false })
+    }
+    if (!next.length) next.push({ id: id(), role: 'bot', text: COPY.nothing, options: plan.nextQuestion?.options })
+    setMessages((m) => [...m, ...next])
+  }
+
+  function confirm(messageId: number, facts: ExtractedFact[]) {
+    const patch = factsToPatch(facts.filter((f) => !unticked.has(f.field)), profile.facts)
+    setMessages((m) => m.map((msg) => (msg.id === messageId && msg.role === 'confirm' ? { ...msg, done: true } : msg)))
+    if (Object.keys(patch).length) apply(patch)
+  }
+
+  /** Only the latest bot or answer bubble shows tappable answers. */
+  const lastBot = [...messages].reverse().find((m) => m.role === 'bot' || m.role === 'answer')
+
+  return (
+    <section className="flex flex-col overflow-hidden rounded-card border-2 border-saffron/50 bg-white shadow-soft">
+      <div className="flex max-h-[28rem] min-h-[14rem] flex-col gap-3 overflow-y-auto p-4" aria-live="polite">
+        {messages.map((msg) => {
+          if (msg.role === 'user') {
+            return (
+              <p key={msg.id} className="max-w-[85%] self-end rounded-2xl rounded-br-md bg-forest px-4 py-2.5 text-base text-white">
+                {msg.text}
+              </p>
+            )
+          }
+          if (msg.role === 'bot') {
+            return (
+              <div key={msg.id} className="flex max-w-[92%] flex-col gap-2 self-start">
+                <div className="flex items-start gap-2 rounded-2xl rounded-bl-md bg-ivory px-4 py-2.5">
+                  <p className="min-w-0 flex-1 text-base text-ink">{t(msg.text)}</p>
+                  <button
+                    type="button"
+                    onClick={() => speak(t(msg.text), lang)}
+                    aria-label={t(COPY.listen)}
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-forest hover:bg-white"
+                  >
+                    <Volume2 className="h-4 w-4" aria-hidden />
+                  </button>
+                </div>
+                {msg === lastBot && msg.options?.length ? (
+                  <div className="flex flex-wrap gap-2">
+                    {msg.options.map((option) => (
+                      <button
+                        key={t(option.label)}
+                        type="button"
+                        onClick={() => tapOption(option)}
+                        className="min-h-11 rounded-full border-2 border-line bg-white px-4 py-1.5 text-base font-semibold text-ink hover:border-forest"
+                      >
+                        {t(option.label)}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            )
+          }
+          if (msg.role === 'answer') {
+            const Icon = msg.answer.kind === 'model' ? Sparkles : BookOpen
+            return (
+              <div key={msg.id} className="flex max-w-[92%] flex-col gap-2 self-start">
+                <div className="flex flex-col gap-2 rounded-2xl rounded-bl-md bg-ivory px-4 py-3">
+                  <div className="flex items-start gap-2">
+                    <p className="min-w-0 flex-1 text-base whitespace-pre-line text-ink">{msg.answer.text}</p>
+                    <button
+                      type="button"
+                      onClick={() => speak(msg.answer.text, /[ఀ-౿]/.test(msg.answer.text) ? 'te' : 'en')}
+                      aria-label={t(COPY.listen)}
+                      className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-forest hover:bg-white"
+                    >
+                      <Volume2 className="h-4 w-4" aria-hidden />
+                    </button>
+                  </div>
+                  {msg.answer.sources.length ? (
+                    <div className="flex flex-col gap-1 border-t border-line pt-2 text-sm">
+                      <span className="font-semibold text-muted">{t(COPY.sources)}</span>
+                      {msg.answer.sources.map((s) => (
+                        <a key={s.n} href={s.url} target="_blank" rel="noreferrer" className="text-forest underline">
+                          [{s.n}] {s.title}: {s.section}
+                        </a>
+                      ))}
+                    </div>
+                  ) : null}
+                  <p className="flex items-center gap-1.5 text-xs text-muted">
+                    <Icon className="h-3.5 w-3.5" aria-hidden />
+                    {t(COPY.answerKind[msg.answer.kind])}
+                  </p>
+                </div>
+                {msg === lastBot && msg.options?.length ? (
+                  <div className="flex flex-wrap gap-2">
+                    {msg.options.map((option) => (
+                      <button
+                        key={t(option.label)}
+                        type="button"
+                        onClick={() => tapOption(option)}
+                        className="min-h-11 rounded-full border-2 border-line bg-white px-4 py-1.5 text-base font-semibold text-ink hover:border-forest"
+                      >
+                        {t(option.label)}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            )
+          }
+          return (
+            <div key={msg.id} className="flex max-w-[92%] flex-col gap-2 self-start rounded-2xl border border-line p-3">
+              <p className="text-base font-semibold text-ink">{t(COPY.understood)}</p>
+              <ul className="flex flex-col gap-1.5">
+                {msg.facts.map((fact) => {
+                  const on = !unticked.has(fact.field)
+                  return (
+                    <li key={fact.field}>
+                      <button
+                        type="button"
+                        disabled={msg.done}
+                        aria-pressed={on}
+                        onClick={() =>
+                          setUnticked((s) => {
+                            const n = new Set(s)
+                            if (n.has(fact.field)) n.delete(fact.field)
+                            else n.add(fact.field)
+                            return n
+                          })
+                        }
+                        className={cn(
+                          'flex w-full items-center gap-2.5 rounded-control border px-3 py-2 text-left text-base',
+                          on ? 'border-leaf/50 bg-leaf/10' : 'border-line bg-white text-muted line-through',
+                        )}
+                      >
+                        {on ? <Check className="h-4 w-4 shrink-0 text-forest" aria-hidden /> : <X className="h-4 w-4 shrink-0" aria-hidden />}
+                        <span className="min-w-0">
+                          <span className="block font-semibold">{fact.add ? (lang === "te" ? "అదనంగా " : "Add ") : ""}{t(fact.label)}</span>
+                          <span className="block text-sm text-muted">“{fact.quote}”</span>
+                        </span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+              <p className="text-xs text-muted">{t(COPY.mode[msg.mode])}</p>
+              {!msg.done ? (
+                <button
+                  type="button"
+                  onClick={() => confirm(msg.id, msg.facts)}
+                  className="min-h-11 rounded-control bg-forest px-4 text-base font-bold text-white"
+                >
+                  {t(COPY.confirm)}
+                </button>
+              ) : null}
+            </div>
+          )
+        })}
+        {busy ? (
+          <p className="flex items-center gap-2 self-start text-base text-muted">
+            <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />
+            {t(COPY.thinking)}
+          </p>
+        ) : null}
+        <div ref={endRef} />
+      </div>
+      <form onSubmit={send} className="flex gap-2 border-t border-line p-3">
+        <label htmlFor="chat-input" className="sr-only">
+          {t(COPY.placeholder)}
+        </label>
+        <input
+          id="chat-input"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder={t(COPY.placeholder)}
+          maxLength={500}
+          className="min-h-12 min-w-0 flex-1 rounded-control border border-line bg-ivory px-3 text-base text-ink"
+        />
+        <button
+          type="submit"
+          disabled={busy || !input.trim()}
+          aria-label={t(COPY.send)}
+          className="grid min-h-12 w-12 shrink-0 place-items-center rounded-control bg-forest text-white disabled:opacity-50"
+        >
+          <Send className="h-5 w-5" aria-hidden />
+        </button>
+      </form>
+    </section>
+  )
+}
