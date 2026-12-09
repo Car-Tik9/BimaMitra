@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthProvider'
+import { ChatLauncher } from '@/components/ChatLauncher'
 import { Footer } from '@/components/Footer'
 import { Header } from '@/components/Header'
 import { AppSidebar } from '@/components/layout/AppSidebar'
@@ -41,6 +42,7 @@ export function AppShell() {
           <Footer />
         </div>
       </div>
+      <ChatLauncher />
     </div>
   )
 }

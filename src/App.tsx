@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from '
 import { AuthProvider } from '@/auth/AuthProvider'
 import { AppShell } from '@/components/AppShell'
 import { LanguageProvider } from '@/i18n/LanguageProvider'
+import { AssistantPage } from '@/pages/individual/AssistantPage'
 import { CoverageDetailsPage } from '@/pages/individual/CoverageDetailsPage'
 import { ClaimsListPage } from '@/pages/individual/ClaimsListPage'
 import { IndividualHomePage } from '@/pages/individual/IndividualDashboardPage'
@@ -65,6 +66,7 @@ export default function App() {
                 <Route path="individual/policies/new" element={<PolicyEntryPage />} />
                 <Route path="individual/policies/:id/edit" element={<PolicyEditPage />} />
                 <Route path="individual/policies/:id" element={<PolicyDetailPage />} />
+                <Route path="individual/assistant" element={<AssistantPage />} />
                 <Route path="individual/claims" element={<ClaimsListPage />} />
                 <Route path="individual/claims/new" element={<IndividualClaimPreparationPage />} />
                 <Route path="individual/claims/:id" element={<IndividualClaimPreparationPage />} />
