@@ -6,6 +6,10 @@ import { embed } from './embeddings'
 import { buildPolicyChunks, chunkDocument, rank, type Chunk, type Match } from './rag'
 import { readDocumentText } from './readDocument'
 
+/** Long policies: read up to 40 pages of a text PDF, and keep the index small enough to build in seconds. */
+const SEARCH_PAGES = 40
+const MAX_DOCUMENT_CHUNKS = 700
+
 type Index = { chunks: Chunk[]; vectors: number[][] }
 const indexes = new Map<string, Promise<Index>>()
 
@@ -18,7 +22,9 @@ async function buildIndex(policy: PolicyDocument, scheme: Scheme | null): Promis
         const file = new File([blob.value], policy.originalFilename ?? 'policy', {
           type: policy.mimeType ?? blob.value.type,
         })
-        chunks.push(...chunkDocument(await readDocumentText(file), 'Your policy document'))
+        chunks.push(
+          ...chunkDocument(await readDocumentText(file, SEARCH_PAGES), 'Your policy document').slice(0, MAX_DOCUMENT_CHUNKS),
+        )
       }
     } catch {
       // Search still works on saved details and scheme guidance.
