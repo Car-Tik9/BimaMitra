@@ -1,5 +1,6 @@
 /** Local LLM through Ollama. Only used to propose facts; shared/engine/extract.ts decides what is kept. */
 import type { LlmFact } from '../shared/engine/extract.ts'
+import { parseFacts } from './parse.ts'
 
 const OLLAMA = process.env.OLLAMA_URL ?? 'http://localhost:11434'
 /** qwen2.5:3b made 0 wrong facts in testing (1.5B flipped Telugu negatives). Override with AGENT_MODEL. */
@@ -19,7 +20,8 @@ const SCHEMA = {
         type: 'object',
         properties: {
           field: { enum: FIELDS },
-          value: { type: ['string', 'number', 'boolean'] },
+          // anyOf (not a type list) so the format is enforced and value always comes before quote.
+          value: { anyOf: [{ type: 'string' }, { type: 'number' }, { type: 'boolean' }] },
           quote: { type: 'string' },
         },
         required: ['field', 'value', 'quote'],
@@ -74,8 +76,9 @@ export async function extractWithLlm(message: string): Promise<LlmFact[]> {
     TIMEOUT_MS,
   )
   const content = (data.message as { content?: string } | undefined)?.content ?? '{}'
-  const parsed = JSON.parse(content) as { facts?: LlmFact[] }
-  return Array.isArray(parsed.facts) ? parsed.facts : []
+  const { facts, complete } = parseFacts(content)
+  if (!complete) console.warn(`Model answer was cut off (${data.eval_count} tokens); kept ${facts.length} complete fact(s)`)
+  return facts
 }
 
 export async function ollamaReady(): Promise<boolean> {

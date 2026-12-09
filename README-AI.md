@@ -64,7 +64,7 @@ Points to say: the AI never decides eligibility; every fact is confirmed by the 
 
 ```bash
 npm run dev                   # development server (no offline support)
-npm run test:engine           # engine + extraction tests (32)
+npm run test:engine           # engine, extraction and agent tests (36)
 node shared/engine/demo.ts    # terminal demo of the engine (add "te" for Telugu)
 ```
 
@@ -107,6 +107,17 @@ GET  /agent/health                                        →  { model, llm: tru
 | Engine speed | Typical <5 ms, empty profile ~150 ms |
 | App bundle on first load | 126 KB compressed (was 152 KB). OCR and AI-search libraries load only when used |
 
+## Model comparison (9 Dec, 14 test sentences, en + te)
+
+| | Pen-drive `Qwen2.5-3B` pure Q4_0 | **Official `qwen2.5:3b`** (Q4_K_M) |
+|---|---|---|
+| Model alone: right / wrong facts | 18/24 · 14 wrong | **20/24 · 4 wrong** |
+| Final (model + guards + rules) | 20/24 · 3 wrong | **22/24 · 2 wrong** |
+| Runaway answers (model never closes a quote) | 1 of 14 | **0 of 14** |
+| Average time | 2.3 s | **1.9 s** |
+
+The agent now uses the official build by default (`npm run agent`). Known misses: "pink card" without the word "ration", and Telugu number words ("యాభై").
+
 ## Status
 
 | Area | Status | Notes |
@@ -140,7 +151,8 @@ The app says "you can apply / you are likely covered", never "approved". Sources
 
 | Commit | What changed |
 |---|---|
-| *(this commit)* | "We also have 2 goats" adds to the known animal count (English and Telugu); 32 tests |
+| *(this commit)* | Cut-off model answers keep their complete facts (`agent/parse.ts`); default model is the official `qwen2.5:3b` (see model comparison); 36 tests |
+| `a0f7fe8` | "We also have 2 goats" adds to the known animal count (English and Telugu); 32 tests |
 | `f4a4431` | Saved policies count as existing cover (`shared/engine/existingCover.ts`); risks use real cover, new accident-cover risk; 31 tests |
 | `646603b` | Scheme rules checked against official sources; age 70 handled exactly (PMSBY to 70, PM-JAY from 70); "what to confirm" note on every scheme card; 29 tests |
 | `2b382f7` | Chat agent (`agent/`), grounded fact extraction (en/te), chat with confirmations on `/plan`, offline support, lazy-loaded pages, demo script |
