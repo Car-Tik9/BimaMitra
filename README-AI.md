@@ -159,7 +159,8 @@ The app says "you can apply / you are likely covered", never "approved". Sources
 
 | Commit | What changed |
 |---|---|
-| *(this commit)* | Neon scheme & NGO directory (105 entries, read-only) added to the agent's search; re-checked every 10 min, rebuilt when it changes. Questions about our 8 schemes use verified facts only. Startup ~2 min while embedding |
+| `a156915` · `774fa85` | Merged `main`: Pawan's directory (448 entries: 64 schemes + 384 NGOs, `server/data/support-directory.json`, 3 migrations) and Karthik's NGO recommendations on the claim screen (`/api/v1/ngos`, `NgoRecommendationsPanel`). `server/.env` removed from tracking on this branch (still tracked on `main`). Checks: 36 engine + 18 frontend + 3 data tests, both type checks, build |
+| `1f7f7f5` | Neon scheme & NGO directory (105 entries, read-only) added to the agent's search; re-checked every 10 min, rebuilt when it changes. Questions about our 8 schemes use verified facts only. Startup ~2 min while embedding |
 | `aed0c65` | Merged Chandan's `feature/ai-policy-assist`: corner chat button on family pages and `/family/assistant` (no-insurance scheme finder, 6 health/protection schemes in `src/schemes/governmentSchemes.ts`). All checks pass (36 engine + 18 frontend tests, build) |
 | `2bccd85` | Scheme Q&A with RAG: Qwen explains schemes in its own words from retrieved, verified context (`agent/knowledge.ts`, `agent/rag.ts` with bge-m3, `agent/answer.ts`); answers shown in chat with sources; Telugu on hold (verified Telugu summary shown instead) |
 | `41341f1` | Cut-off model answers keep their complete facts (`agent/parse.ts`); default model is the official `qwen2.5:3b` (see model comparison); 36 tests |
