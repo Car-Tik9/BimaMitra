@@ -6,7 +6,7 @@ import { defineConfig } from 'vite'
 const proxy = {
   '/api': { target: 'http://localhost:4000', changeOrigin: true },
   // AI agent (agent/server.ts): runs on a laptop / Trust server, never on the phone.
-  '/agent': { target: 'http://localhost:4100', changeOrigin: true },
+  '/agent': { target: process.env.AGENT_URL ?? 'http://localhost:4100', changeOrigin: true },
 }
 
 export default defineConfig({

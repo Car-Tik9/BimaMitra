@@ -1,7 +1,9 @@
 /**
  * BimaMitra agent: a small HTTP service that runs on a laptop / Trust server, never on the villager's phone.
  *
- * - POST /agent/chat  { message, profile }  → facts proposed from the message (LLM + rules, grounded)
+ * - POST /agent/chat  { message, profile, lang, policies? }
+ *     → facts proposed from the message (LLM + rules, grounded), and if it is a question,
+ *       an explanation written by the model from retrieved context (RAG)
  * - POST /agent/plan  { profile }           → LifePlan from the shared engine
  * - GET  /agent/health                      → whether the local model is reachable
  *
@@ -12,7 +14,10 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { buildLifePlan } from '../shared/engine/buildLifePlan.ts'
 import type { Profile } from '../shared/engine/contracts.ts'
 import { extractByRules, mergeFacts, type LlmFact } from '../shared/engine/extract.ts'
+import { isQuestion } from '../shared/engine/questions.ts'
+import { answerQuestion, type Answer, type PolicySummary } from './answer.ts'
 import { extractWithLlm, ollamaReady, warmUp, MODEL } from './ollama.ts'
+import { buildIndex } from './rag.ts'
 
 const PORT = Number(process.env.AGENT_PORT ?? 4100)
 const MAX_MESSAGE = 1000
@@ -60,9 +65,23 @@ const server = createServer(async (req, res) => {
         console.warn(`LLM unavailable, using rules only: ${(error as Error).message}`)
       }
       const facts = mode === 'llm' ? mergeFacts(message, llm) : extractByRules(message)
+
+      let answer: Answer | null = null
+      // Telugu is on hold: qwen2.5:3b cannot write readable Telugu (tested 9 Dec). The app shows the
+      // verified Telugu scheme summary instead. Remove the language check once a Telugu option is chosen.
+      const telugu = /[ఀ-౿]/.test(message)
+      if (isQuestion(message) && mode === 'llm' && !telugu) {
+        const lang = 'en' as const
+        const policies = Array.isArray(body.policies) ? (body.policies as PolicySummary[]) : null
+        try {
+          answer = await answerQuestion(message, asProfile(body.profile), policies, lang)
+        } catch (error) {
+          console.warn(`Could not answer: ${(error as Error).message}`)
+        }
+      }
       const ms = Math.round(performance.now() - started)
-      console.log(`chat ${ms}ms mode=${mode} facts=${facts.map((f) => `${f.field}=${f.value}(${f.from})`).join(',') || 'none'}`)
-      return send(res, 200, { facts, mode, ms })
+      console.log(`chat ${ms}ms mode=${mode} facts=${facts.map((f) => `${f.field}=${f.value}(${f.from})`).join(',') || 'none'}${answer ? ` answer=${answer.text.length}ch sources=${answer.sources.length}` : ''}`)
+      return send(res, 200, { facts, mode, ms, answer })
     }
     send(res, 404, { code: 'not-found' })
   } catch (error) {
@@ -73,4 +92,7 @@ const server = createServer(async (req, res) => {
 server.listen(PORT, () => {
   console.log(`BimaMitra agent on http://localhost:${PORT} (model ${MODEL})`)
   void warmUp()
+  void buildIndex()
+    .then((i) => console.log(`Knowledge index ready: ${i.passages.length} passages`))
+    .catch((e: Error) => console.warn(`Knowledge index not built yet (${e.message}); answers need Ollama with bge-m3`))
 })

@@ -36,7 +36,8 @@ You need Node 24+ and, for the AI model, [Ollama](https://ollama.com).
 
 ```bash
 npm install
-ollama pull qwen2.5:3b        # once, ~1.9 GB (or import the GGUF from the model drive, see below)
+ollama pull qwen2.5:3b        # once, ~1.9 GB: reads facts and writes explanations
+ollama pull bge-m3            # once, ~1.2 GB: multilingual search for scheme Q&A (RAG)
 ollama serve                  # if it isn't already running
 
 npm run agent                 # terminal 1: AI agent on :4100
@@ -81,6 +82,8 @@ node shared/engine/demo.ts    # terminal demo of the engine (add "te" for Telugu
 | `shared/engine/existingCover.ts` | Saved policies → schemes already held + kinds of cover |
 | `shared/engine/reply.ts` | The bot's reply, built from what changed in the plan |
 | `agent/server.ts` · `agent/ollama.ts` | Agent service: `/agent/chat`, `/agent/plan`, `/agent/health`; Ollama client |
+| `agent/knowledge.ts` · `agent/rag.ts` · `agent/answer.ts` | Scheme Q&A: verified knowledge (59 passages), bge-m3 retrieval, context-only answers by Qwen |
+| `shared/engine/questions.ts` | Is it a question, which scheme; offline summary on the phone |
 | `src/pages/plan/LifePlanPage.tsx` · `src/components/plan/ChatPanel.tsx` | The `/plan` screen and chat |
 | `public/sw.js` · `public/manifest.webmanifest` | Offline support and install-to-home-screen |
 
@@ -89,7 +92,7 @@ node shared/engine/demo.ts    # terminal demo of the engine (add "te" for Telugu
 ## Agent API (for Vrinda's service or any client)
 
 ```
-POST /agent/chat  { "message": "...", "profile": {...} }  →  { facts: [{field, value, quote, from, label}], mode, ms }
+POST /agent/chat  { "message": "...", "profile": {...}, "lang": "en", "policies": [...] }  →  { facts: [...], mode, ms, answer: { text, sources } | null }
 POST /agent/plan  { "profile": {...} }                    →  LifePlan
 GET  /agent/health                                        →  { model, llm: true|false }
 ```
@@ -130,7 +133,7 @@ The agent now uses the official build by default (`npm run agent`). Known misses
 | Scheme rules verified | ✅ Done (9 Dec) | All 8 checked against official sources; each card shows what the family must still confirm |
 | Saved policies → existing cover | ✅ Done | Signed-in families: confirmed, unexpired policies mark schemes "Already have it" and remove matching risks. Tested with unit tests; needs the team's DB server for a live check |
 | Probabilities | 🟡 Estimates | Expert guesses; to be checked with Trust staff |
-| Scheme Q&A with RAG citations | ⬜ Next | Vrinda; reuse `src/ai/rag.ts` |
+| Scheme Q&A with RAG | 🟡 English done | "explain PMFBY", "what is a waiting period?", "I have 3 cows, what is livestock insurance?" answered by Qwen from verified context, with sources. **Telugu on hold**: qwen2.5:3b writes unreadable Telugu, so Telugu questions get the verified Telugu summary. **Known bug:** "when does my insurance expire" while not signed in can make up a date |
 
 **How the scheme rules were checked (9 Dec 2026)**
 
@@ -151,7 +154,8 @@ The app says "you can apply / you are likely covered", never "approved". Sources
 
 | Commit | What changed |
 |---|---|
-| *(this commit)* | Cut-off model answers keep their complete facts (`agent/parse.ts`); default model is the official `qwen2.5:3b` (see model comparison); 36 tests |
+| *(this commit)* | Scheme Q&A with RAG: Qwen explains schemes in its own words from retrieved, verified context (`agent/knowledge.ts`, `agent/rag.ts` with bge-m3, `agent/answer.ts`); answers shown in chat with sources; Telugu on hold (verified Telugu summary shown instead) |
+| `41341f1` | Cut-off model answers keep their complete facts (`agent/parse.ts`); default model is the official `qwen2.5:3b` (see model comparison); 36 tests |
 | `a0f7fe8` | "We also have 2 goats" adds to the known animal count (English and Telugu); 32 tests |
 | `f4a4431` | Saved policies count as existing cover (`shared/engine/existingCover.ts`); risks use real cover, new accident-cover risk; 31 tests |
 | `646603b` | Scheme rules checked against official sources; age 70 handled exactly (PMSBY to 70, PM-JAY from 70); "what to confirm" note on every scheme card; 29 tests |
