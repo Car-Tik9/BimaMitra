@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ExternalLink, MessageCircle, Phone, RotateCcw, Send } from 'lucide-react'
 import { FAQ_SUGGESTIONS, keywordAnswer, unknownAnswer } from '@/ai/policyFaq'
-import { describePolicy, pickPolicies, policyLabel } from '@/ai/policyChat'
+import { describePolicy, namedPolicies, pickPolicies, policyLabel } from '@/ai/policyChat'
 import { searchPolicy } from '@/ai/policySearch'
 import { askPolicyModel, type PolicyModelAnswer } from '@/agent/policyAskClient'
 import type { Match } from '@/ai/rag'
@@ -134,6 +134,13 @@ function Assistant() {
   const [policyMode, setPolicyMode] = useState(false)
   const [noPolicies, setNoPolicies] = useState(false)
   const [busy, setBusy] = useState(false)
+  /** Which one policy the questions are about, or null until the family picks. Answers never cover several policies at once. */
+  const [focus, setFocus] = useState<string | null>(null)
+  /** The policies offered as choices (all of them, or just the ones a question named). */
+  const [options, setOptions] = useState<PolicyDocument[] | null>(null)
+  const [choosing, setChoosing] = useState(false)
+  /** A question that is waiting for the family to say which policy it is about. */
+  const [pending, setPending] = useState<string | null>(null)
   const policies = useRef<PolicyDocument[]>([])
   const schemes = useRef(new Map<InsuranceType, Scheme | null>())
 
@@ -142,6 +149,10 @@ function Assistant() {
   function greet() {
     setStep(null)
     setPolicyMode(false)
+    setFocus(null)
+    setChoosing(false)
+    setPending(null)
+    setOptions(null)
     setAnswers({})
     setMessages([
       say(
@@ -230,13 +241,16 @@ function Assistant() {
           list.length === 1
             ? t('You have 1 policy. Here it is in simple words. Ask me anything about it.', 'మీకు 1 పాలసీ ఉంది. సులభంగా ఇక్కడ ఉంది. దాని గురించి ఏదైనా అడగండి.')
             : t(
-                `You have ${list.length} policies. Here they are in simple words. Ask me anything about them, and name one (for example "my health policy") to ask about just that one.`,
-                `మీకు ${list.length} పాలసీలు ఉన్నాయి. సులభంగా ఇక్కడ ఉన్నాయి. వాటి గురించి ఏదైనా అడగండి. ఒక్క పాలసీ గురించే అడగాలంటే దాని పేరు చెప్పండి (ఉదా. "నా ఆరోగ్య పాలసీ").`,
+                `You have ${list.length} policies. Here they are in simple words. Please choose the one policy you want to ask about.`,
+                `మీకు ${list.length} పాలసీలు ఉన్నాయి. సులభంగా ఇక్కడ ఉన్నాయి. మీరు అడగాలనుకుంటున్న ఒక్క పాలసీని ఎంచుకోండి.`,
               ),
         ),
         { id: nextId.current++, from: 'bot', policies: list },
       )
       setPolicyMode(true)
+      setPending(null)
+      setFocus(list.length === 1 ? list[0].id : null)
+      setChoosing(list.length > 1)
     }
     setMessages((m) => [...m, ...added])
   }
@@ -249,21 +263,53 @@ function Assistant() {
     return value
   }
 
-  async function askPolicies(text: string) {
-    setMessages((m) => [...m, say('user', text)])
+  /** The family picked which policy their questions are about (or 'all'). A waiting question is answered now. */
+  function choosePolicy(choice: PolicyDocument) {
+    const label = policyLabel(choice, lang)
+    setFocus(choice.id)
+    setChoosing(false)
+    setOptions(null)
+    const waiting = pending
+    setPending(null)
+    setMessages((m) => [
+      ...m,
+      say('user', label),
+      ...(waiting ? [] : [say('bot', t(`Okay. I will answer about: ${label}. What would you like to know?`, `సరే. ఈ పాలసీ గురించి సమాధానం ఇస్తాను: ${label}. మీరు ఏం తెలుసుకోవాలి?`))]),
+    ])
+    if (waiting) void askPolicies(waiting, { echo: false, only: [choice] })
+  }
+
+  async function askPolicies(text: string, options: { echo?: boolean; only?: PolicyDocument[] } = {}) {
+    if (options.echo !== false) setMessages((m) => [...m, say('user', text)])
     if (DECISION.test(text)) {
       setMessages((m) => [...m, say('bot', t('Only the insurer can decide a claim. I can help you get your papers ready.', 'క్లెయిమ్‌పై నిర్ణయం బీమా కంపెనీదే. మీ పత్రాలు సిద్ధం చేసుకోవడంలో సహాయం చేయగలను.'))])
       return
     }
-    if (SUMMARY.test(text) && !SPECIFIC_TOPIC.test(text)) {
-      const list = policies.current.length ? policies.current : ((await loadConfirmedPolicies()) ?? [])
+    const list = policies.current.length ? policies.current : ((await loadConfirmedPolicies()) ?? [])
+    // A plain "show my policies" only lists them. Every real answer is about exactly one policy.
+    if (!options.only && SUMMARY.test(text) && !SPECIFIC_TOPIC.test(text)) {
       setMessages((m) => [...m, { id: nextId.current++, from: 'bot', policies: pickPolicies(text, list) }])
       return
     }
+    let targets: PolicyDocument[]
+    if (options.only) targets = options.only
+    else if (list.length > 1) {
+      const named = namedPolicies(text, list)
+      if (named.length === 1) targets = named
+      else if (named.length === 0 && focus && list.some((policy) => policy.id === focus)) targets = list.filter((policy) => policy.id === focus)
+      else {
+        // No policy named, or the question fits several: ask which single policy, then answer.
+        setPending(text)
+        setOptions(named.length > 1 ? named : list)
+        setMessages((m) => [
+          ...m,
+          say('bot', t('Which one policy is your question about? Please choose below. I answer about one policy at a time.', 'మీ ప్రశ్న ఏ ఒక్క పాలసీ గురించి? దయచేసి కింద ఎంచుకోండి. నేను ఒకసారి ఒక పాలసీ గురించే సమాధానం ఇస్తాను.')),
+        ])
+        return
+      }
+    } else targets = list
     setBusy(true)
     try {
-      const list = policies.current.length ? policies.current : ((await loadConfirmedPolicies()) ?? [])
-      const targets = pickPolicies(text, list)
       const answers = await Promise.all(
         targets.map(async (policy): Promise<PolicyAnswer> => {
           const scheme = await schemeFor(policy.insuranceType)
@@ -380,7 +426,7 @@ function Assistant() {
         <div className="mt-3 flex items-center justify-between gap-3">
           <h1 className="flex items-center gap-2 text-2xl font-bold text-ink sm:text-3xl">
             <MessageCircle className="h-7 w-7 text-forest" aria-hidden />
-            {t('Ask Bima Mitra', 'బీమా మిత్రను అడగండి')}
+            {t('Ask AI', 'Ask AI')}
           </h1>
           <button
             type="button"
@@ -461,7 +507,17 @@ function Assistant() {
             </div>
           ) : null}
 
-          {idle && policyMode && !busy ? (
+          {idle && policyMode && !busy && (choosing || pending) && policies.current.length > 1 ? (
+            <div className="flex flex-wrap gap-2" role="group" aria-label={t('Which policy?', 'ఏ పాలసీ?')}>
+              {(options ?? policies.current).map((policy) => (
+                <Choice key={policy.id} onClick={() => choosePolicy(policy)}>
+                  {policyLabel(policy, lang)}
+                </Choice>
+              ))}
+            </div>
+          ) : null}
+
+          {idle && policyMode && !busy && !pending && !choosing ? (
             <div className="flex flex-wrap gap-2" role="group" aria-label={t('Ask about your policies', 'మీ పాలసీల గురించి అడగండి')}>
               {FAQ_SUGGESTIONS[lang].map((item) => (
                 <Choice key={item} onClick={() => void askPolicies(item)}>
@@ -483,6 +539,29 @@ function Assistant() {
           ) : null}
           <div ref={bottom} />
         </div>
+
+        {policyMode && policies.current.length > 1 && !pending ? (
+          <p className="mt-3 flex flex-wrap items-center gap-2 text-sm font-semibold text-muted">
+            <span>
+              {t('Asking about', 'అడుగుతున్నది')}:{' '}
+              <span className="text-forest">
+                {focus
+                  ? policyLabel(policies.current.find((policy) => policy.id === focus) ?? policies.current[0], lang)
+                  : t('Not chosen yet', 'ఇంకా ఎంచుకోలేదు')}
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setOptions(null)
+                setChoosing(true)
+              }}
+              className="cursor-pointer rounded-control border border-line bg-ivory px-2 py-1 text-sm font-bold text-forest"
+            >
+              {t('Change', 'మార్చు')}
+            </button>
+          </p>
+        ) : null}
 
         <form onSubmit={onSubmit} className="mt-3 flex gap-2">
           <input
