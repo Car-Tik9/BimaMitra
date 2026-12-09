@@ -6,6 +6,7 @@ import { PageContainer } from '@/components/PageContainer'
 import { claimService, type ClaimHealthReport } from '@/claims/ClaimService'
 import { ClaimHealthCheck } from '@/components/claims/ClaimHealthCheck'
 import { NgoRecommendationsPanel } from '@/components/claims/NgoRecommendationsPanel'
+import { ClaimHelperChat } from '@/components/claims/ClaimHelperChat'
 import { NextStepsPanel } from '@/components/claims/NextStepsPanel'
 import { PolicyCoverageCheck } from '@/components/claims/PolicyCoverageCheck'
 import { WhatHappenedCard } from '@/components/claims/WhatHappenedCard'
@@ -54,6 +55,8 @@ function ClaimPreparationWizard() {
   const existingId = routeParams.id || params.get('id') || undefined
 
   const [step, setStep] = useState(1)
+  /** A question sent from "What to do next" to the claim helper chat. */
+  const [helperQuestion, setHelperQuestion] = useState<{ question: string; n: number } | null>(null)
   const [incidentType, setIncidentType] = useState<(typeof INCIDENTS)[number]>('ILLNESS_HOSPITALISATION')
   const [incidentDate, setIncidentDate] = useState('')
   const [incidentLocation, setIncidentLocation] = useState('')
@@ -316,7 +319,33 @@ function ClaimPreparationWizard() {
               <ClaimHealthCheck report={health} lang={lang} loading={healthStamp !== claimStamp} />
 
               {/* C-3: what to do next, most urgent first (fixed rules) */}
-              <NextStepsPanel report={health} checklist={claim.checklist} documents={claim.documents} lang={lang} />
+              <NextStepsPanel
+                report={health}
+                checklist={claim.checklist}
+                documents={claim.documents}
+                lang={lang}
+                onAsk={(question) => setHelperQuestion((prev) => ({ question, n: (prev?.n ?? 0) + 1 }))}
+              />
+
+              {/* C-5: questions about this claim (rules first, then the AI, then "not sure") */}
+              <ClaimHelperChat
+                lang={lang}
+                policyId={session?.role === 'individual' ? claim.policyId : null}
+                incoming={helperQuestion}
+                ctx={{
+                  incidentType: claim.incidentType,
+                  incidentDate: claim.incidentDate,
+                  incidentLocation: claim.incidentLocation,
+                  affected: claim.affectedPersonOrProperty,
+                  description: claim.incidentDescription,
+                  policyLabel: suggestions.find((p) => p.id === claim.policyId)
+                    ? `${claimLabels.insurance(suggestions.find((p) => p.id === claim.policyId)!.insuranceType, 'en')} · ${suggestions.find((p) => p.id === claim.policyId)!.insurerName ?? ''}`
+                    : null,
+                  checklist: claim.checklist,
+                  documents: claim.documents,
+                  report: health,
+                }}
+              />
 
               <div className="rounded-[1.25rem] border border-line bg-white p-4 shadow-soft sm:p-5">
                 <p className="text-lg font-bold text-ink">{fw.requirements}</p>

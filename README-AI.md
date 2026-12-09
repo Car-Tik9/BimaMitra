@@ -128,6 +128,16 @@ The agent now uses the official build by default (`npm run agent`). Known misses
 
 His assistant (`/family/assistant`) has its own question flow and rules for 6 schemes, separate from the engine and agent used by `/plan`. Both work. Before the demo, agree on one path, e.g. his corner button opens `/plan`'s chat, or his finder uses `shared/engine` rules, so families don't get two different answers.
 
+## Claim assistance (three levels everywhere)
+
+| Feature | Agent (rules) | LLM (only if rules can't) | Otherwise |
+|---|---|---|---|
+| C-1 Tell us what happened | type, date, who, where from the words | missing parts, kept only if quoted | person fills in |
+| C-2 Does this policy cover it? | policy's own covered / waiting / excluded lines | grounded answer from the policy text | "Not sure, ask the insurer" |
+| C-3 What to do next | always rules | (explain via C-5) | |
+| C-4 Where do I get this? | fixed AP / TS guidance | never (wrong office = wasted trip) | "Ask insurer / bank / field worker" |
+| C-5 Claim helper chat | documents, deadline, readiness, next steps, where, approval | other questions, from the claim + policy text | "Not sure, ask the insurer" |
+
 ## Status
 
 | Area | Status | Notes |
@@ -161,7 +171,8 @@ The app says "you can apply / you are likely covered", never "approved". Sources
 
 | Commit | What changed |
 |---|---|
-| *(this commit)* | **Claim assistance C-4, "Where do I get this?"** under every checklist item (`src/claims/documentGuide.ts`): which office or person issues it in AP / Telangana, plus a practical tip (death registration within 21 days, FIR copy, itemised bills, 72-hour notice for local crop damage, "no tag, no claim"...), in English and Telugu. Covers every document the checklist can ask for; unknown documents get "ask the insurer / bank / field worker", never an AI guess |
+| *(this commit)* | **Claim assistance C-5, claim helper chat** on the claim page (`src/claims/claimHelper.ts`, `ClaimHelperChat`, `POST /agent/claim-ask`), with hold-to-speak: **rules** answer documents still needed, deadline, readiness, next steps, where to get a document, "explain" a readiness item and "will it be approved" (only the insurer decides) → **LLM** only for other questions, from this claim's details and its policy's text → "Not sure, ask the insurer". "Ask about this" in What to do next sends the step to the chat. Browser-checked on an existing claim (no new data created); NGO panel untouched. 75 frontend tests |
+| `6f66c03` | **Claim assistance C-4, "Where do I get this?"** under every checklist item (`src/claims/documentGuide.ts`): which office or person issues it in AP / Telangana, plus a practical tip (death registration within 21 days, FIR copy, itemised bills, 72-hour notice for local crop damage, "no tag, no claim"...), in English and Telugu. Covers every document the checklist can ask for; unknown documents get "ask the insurer / bank / field worker", never an AI guess |
 | `c0376ba` | **Claim assistance C-3, "What to do next"** on the claim page (`src/claims/nextSteps.ts`, `NextStepsPanel`): ranked to-do list from the readiness check, deadline and checklist: red fixes (urgent) → deadline → documents to get and amber fixes (soon) → uploads of documents marked "have" (later). Rules only: deadlines and documents are never guessed by the AI |
 | `e4d617f` | **Claim assistance C-2, "Does this policy cover it?"** on step 3, under each suggested policy (`src/claims/claimCoverage.ts`, `PolicyCoverageCheck`): wrong kind of policy said at once → **rules** quote the policy's covered / waiting / not-covered lines ("Checked against your policy") → **LLM** only if the rules can't decide ("AI explanation, please verify") → "Not sure, ask the insurer". Animal deaths now checked before illness ("cows died of disease"). Browser-checked: accident → health policy quoted, crop / livestock / life marked as a different kind; cows → livestock policy with "no tag, no claim" |
 | `0e8416c` | **Claim assistance C-1, "Tell us what happened"**: one spoken or typed sentence on step 1 of claim preparation fills incident type, date, who/what and where. Three levels: fixed rules (`src/ai/claimIntake.ts`: relative dates like "on Monday" / "last night", relations, animals, crops, places; en + te) → local LLM only for missing parts, kept only if it quotes the sentence (`agent/claimIntake.ts`, `POST /agent/claim-intake`) → otherwise left for the person. Each value labelled "Read from your words" or "AI suggestion, check"; nothing is filled until "Yes, use these". NGO recommendations and government schemes untouched. 59 frontend + 45 engine tests |

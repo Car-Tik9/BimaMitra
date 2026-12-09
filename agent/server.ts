@@ -8,6 +8,7 @@
  * - POST /agent/policy-ask { question, policyLabel, details, passages } → answer about ONE policy, written only from
  *     the saved details and retrieved policy passages (cited; says so when it is not there)
  * - POST /agent/claim-intake { text, today } → incident type, date, who, where (rules first, LLM for the rest)
+ * - POST /agent/claim-ask { question, claim, passages } → answer about one claim (LLM level of the claim helper)
  * - GET  /agent/health                      → whether the local model is reachable
  *
  * No dependencies and no database: `node agent/server.ts`. Needs Ollama for the LLM; without it,
@@ -20,6 +21,7 @@ import { extractByRules, mergeFacts, type LlmFact } from '../shared/engine/extra
 import { isQuestion } from '../shared/engine/questions.ts'
 import { answerQuestion, whatHappened, type Answer, type PolicySummary } from './answer.ts'
 import { extractWithLlm, ollamaReady, warmUp, MODEL } from './ollama.ts'
+import { answerClaimQuestion } from './claimAsk.ts'
 import { claimIntake } from './claimIntake.ts'
 import { answerFromPolicy } from './policyAnswer.ts'
 import { buildIndex, startDirectoryRefresh } from './rag.ts'
@@ -97,6 +99,17 @@ const server = createServer(async (req, res) => {
       const intake = await claimIntake(text, today)
       console.log(`claim-intake ${Math.round(performance.now() - started)}ms mode=${intake.mode} ${JSON.stringify(intake.from)}`)
       return send(res, 200, intake)
+    }
+    if (req.method === 'POST' && req.url === '/agent/claim-ask') {
+      const body = await readJson(req)
+      if (!(await ollamaReady())) return send(res, 503, { code: 'model-unavailable', message: 'The local model is not running.' })
+      try {
+        const answer = await answerClaimQuestion(body as Parameters<typeof answerClaimQuestion>[0])
+        console.log(`claim-ask ${Math.round(performance.now() - started)}ms notSure=${answer.notSure}`)
+        return send(res, 200, answer)
+      } catch (error) {
+        return send(res, 400, { code: 'bad-request', message: (error as Error).message })
+      }
     }
     if (req.method === 'POST' && req.url === '/agent/policy-ask') {
       const body = await readJson(req)
