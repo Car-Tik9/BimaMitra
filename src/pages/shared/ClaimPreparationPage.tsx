@@ -13,6 +13,7 @@ import { saveOfflineDraft } from '@/fieldWorker/offlineDrafts'
 import type { ClaimPreparation } from '@/fieldWorker/types'
 import { useAuth } from '@/auth/AuthProvider'
 import { claimLabels } from '@/claims/labels'
+import { documentGuide, NO_GUIDE } from '@/claims/documentGuide'
 import { useLanguage } from '@/i18n/LanguageProvider'
 import { cn } from '@/lib/cn'
 
@@ -357,6 +358,23 @@ function ClaimPreparationWizard() {
                             </div>
                           </div>
                         </div>
+
+                        {/* C-4: where to get this document (fixed guidance, no AI guessing) */}
+                        <details className="mt-2 rounded-control bg-white px-3 py-2">
+                          <summary className="min-h-9 cursor-pointer text-sm font-bold text-forest">
+                            {lang === 'te' ? 'ఇది ఎక్కడ దొరుకుతుంది?' : 'Where do I get this?'}
+                          </summary>
+                          {(() => {
+                            const guide = documentGuide(item.documentType)
+                            if (!guide) return <p className="mt-1 text-sm text-ink">{NO_GUIDE[lang]}</p>
+                            return (
+                              <div className="mt-1 space-y-1 text-sm">
+                                <p className="text-ink">{guide.where[lang]}</p>
+                                {guide.tip ? <p className="text-muted">{guide.tip[lang]}</p> : null}
+                              </div>
+                            )
+                          })()}
+                        </details>
 
                         <div className="mt-3 flex flex-wrap gap-2">
                           {['AVAILABLE', 'MISSING', 'TO_BE_COLLECTED', 'NOT_APPLICABLE'].map((status) => (
