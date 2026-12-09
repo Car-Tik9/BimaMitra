@@ -62,11 +62,12 @@ function parseDirectoryDate(value: string | null, label: string) {
 }
 
 async function seedDemoAccounts() {
-  const family = await prisma.user.upsert({
+  const individual = await prisma.user.upsert({
     where: { mobile: '9988776655' },
     update: {
       fullName: 'Anita Devi',
-      role: 'FAMILY',
+      role: 'INDIVIDUAL',
+      accountStatus: 'ACTIVE',
       stateName: 'Telangana',
       district: 'Nalgonda',
       village: 'Kodur',
@@ -76,7 +77,8 @@ async function seedDemoAccounts() {
     create: {
       mobile: '9988776655',
       fullName: 'Anita Devi',
-      role: 'FAMILY',
+      role: 'INDIVIDUAL',
+      accountStatus: 'ACTIVE',
       stateName: 'Telangana',
       district: 'Nalgonda',
       village: 'Kodur',
@@ -92,7 +94,11 @@ async function seedDemoAccounts() {
       role: 'FIELD_WORKER',
       workerId: 'BM-1001',
       authorised: true,
+      accountStatus: 'ACTIVE',
       preferredLanguage: 'EN',
+      stateName: 'Telangana',
+      district: 'Nalgonda',
+      village: 'Kodur',
     },
     create: {
       mobile: '9876543210',
@@ -100,18 +106,26 @@ async function seedDemoAccounts() {
       role: 'FIELD_WORKER',
       workerId: 'BM-1001',
       authorised: true,
+      accountStatus: 'ACTIVE',
       preferredLanguage: 'EN',
+      stateName: 'Telangana',
+      district: 'Nalgonda',
+      village: 'Kodur',
     },
   })
 
-  await prisma.user.upsert({
+  const worker2 = await prisma.user.upsert({
     where: { mobile: '9123456780' },
     update: {
       fullName: 'Ravi Kumar',
       role: 'FIELD_WORKER',
       workerId: 'BM-1002',
       authorised: true,
+      accountStatus: 'ACTIVE',
       preferredLanguage: 'EN',
+      stateName: 'Telangana',
+      district: 'Nalgonda',
+      village: 'Miryalaguda',
     },
     create: {
       mobile: '9123456780',
@@ -119,26 +133,124 @@ async function seedDemoAccounts() {
       role: 'FIELD_WORKER',
       workerId: 'BM-1002',
       authorised: true,
+      accountStatus: 'ACTIVE',
+      preferredLanguage: 'EN',
+      stateName: 'Telangana',
+      district: 'Nalgonda',
+      village: 'Miryalaguda',
+    },
+  })
+
+  await prisma.user.upsert({
+    where: { mobile: '9000000001' },
+    update: {
+      fullName: 'BimaMitra Admin',
+      role: 'ADMIN',
+      authorised: true,
+      accountStatus: 'ACTIVE',
+      preferredLanguage: 'EN',
+    },
+    create: {
+      mobile: '9000000001',
+      fullName: 'BimaMitra Admin',
+      role: 'ADMIN',
+      authorised: true,
+      accountStatus: 'ACTIVE',
       preferredLanguage: 'EN',
     },
   })
 
-  await prisma.familyWorkerAssignment.upsert({
-    where: {
-      familyId_fieldWorkerId: {
-        familyId: family.id,
+  const existingActive = await prisma.individualFieldWorkerAssignment.findFirst({
+    where: { individualId: individual.id, status: 'ACTIVE' },
+  })
+  if (!existingActive) {
+    await prisma.individualFieldWorkerAssignment.create({
+      data: {
+        individualId: individual.id,
         fieldWorkerId: worker1.id,
+        assignedBy: worker1.id,
+        assignmentType: 'ASSISTED_REGISTRATION',
+        status: 'ACTIVE',
       },
-    },
-    update: { status: 'ACTIVE' },
-    create: {
-      familyId: family.id,
+    })
+  } else if (existingActive.fieldWorkerId !== worker1.id) {
+    await prisma.individualFieldWorkerAssignment.update({
+      where: { id: existingActive.id },
+      data: { status: 'INACTIVE', endedAt: new Date() },
+    })
+    await prisma.individualFieldWorkerAssignment.create({
+      data: {
+        individualId: individual.id,
+        fieldWorkerId: worker1.id,
+        assignedBy: worker1.id,
+        assignmentType: 'ASSISTED_REGISTRATION',
+        status: 'ACTIVE',
+      },
+    })
+  }
+
+  const activeConsent = await prisma.individualAccessConsent.findFirst({
+    where: {
+      individualId: individual.id,
       fieldWorkerId: worker1.id,
       status: 'ACTIVE',
+      consentPurpose: { not: 'REGISTRATION' },
+      expiresAt: { gt: new Date() },
     },
   })
+  if (!activeConsent) {
+    const expiresAt = new Date()
+    expiresAt.setDate(expiresAt.getDate() + 30)
+    await prisma.individualAccessConsent.create({
+      data: {
+        individualId: individual.id,
+        fieldWorkerId: worker1.id,
+        consentPurpose: 'GENERAL_ASSISTANCE',
+        status: 'ACTIVE',
+        expiresAt,
+      },
+    })
+  }
 
-  console.info('Seeded demo family, authorised field workers, and BM-1001 assignment')
+  const areaSpecs = [
+    {
+      fieldWorkerId: worker1.id,
+      stateName: 'Telangana',
+      district: 'Nalgonda',
+      mandal: null as string | null,
+      village: 'Kodur',
+    },
+    {
+      fieldWorkerId: worker1.id,
+      stateName: 'Telangana',
+      district: 'Nalgonda',
+      mandal: null,
+      village: null,
+    },
+    {
+      fieldWorkerId: worker2.id,
+      stateName: 'Telangana',
+      district: 'Nalgonda',
+      mandal: null,
+      village: 'Miryalaguda',
+    },
+  ]
+
+  for (const area of areaSpecs) {
+    const existing = await prisma.fieldWorkerServiceArea.findFirst({
+      where: {
+        fieldWorkerId: area.fieldWorkerId,
+        stateName: area.stateName,
+        district: area.district,
+        village: area.village,
+      },
+    })
+    if (!existing) {
+      await prisma.fieldWorkerServiceArea.create({ data: area })
+    }
+  }
+
+  console.info('Seeded individual, field workers, admin, service areas, and BM-1001 assignment')
 }
 
 async function seedSupportDirectory() {

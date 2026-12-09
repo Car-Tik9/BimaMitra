@@ -15,7 +15,7 @@ import {
   keyToDate,
   kolkataTodayKey,
 } from '../../lib/kolkata-date.js'
-import { assertWorkerCanAccessFamily, writeAudit } from '../field-worker/access.service.js'
+import { assertWorkerCanAccessIndividual, writeAudit } from '../field-worker/access.service.js'
 import { REMINDER_OFFSETS, type RenewalDisplayStatus } from './renewal.constants.js'
 import { buildNotificationCopy } from './renewal.messages.js'
 
@@ -146,7 +146,7 @@ export async function reconcilePolicyReminders(policyId: string) {
           where: { id: existing.id },
           data: {
             scheduledDate: nextScheduled,
-            familyId: policy.userId,
+            individualId: policy.userId,
             status: 'PENDING',
             notificationCreatedAt: null,
             lastError: null,
@@ -162,7 +162,7 @@ export async function reconcilePolicyReminders(policyId: string) {
         where: { id: existing.id },
         data: {
           scheduledDate: nextScheduled,
-          familyId: policy.userId,
+          individualId: policy.userId,
           status: 'PENDING',
           lastError: null,
         },
@@ -171,7 +171,7 @@ export async function reconcilePolicyReminders(policyId: string) {
       await prisma.policyReminder.create({
         data: {
           policyId: policy.id,
-          familyId: policy.userId,
+          individualId: policy.userId,
           reminderType: offset.type,
           scheduledDate: nextScheduled,
           status: 'PENDING',
@@ -200,7 +200,7 @@ export async function processDueReminders(now = new Date()) {
     },
     include: {
       policy: true,
-      family: { select: { preferredLanguage: true } },
+      individual: { select: { preferredLanguage: true } },
     },
     orderBy: { scheduledDate: 'asc' },
     take: 200,
@@ -241,7 +241,7 @@ export async function processDueReminders(now = new Date()) {
       }
 
       const copy = buildNotificationCopy({
-        language: (reminder.family.preferredLanguage ?? 'EN') as PreferredLanguage,
+        language: (reminder.individual.preferredLanguage ?? 'EN') as PreferredLanguage,
         notificationType: offset.notificationType,
         insuranceType: reminder.policy.insuranceType,
       })
@@ -249,7 +249,7 @@ export async function processDueReminders(now = new Date()) {
       await prisma.notification.upsert({
         where: { reminderId: reminder.id },
         create: {
-          userId: reminder.familyId,
+          userId: reminder.individualId,
           policyId: reminder.policyId,
           reminderId: reminder.id,
           notificationType: offset.notificationType,
@@ -330,15 +330,15 @@ export async function listExpiredForUser(userId: string) {
   }
 }
 
-export async function listFamilyRenewalsForWorker(fieldWorkerId: string, familyId: string) {
-  await assertWorkerCanAccessFamily(fieldWorkerId, familyId)
-  const result = await listRenewalRemindersForUser(familyId)
+export async function listIndividualRenewalsForWorker(fieldWorkerId: string, individualId: string) {
+  await assertWorkerCanAccessIndividual(fieldWorkerId, individualId)
+  const result = await listRenewalRemindersForUser(individualId)
   await writeAudit({
-    familyId,
+    individualId,
     fieldWorkerId,
     actionType: 'VIEW_RENEWAL_REMINDERS',
     entityType: 'FAMILY',
-    entityId: familyId,
+    entityId: individualId,
     metadata: {
       upcoming: result.upcoming.length,
       expiringSoon: result.expiringSoon.length,

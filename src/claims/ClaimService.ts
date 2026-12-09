@@ -80,7 +80,7 @@ export const claimService = {
     })
   },
 
-  suggestPolicies(incidentType: string, familyId?: string) {
+  suggestPolicies(incidentType: string, individualId?: string) {
     return apiJson<{
       items: Array<{
         id: string
@@ -94,7 +94,7 @@ export const claimService = {
       pendingConfirmation?: number
     }>('/claim-preparations/suggest-policies', {
       method: 'POST',
-      body: JSON.stringify({ incidentType, familyId }),
+      body: JSON.stringify({ incidentType, individualId }),
     })
   },
 

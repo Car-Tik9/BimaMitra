@@ -10,9 +10,9 @@ import {
   assistedRegisterVerifySchema,
   assistanceCreateSchema,
   assistanceUpdateSchema,
-  checkFamilyMobileSchema,
+  checkIndividualMobileSchema,
   consentGrantSchema,
-  familiesQuerySchema,
+  individualsQuerySchema,
   followUpCreateSchema,
   followUpUpdateSchema,
 } from './field-worker.schemas.js'
@@ -34,18 +34,18 @@ export async function dashboard(req: Request, res: Response, next: NextFunction)
 export async function families(req: Request, res: Response, next: NextFunction) {
   try {
     const user = requireUser(req)
-    const query = familiesQuerySchema.parse(req.query)
-    res.json({ items: await service.listFamilies(user.id, query) })
+    const query = individualsQuerySchema.parse(req.query)
+    res.json({ items: await service.listIndividuals(user.id, query) })
   } catch (error) {
     next(error)
   }
 }
 
-export async function checkFamilyMobile(req: Request, res: Response, next: NextFunction) {
+export async function checkIndividualMobile(req: Request, res: Response, next: NextFunction) {
   try {
     requireUser(req)
-    const body = checkFamilyMobileSchema.parse(req.body)
-    res.json(await assisted.checkFamilyMobile(body.mobile))
+    const body = checkIndividualMobileSchema.parse(req.body)
+    res.json(await assisted.checkIndividualMobile(body.mobile))
   } catch (error) {
     next(error)
   }
@@ -117,7 +117,7 @@ export async function verifyAssistedAccess(req: Request, res: Response, next: Ne
 export async function familyProfile(req: Request, res: Response, next: NextFunction) {
   try {
     const user = requireUser(req)
-    res.json(await service.getFamilyProfile(user.id, String(req.params.familyId)))
+    res.json(await service.getIndividualProfile(user.id, String(req.params.individualId)))
   } catch (error) {
     next(error)
   }
@@ -129,7 +129,7 @@ export async function createAssistance(req: Request, res: Response, next: NextFu
     const body = assistanceCreateSchema.parse(req.body)
     const session = await service.createAssistanceSession({
       fieldWorkerId: user.id,
-      familyId: body.familyId,
+      individualId: body.individualId,
       assistanceType: body.assistanceType,
       notes: body.notes,
     })
@@ -180,7 +180,7 @@ export async function createFollowUp(req: Request, res: Response, next: NextFunc
     const body = followUpCreateSchema.parse(req.body)
     const item = await service.createFollowUp({
       fieldWorkerId: user.id,
-      familyId: body.familyId,
+      individualId: body.individualId,
       assistanceSessionId: body.assistanceSessionId,
       description: body.description,
       dueDate: body.dueDate,
@@ -226,13 +226,13 @@ export async function updateFollowUp(req: Request, res: Response, next: NextFunc
 export async function listConsents(req: Request, res: Response, next: NextFunction) {
   try {
     const user = requireUser(req)
-    const familyId = String(req.params.familyId)
-    if (user.id !== familyId) {
-      throw new AppError('forbidden', 'Only the family can view their consent records.', 403)
+    const individualId = String(req.params.individualId)
+    if (user.id !== individualId) {
+      throw new AppError('forbidden', 'Only the individual can view their consent records.', 403)
     }
     res.json({
-      items: await service.listFamilyConsents(familyId),
-      assignedWorkers: await service.listAssignedWorkersForFamily(familyId),
+      items: await service.listIndividualConsents(individualId),
+      assignedWorkers: await service.listAssignedWorkersForIndividual(individualId),
     })
   } catch (error) {
     next(error)
@@ -242,13 +242,13 @@ export async function listConsents(req: Request, res: Response, next: NextFuncti
 export async function grantFamilyConsent(req: Request, res: Response, next: NextFunction) {
   try {
     const user = requireUser(req)
-    const familyId = String(req.params.familyId)
-    if (user.id !== familyId || user.role !== 'FAMILY') {
-      throw new AppError('forbidden', 'Only the family can grant consent.', 403)
+    const individualId = String(req.params.individualId)
+    if (user.id !== individualId || user.role !== 'INDIVIDUAL') {
+      throw new AppError('forbidden', 'Only the individual can grant consent.', 403)
     }
     const body = consentGrantSchema.parse(req.body)
     const consent = await grantConsent({
-      familyId,
+      individualId,
       fieldWorkerId: body.fieldWorkerId,
       consentPurpose: body.consentPurpose,
     })
@@ -261,11 +261,11 @@ export async function grantFamilyConsent(req: Request, res: Response, next: Next
 export async function revokeFamilyConsent(req: Request, res: Response, next: NextFunction) {
   try {
     const user = requireUser(req)
-    const familyId = String(req.params.familyId)
-    if (user.id !== familyId || user.role !== 'FAMILY') {
-      throw new AppError('forbidden', 'Only the family can revoke consent.', 403)
+    const individualId = String(req.params.individualId)
+    if (user.id !== individualId || user.role !== 'INDIVIDUAL') {
+      throw new AppError('forbidden', 'Only the individual can revoke consent.', 403)
     }
-    res.json(await revokeConsent({ familyId, consentId: String(req.params.consentId) }))
+    res.json(await revokeConsent({ individualId, consentId: String(req.params.consentId) }))
   } catch (error) {
     next(error)
   }

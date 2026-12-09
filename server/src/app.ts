@@ -7,7 +7,11 @@ import { AppError } from './lib/errors.js'
 import { authRouter } from './modules/auth/auth.routes.js'
 import { claimsRouter } from './modules/claims/claim.routes.js'
 import {
-  familyConsentRouter,
+  adminAssignmentRouter,
+  individualAssignmentRouter,
+} from './modules/assignments/assignment.routes.js'
+import {
+  individualConsentRouter,
   fieldWorkerRouter,
 } from './modules/field-worker/field-worker.routes.js'
 import { policiesRouter } from './modules/policies/policy.routes.js'
@@ -40,7 +44,9 @@ export function createApp() {
   app.use('/api/v1/ngos', ngosRouter)
   app.use('/api/ngos', ngosRouter)
   app.use('/api/v1/field-worker', fieldWorkerRouter)
-  app.use('/api/v1/families', familyConsentRouter)
+  app.use('/api/v1/admin', adminAssignmentRouter)
+  app.use('/api/v1/individuals', individualAssignmentRouter)
+  app.use('/api/v1/individuals', individualConsentRouter)
   app.use('/api/v1/claim-preparations', claimsRouter)
   app.use('/api/v1/renewal-reminders', renewalRemindersRouter)
   app.use('/api/v1/notifications', notificationsRouter)

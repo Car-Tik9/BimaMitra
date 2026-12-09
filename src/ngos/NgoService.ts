@@ -12,12 +12,12 @@ function authHeader() {
 }
 
 export const ngoService = {
-  async recommendations(claimType: string, familyId?: string): Promise<Result<NgoRecommendationsResponse>> {
+  async recommendations(claimType: string, individualId?: string): Promise<Result<NgoRecommendationsResponse>> {
     const authorization = authHeader()
     if (!authorization) return { ok: false, message: 'Please sign in again.' }
     try {
       const params = new URLSearchParams({ claimType })
-      if (familyId) params.set('familyId', familyId)
+      if (individualId) params.set('individualId', individualId)
       const response = await fetch(`${API_BASE}/ngos/recommendations?${params.toString()}`, {
         headers: { Authorization: authorization },
       })

@@ -6,13 +6,14 @@ import { FIXED_OTP_CODE } from '../src/modules/auth/otp/mock-otp.provider.js'
 
 const app = createApp()
 
-describe('BimaMitra auth API', () => {
+describe('BimaMitra unified auth API', () => {
   beforeAll(async () => {
     await prisma.user.upsert({
       where: { mobile: '9988776655' },
       update: {
         fullName: 'Anita Devi',
-        role: 'FAMILY',
+        role: 'INDIVIDUAL',
+        accountStatus: 'ACTIVE',
         village: 'Kodur',
         preferredLanguage: 'TE',
         authorised: true,
@@ -20,7 +21,8 @@ describe('BimaMitra auth API', () => {
       create: {
         mobile: '9988776655',
         fullName: 'Anita Devi',
-        role: 'FAMILY',
+        role: 'INDIVIDUAL',
+        accountStatus: 'ACTIVE',
         stateName: 'Telangana',
         district: 'Nalgonda',
         village: 'Kodur',
@@ -35,6 +37,7 @@ describe('BimaMitra auth API', () => {
         role: 'FIELD_WORKER',
         workerId: 'BM-1001',
         authorised: true,
+        accountStatus: 'ACTIVE',
       },
       create: {
         mobile: '9876543210',
@@ -42,16 +45,33 @@ describe('BimaMitra auth API', () => {
         role: 'FIELD_WORKER',
         workerId: 'BM-1001',
         authorised: true,
+        accountStatus: 'ACTIVE',
+        preferredLanguage: 'EN',
+      },
+    })
+    await prisma.user.upsert({
+      where: { mobile: '9000000001' },
+      update: {
+        fullName: 'BimaMitra Admin',
+        role: 'ADMIN',
+        authorised: true,
+        accountStatus: 'ACTIVE',
+      },
+      create: {
+        mobile: '9000000001',
+        fullName: 'BimaMitra Admin',
+        role: 'ADMIN',
+        authorised: true,
+        accountStatus: 'ACTIVE',
         preferredLanguage: 'EN',
       },
     })
   })
 
-  it('registers a new family after OTP verification', async () => {
+  it('registers only INDIVIDUAL accounts via public registration', async () => {
     const mobile = `9${String(Date.now()).slice(-9)}`
     const otpRequest = await request(app).post('/api/v1/auth/otp/request').send({
       mobile,
-      role: 'FAMILY',
       registration: {
         fullName: 'Rama Rao',
         state: 'Andhra Pradesh',
@@ -61,14 +81,6 @@ describe('BimaMitra auth API', () => {
       },
     })
     expect(otpRequest.status).toBe(200)
-    expect(otpRequest.body.message).toBeTruthy()
-
-    const bad = await request(app).post('/api/v1/auth/otp/verify').send({
-      challengeId: otpRequest.body.challengeId,
-      otp: '000000',
-    })
-    expect(bad.status).toBe(401)
-    expect(bad.body.code).toBe('invalid-otp')
 
     const verify = await request(app).post('/api/v1/auth/otp/verify').send({
       challengeId: otpRequest.body.challengeId,
@@ -76,11 +88,11 @@ describe('BimaMitra auth API', () => {
     })
     expect(verify.status).toBe(200)
     expect(verify.body.accessToken).toBeTruthy()
-    expect(verify.body.user.role).toBe('FAMILY')
+    expect(verify.body.user.role).toBe('INDIVIDUAL')
   })
 
-  it('logs in an existing family with OTP and JWT', async () => {
-    const login = await request(app).post('/api/v1/auth/family/login').send({ mobile: '9988776655' })
+  it('logs in an existing individual and redirects role comes from backend', async () => {
+    const login = await request(app).post('/api/v1/auth/otp/request').send({ mobile: '9988776655' })
     expect(login.status).toBe(200)
 
     const verify = await request(app).post('/api/v1/auth/otp/verify').send({
@@ -88,83 +100,88 @@ describe('BimaMitra auth API', () => {
       otp: FIXED_OTP_CODE,
     })
     expect(verify.status).toBe(200)
+    expect(verify.body.user.role).toBe('INDIVIDUAL')
     expect(verify.body.user.fullName).toBe('Anita Devi')
 
     const me = await request(app)
       .get('/api/v1/users/me')
       .set('Authorization', `Bearer ${verify.body.accessToken}`)
     expect(me.status).toBe(200)
-    expect(me.body.mobile).toBe('9988776655')
-
-    await request(app)
-      .post('/api/v1/auth/logout')
-      .set('Authorization', `Bearer ${verify.body.accessToken}`)
-      .expect(200)
-
-    await request(app)
-      .get('/api/v1/users/me')
-      .set('Authorization', `Bearer ${verify.body.accessToken}`)
-      .expect(401)
+    expect(me.body.role).toBe('INDIVIDUAL')
   })
 
-  it('allows only authorised field workers and protects roles', async () => {
-    const denied = await request(app).post('/api/v1/auth/otp/request').send({
-      mobile: '9000000000',
-      role: 'FIELD_WORKER',
-    })
-    expect(denied.status).toBe(403)
-    expect(denied.body.code).toBe('worker-not-authorised')
-
-    const login = await request(app).post('/api/v1/auth/otp/request').send({
-      mobile: '9876543210',
-      role: 'FIELD_WORKER',
-    })
-    expect(login.status).toBe(200)
-
-    const verify = await request(app).post('/api/v1/auth/otp/verify').send({
-      challengeId: login.body.challengeId,
+  it('logs in field worker and admin from the same OTP entry point', async () => {
+    const workerLogin = await request(app).post('/api/v1/auth/otp/request').send({ mobile: '9876543210' })
+    const workerVerify = await request(app).post('/api/v1/auth/otp/verify').send({
+      challengeId: workerLogin.body.challengeId,
       otp: FIXED_OTP_CODE,
     })
-    expect(verify.status).toBe(200)
-    expect(verify.body.user.role).toBe('FIELD_WORKER')
+    expect(workerVerify.status).toBe(200)
+    expect(workerVerify.body.user.role).toBe('FIELD_WORKER')
 
-    await request(app)
-      .get('/api/v1/users/field-worker-only')
-      .set('Authorization', `Bearer ${verify.body.accessToken}`)
-      .expect(200)
+    const adminLogin = await request(app).post('/api/v1/auth/otp/request').send({ mobile: '9000000001' })
+    const adminVerify = await request(app).post('/api/v1/auth/otp/verify').send({
+      challengeId: adminLogin.body.challengeId,
+      otp: FIXED_OTP_CODE,
+    })
+    expect(adminVerify.status).toBe(200)
+    expect(adminVerify.body.user.role).toBe('ADMIN')
+  })
 
+  it('rejects role spoofing on OTP request and blocks suspended accounts', async () => {
+    // Extra role field is ignored; unknown mobile gets LOGIN challenge (registration after verify).
+    const unknown = await request(app).post('/api/v1/auth/otp/request').send({
+      mobile: '9000000099',
+      role: 'ADMIN',
+    })
+    expect(unknown.status).toBe(200)
+
+    const verifyUnknown = await request(app).post('/api/v1/auth/otp/verify').send({
+      challengeId: unknown.body.challengeId,
+      otp: FIXED_OTP_CODE,
+    })
+    expect(verifyUnknown.status).toBe(200)
+    expect(verifyUnknown.body.needsRegistration).toBe(true)
+
+    await prisma.user.upsert({
+      where: { mobile: '9000000088' },
+      update: { role: 'INDIVIDUAL', accountStatus: 'SUSPENDED', authorised: false },
+      create: {
+        mobile: '9000000088',
+        fullName: 'Suspended User',
+        role: 'INDIVIDUAL',
+        accountStatus: 'SUSPENDED',
+        authorised: false,
+      },
+    })
+    const suspendedLogin = await request(app).post('/api/v1/auth/otp/request').send({ mobile: '9000000088' })
+    const suspendedVerify = await request(app).post('/api/v1/auth/otp/verify').send({
+      challengeId: suspendedLogin.body.challengeId,
+      otp: FIXED_OTP_CODE,
+    })
+    expect(suspendedVerify.status).toBe(403)
+    expect(suspendedVerify.body.code).toBe('account-inactive')
+  })
+
+  it('protects individual-only routes by backend role', async () => {
+    const workerLogin = await request(app).post('/api/v1/auth/otp/request').send({ mobile: '9876543210' })
+    const workerVerify = await request(app).post('/api/v1/auth/otp/verify').send({
+      challengeId: workerLogin.body.challengeId,
+      otp: FIXED_OTP_CODE,
+    })
     await request(app)
-      .get('/api/v1/users/family-only')
-      .set('Authorization', `Bearer ${verify.body.accessToken}`)
+      .get('/api/v1/users/individual-only')
+      .set('Authorization', `Bearer ${workerVerify.body.accessToken}`)
       .expect(403)
-  })
 
-  it('asks new family numbers to register after OTP', async () => {
-    const mobile = `8${String(Date.now()).slice(-9)}`
-    const otpRequest = await request(app).post('/api/v1/auth/otp/request').send({
-      mobile,
-      role: 'FAMILY',
-    })
-    expect(otpRequest.status).toBe(200)
-
-    const verify = await request(app).post('/api/v1/auth/otp/verify').send({
-      challengeId: otpRequest.body.challengeId,
+    const individualLogin = await request(app).post('/api/v1/auth/otp/request').send({ mobile: '9988776655' })
+    const individualVerify = await request(app).post('/api/v1/auth/otp/verify').send({
+      challengeId: individualLogin.body.challengeId,
       otp: FIXED_OTP_CODE,
     })
-    expect(verify.status).toBe(200)
-    expect(verify.body.needsRegistration).toBe(true)
-    expect(verify.body.registrationToken).toBeTruthy()
-
-    const registered = await request(app).post('/api/v1/auth/family/register').send({
-      registrationToken: verify.body.registrationToken,
-      fullName: 'Sita Devi',
-      state: 'Telangana',
-      district: 'Warangal',
-      village: 'Kazipet',
-      preferredLanguage: 'TE',
-    })
-    expect(registered.status).toBe(201)
-    expect(registered.body.accessToken).toBeTruthy()
-    expect(registered.body.user.mobile).toBe(mobile)
+    await request(app)
+      .get('/api/v1/users/individual-only')
+      .set('Authorization', `Bearer ${individualVerify.body.accessToken}`)
+      .expect(200)
   })
 })

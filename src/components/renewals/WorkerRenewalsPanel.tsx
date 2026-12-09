@@ -4,7 +4,7 @@ import { renewalService } from '@/renewals/RenewalService'
 import type { RenewalListResponse } from '@/renewals/types'
 import { useLanguage } from '@/i18n/LanguageProvider'
 
-export function WorkerRenewalsPanel({ familyId }: { familyId: string }) {
+export function WorkerRenewalsPanel({ individualId }: { individualId: string }) {
   const { messages } = useLanguage()
   const copy = messages.renewals
   const fw = messages.fieldWorker
@@ -15,7 +15,7 @@ export function WorkerRenewalsPanel({ familyId }: { familyId: string }) {
   useEffect(() => {
     let active = true
     setLoading(true)
-    void renewalService.familyForWorker(familyId).then((result) => {
+    void renewalService.individualForWorker(individualId).then((result) => {
       if (!active) return
       setLoading(false)
       if (!result.ok) {
@@ -27,7 +27,7 @@ export function WorkerRenewalsPanel({ familyId }: { familyId: string }) {
     return () => {
       active = false
     }
-  }, [familyId, copy.loadError])
+  }, [individualId, copy.loadError])
 
   if (loading) return <p className="text-base text-muted">{copy.loading}</p>
   if (error) {

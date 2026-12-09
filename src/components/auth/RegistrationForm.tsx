@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from 'react'
 import { INDIAN_STATES } from '@/auth/states'
-import type { FamilyRegistration, PreferredLanguageCode } from '@/auth/types'
+import type { IndividualRegistration, PreferredLanguageCode } from '@/auth/types'
 import { isIndianMobile, isPersonName, isPlaceName } from '@/auth/validation'
 import { AuthButton, FieldError, fieldBorder, fieldInputClass, FormAlert } from '@/components/auth/Field'
 import { MobileNumberInput } from '@/components/auth/MobileNumberInput'
@@ -19,7 +19,7 @@ type RegistrationFormProps = {
   submitting: boolean
   serverError: string | null
   lockedMobile?: string
-  onSubmit: (value: FamilyRegistration) => void
+  onSubmit: (value: IndividualRegistration) => void
 }
 
 export function RegistrationForm({ submitting, serverError, lockedMobile, onSubmit }: RegistrationFormProps) {

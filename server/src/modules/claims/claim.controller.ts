@@ -17,12 +17,12 @@ export async function create(req: Request, res: Response, next: NextFunction) {
   try {
     const user = requireUser(req)
     const body = claimCreateSchema.parse(req.body)
-    const familyId = user.role === 'FAMILY' ? user.id : body.familyId
-    if (!familyId) throw new AppError('invalid-request', 'familyId is required.', 400)
+    const individualId = user.role === 'INDIVIDUAL' ? user.id : body.individualId
+    if (!individualId) throw new AppError('invalid-request', 'individualId is required.', 400)
     const claim = await claimService.createClaimPreparation({
       actorUserId: user.id,
       actorRole: user.role,
-      familyId,
+      individualId,
       assistanceSessionId: body.assistanceSessionId,
       incidentType: body.incidentType,
       incidentDate: body.incidentDate,
@@ -136,11 +136,11 @@ export async function suggestPolicies(req: Request, res: Response, next: NextFun
   try {
     const user = requireUser(req)
     const body = suggestPoliciesSchema.parse(req.body)
-    const familyId = user.role === 'FAMILY' ? user.id : body.familyId
-    if (!familyId) throw new AppError('invalid-request', 'familyId is required.', 400)
+    const individualId = user.role === 'INDIVIDUAL' ? user.id : body.individualId
+    if (!individualId) throw new AppError('invalid-request', 'individualId is required.', 400)
     res.json(
       await claimService.suggestPoliciesForIncident({
-        familyId,
+        individualId,
         userId: user.id,
         role: user.role,
         incidentType: body.incidentType,

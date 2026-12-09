@@ -29,9 +29,9 @@ export function WorkerClaimPreparationPage() {
   )
 }
 
-export function FamilyClaimPreparationPage() {
+export function IndividualClaimPreparationPage() {
   return (
-    <RoleGuard role="family">
+    <RoleGuard role="individual">
       <ClaimPreparationWizard />
     </RoleGuard>
   )
@@ -46,7 +46,7 @@ function ClaimPreparationWizard() {
   const navigate = useNavigate()
   const routeParams = useParams()
   const [params] = useSearchParams()
-  const familyIdParam = params.get('familyId') || undefined
+  const individualIdParam = params.get('individualId') || undefined
   const existingId = routeParams.id || params.get('id') || undefined
 
   const [step, setStep] = useState(1)
@@ -66,10 +66,10 @@ function ClaimPreparationWizard() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const familyId = useMemo(() => {
-    if (session?.role === 'family') return session.userId
-    return familyIdParam
-  }, [session, familyIdParam])
+  const individualId = useMemo(() => {
+    if (session?.role === 'individual') return session.userId
+    return individualIdParam
+  }, [session, individualIdParam])
 
   useEffect(() => {
     if (!existingId) return
@@ -102,7 +102,7 @@ function ClaimPreparationWizard() {
   }, [claimId, claimStamp])
 
   async function createClaim() {
-    if (!familyId && session?.role === 'field-worker') {
+    if (!individualId && session?.role === 'field-worker') {
       setError(fw.selectFamilyFirst)
       return
     }
@@ -110,7 +110,7 @@ function ClaimPreparationWizard() {
     setError(null)
     const clientRequestId = crypto.randomUUID()
     const payload = {
-      familyId,
+      individualId,
       incidentType,
       incidentDate: incidentDate || null,
       incidentLocation: incidentLocation || null,
@@ -142,7 +142,7 @@ function ClaimPreparationWizard() {
   }
 
   async function loadSuggestions() {
-    const result = await claimService.suggestPolicies(incidentType, familyId)
+    const result = await claimService.suggestPolicies(incidentType, individualId)
     if (!result.ok) {
       setError(result.message || fw.loadError)
       return
@@ -170,15 +170,15 @@ function ClaimPreparationWizard() {
   async function markReady() {
     if (!claim) return
     const result = await claimService.update(claim.id, {
-      preparationStatus: 'READY_FOR_FAMILY_REVIEW',
+      preparationStatus: 'READY_FOR_INDIVIDUAL_REVIEW',
     })
     if (result.ok) setClaim(result.value)
   }
 
-  async function familyConfirm() {
+  async function individualConfirm() {
     if (!claim) return
     const result = await claimService.update(claim.id, {
-      familyConfirmed: true,
+      individualConfirmed: true,
       preparationStatus: 'READY_FOR_EXTERNAL_SUBMISSION',
     })
     if (result.ok) setClaim(result.value)
@@ -247,7 +247,7 @@ function ClaimPreparationWizard() {
               <p role="status" className="rounded-control border border-saffron/50 bg-saffron/10 p-3 text-sm font-semibold text-ink">
                 {lang === 'te'
                   ? `${pendingConfirmation} పాలసీ(లు) కుటుంబ నిర్ధారణ కోసం వేచి ఉన్నాయి. కుటుంబం నిర్ధారించిన తర్వాత వాటిని ఇక్కడ ఎంచుకోవచ్చు.`
-                  : `${pendingConfirmation} ${pendingConfirmation === 1 ? 'policy is' : 'policies are'} waiting for the family to confirm. You can choose ${pendingConfirmation === 1 ? 'it' : 'them'} here after the family confirms.`}
+                  : `${pendingConfirmation} ${pendingConfirmation === 1 ? 'policy is' : 'policies are'} waiting for the individual to confirm. You can choose ${pendingConfirmation === 1 ? 'it' : 'them'} here after the individual confirms.`}
               </p>
             ) : null}
             {!suggestions.length ? (
@@ -405,7 +405,7 @@ function ClaimPreparationWizard() {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => void familyConfirm()}
+                    onClick={() => void individualConfirm()}
                     className="inline-flex min-h-12 items-center justify-center gap-2 rounded-control bg-[#075C43] px-5 text-sm font-bold text-white"
                   >
                     {fw.familyConfirm}
@@ -416,14 +416,14 @@ function ClaimPreparationWizard() {
             </div>
 
             <aside className="min-w-0 min-[900px]:sticky min-[900px]:top-6">
-              <NgoRecommendationsPanel claimType={claim.incidentType} familyId={familyId} />
+              <NgoRecommendationsPanel claimType={claim.incidentType} individualId={individualId} />
             </aside>
           </div>
         ) : null}
 
         <p className="mt-8">
           <Link
-            to={session?.role === 'family' ? '/family?section=claims' : '/field-worker/dashboard'}
+            to={session?.role === 'individual' ? '/individual/dashboard?section=claims' : '/field-worker/dashboard'}
             className="text-lg font-semibold text-forest underline"
             onClick={(event) => {
               if (session?.role === 'field-worker') {

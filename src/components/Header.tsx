@@ -19,8 +19,8 @@ export function Header() {
   }
 
   const brandTo =
-    session?.role === 'family'
-      ? '/family'
+    session?.role === 'individual'
+      ? '/individual/dashboard'
       : session?.role === 'field-worker'
         ? '/field-worker/dashboard'
         : '/'

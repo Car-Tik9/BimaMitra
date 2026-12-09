@@ -9,7 +9,7 @@ import { formatUploadDate } from '@/policies/PolicyService'
 
 export function NotificationsPage() {
   return (
-    <RoleGuard role="family">
+    <RoleGuard role="individual">
       <Notifications />
     </RoleGuard>
   )
@@ -90,7 +90,7 @@ function Notifications() {
                 <div className="mt-3 flex flex-wrap gap-2">
                   {item.policyId ? (
                     <Link
-                      to={`/family/policies/${item.policyId}`}
+                      to={`/individual/policies/${item.policyId}`}
                       className="inline-flex min-h-10 items-center rounded-control bg-forest px-4 text-sm font-bold text-white"
                     >
                       {copy.openPolicy}
@@ -113,7 +113,7 @@ function Notifications() {
         </ul>
 
         <p className="mt-8">
-          <Link to="/family" className="text-lg font-semibold text-forest underline">
+          <Link to="/individual/dashboard" className="text-lg font-semibold text-forest underline">
             {messages.dashboard.overview}
           </Link>
         </p>

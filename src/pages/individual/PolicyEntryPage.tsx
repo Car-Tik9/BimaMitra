@@ -12,7 +12,7 @@ import type { InsuranceType, PolicyStatus } from '@/policies/types'
 
 export function PolicyEntryPage() {
   return (
-    <RoleGuard role="family">
+    <RoleGuard role="individual">
       <PolicyEntry />
     </RoleGuard>
   )
@@ -59,7 +59,7 @@ function PolicyEntry() {
       return
     }
 
-    navigate(`/family/policies/${result.value.id}`, {
+    navigate(`/individual/policies/${result.value.id}`, {
       replace: true,
       state: { policiesRefresh: Date.now() },
     })
@@ -96,7 +96,7 @@ function PolicyEntry() {
                 {copy.continue}
               </button>
               <Link
-                to="/family"
+                to="/individual/dashboard"
                 className="inline-flex min-h-12 w-full items-center justify-center rounded-control border border-line bg-white px-5 text-base font-semibold text-ink"
               >
                 {copy.cancel}
@@ -113,14 +113,14 @@ function PolicyEntry() {
                 onChange={setValues}
                 onSaveDraft={() => void save('DRAFT')}
                 onSaveConfirm={() => void save('CONFIRMED')}
-                onCancel={() => navigate('/family')}
+                onCancel={() => navigate('/individual/dashboard')}
               />
             </div>
           ) : null}
 
           <p className="mt-8">
             <Link
-              to="/family"
+              to="/individual/dashboard"
               className="text-lg font-semibold text-forest underline decoration-2 underline-offset-4"
             >
               {copy.backDashboard}

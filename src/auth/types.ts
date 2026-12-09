@@ -1,14 +1,15 @@
 import type { Locale } from '@/i18n/messages'
 
-export type Role = 'family' | 'field-worker'
+export type Role = 'individual' | 'field-worker' | 'admin'
 
-export type OtpPurpose = 'family-login' | 'family-register' | 'worker-login'
+export type OtpPurpose = 'login' | 'individual-register'
 
 export type AuthErrorCode =
   | 'invalid-mobile'
   | 'invalid-otp'
   | 'expired-otp'
-  | 'unknown-family'
+  | 'unknown-individual'
+  | 'account-inactive'
   | 'already-registered'
   | 'worker-not-authorised'
   | 'invalid-worker-id'
@@ -22,7 +23,7 @@ export type AuthErrorCode =
 
 export type PreferredLanguageCode = Locale | 'hi'
 
-export type FamilyRegistration = {
+export type IndividualRegistration = {
   name: string
   mobile: string
   state: string
@@ -49,8 +50,8 @@ export type OtpChallenge = {
   expiresInSeconds: number
   message: string
   workerId?: string
-  /** Draft kept only for family registration UX; never used to verify OTP. */
-  draft?: FamilyRegistration
+  /** Draft kept only for individual registration UX; never used to verify OTP. */
+  draft?: IndividualRegistration
 }
 
 export type RegistrationPending = {

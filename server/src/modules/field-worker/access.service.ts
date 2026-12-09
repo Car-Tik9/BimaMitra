@@ -8,7 +8,7 @@ function maskMobile(mobile: string) {
   return `${'*'.repeat(Math.max(0, mobile.length - 4))}${mobile.slice(-4)}`
 }
 
-export function toFamilySummary(user: {
+export function toIndividualSummary(user: {
   id: string
   fullName: string
   mobile: string
@@ -28,27 +28,27 @@ export function toFamilySummary(user: {
   }
 }
 
-export async function listAssignedFamilyIds(fieldWorkerId: string) {
-  const rows = await prisma.familyWorkerAssignment.findMany({
+export async function listAssignedIndividualIds(fieldWorkerId: string) {
+  const rows = await prisma.individualFieldWorkerAssignment.findMany({
     where: { fieldWorkerId, status: 'ACTIVE' },
-    select: { familyId: true },
+    select: { individualId: true },
   })
-  return rows.map((row) => row.familyId)
+  return rows.map((row) => row.individualId)
 }
 
-export async function isAssigned(fieldWorkerId: string, familyId: string) {
-  const row = await prisma.familyWorkerAssignment.findFirst({
-    where: { fieldWorkerId, familyId, status: 'ACTIVE' },
+export async function isAssigned(fieldWorkerId: string, individualId: string) {
+  const row = await prisma.individualFieldWorkerAssignment.findFirst({
+    where: { fieldWorkerId, individualId, status: 'ACTIVE' },
   })
   return Boolean(row)
 }
 
-export async function getActiveConsent(fieldWorkerId: string, familyId: string) {
+export async function getActiveConsent(fieldWorkerId: string, individualId: string) {
   const now = new Date()
-  const consent = await prisma.familyAccessConsent.findFirst({
+  const consent = await prisma.individualAccessConsent.findFirst({
     where: {
       fieldWorkerId,
-      familyId,
+      individualId,
       status: 'ACTIVE',
       revokedAt: null,
       expiresAt: { gt: now },
@@ -59,10 +59,10 @@ export async function getActiveConsent(fieldWorkerId: string, familyId: string) 
   })
   if (!consent) {
     // Mark expired active rows lazily
-    await prisma.familyAccessConsent.updateMany({
+    await prisma.individualAccessConsent.updateMany({
       where: {
         fieldWorkerId,
-        familyId,
+        individualId,
         status: 'ACTIVE',
         expiresAt: { lte: now },
       },
@@ -72,17 +72,17 @@ export async function getActiveConsent(fieldWorkerId: string, familyId: string) 
   return consent
 }
 
-export async function assertWorkerCanAccessFamily(fieldWorkerId: string, familyId: string) {
-  const assigned = await isAssigned(fieldWorkerId, familyId)
-  const consent = await getActiveConsent(fieldWorkerId, familyId)
+export async function assertWorkerCanAccessIndividual(fieldWorkerId: string, individualId: string) {
+  const assigned = await isAssigned(fieldWorkerId, individualId)
+  const consent = await getActiveConsent(fieldWorkerId, individualId)
   if (!assigned || !consent) {
-    throw new AppError('forbidden', 'You are not authorised to access this family.', 403)
+    throw new AppError('forbidden', 'You are not authorised to access this individual.', 403)
   }
   return consent
 }
 
 export async function writeAudit(input: {
-  familyId: string
+  individualId: string
   fieldWorkerId: string
   actionType: string
   entityType: string
@@ -91,7 +91,7 @@ export async function writeAudit(input: {
 }) {
   await prisma.assistedActionAuditLog.create({
     data: {
-      familyId: input.familyId,
+      individualId: input.individualId,
       fieldWorkerId: input.fieldWorkerId,
       actionType: input.actionType,
       entityType: input.entityType,
@@ -102,7 +102,7 @@ export async function writeAudit(input: {
 }
 
 export async function grantConsent(input: {
-  familyId: string
+  individualId: string
   fieldWorkerId: string
   consentPurpose: ConsentPurpose
 }) {
@@ -112,7 +112,7 @@ export async function grantConsent(input: {
   if (!worker) {
     throw new AppError('not-found', 'Field worker was not found.', 404)
   }
-  const assigned = await isAssigned(input.fieldWorkerId, input.familyId)
+  const assigned = await isAssigned(input.fieldWorkerId, input.individualId)
   if (!assigned && input.consentPurpose !== 'REGISTRATION') {
     throw new AppError(
       'forbidden',
@@ -125,21 +125,21 @@ export async function grantConsent(input: {
   if (input.consentPurpose === 'REGISTRATION') {
     expiresAt.setDate(expiresAt.getDate() + 1)
   } else {
-    expiresAt.setDate(expiresAt.getDate() + env.FAMILY_CONSENT_DAYS)
+    expiresAt.setDate(expiresAt.getDate() + env.INDIVIDUAL_CONSENT_DAYS)
   }
 
-  await prisma.familyAccessConsent.updateMany({
+  await prisma.individualAccessConsent.updateMany({
     where: {
-      familyId: input.familyId,
+      individualId: input.individualId,
       fieldWorkerId: input.fieldWorkerId,
       status: 'ACTIVE',
     },
     data: { status: 'REVOKED', revokedAt: new Date() },
   })
 
-  const consent = await prisma.familyAccessConsent.create({
+  const consent = await prisma.individualAccessConsent.create({
     data: {
-      familyId: input.familyId,
+      individualId: input.individualId,
       fieldWorkerId: input.fieldWorkerId,
       consentPurpose: input.consentPurpose,
       expiresAt,
@@ -148,10 +148,10 @@ export async function grantConsent(input: {
   })
 
   await writeAudit({
-    familyId: input.familyId,
+    individualId: input.individualId,
     fieldWorkerId: input.fieldWorkerId,
     actionType: 'CONSENT_GRANTED',
-    entityType: 'FamilyAccessConsent',
+    entityType: 'individualAccessConsent',
     entityId: consent.id,
     metadata: { consentPurpose: input.consentPurpose, expiresAt: expiresAt.toISOString() },
   })
@@ -159,9 +159,9 @@ export async function grantConsent(input: {
   return consent
 }
 
-export async function revokeConsent(input: { familyId: string; consentId: string }) {
-  const consent = await prisma.familyAccessConsent.findFirst({
-    where: { id: input.consentId, familyId: input.familyId },
+export async function revokeConsent(input: { individualId: string; consentId: string }) {
+  const consent = await prisma.individualAccessConsent.findFirst({
+    where: { id: input.consentId, individualId: input.individualId },
   })
   if (!consent) {
     throw new AppError('not-found', 'Consent was not found.', 404)
@@ -169,15 +169,15 @@ export async function revokeConsent(input: { familyId: string; consentId: string
   if (consent.status !== 'ACTIVE') {
     return consent
   }
-  const updated = await prisma.familyAccessConsent.update({
+  const updated = await prisma.individualAccessConsent.update({
     where: { id: consent.id },
     data: { status: ConsentStatus.REVOKED, revokedAt: new Date() },
   })
   await writeAudit({
-    familyId: input.familyId,
+    individualId: input.individualId,
     fieldWorkerId: consent.fieldWorkerId,
     actionType: 'CONSENT_REVOKED',
-    entityType: 'FamilyAccessConsent',
+    entityType: 'individualAccessConsent',
     entityId: consent.id,
   })
   return updated

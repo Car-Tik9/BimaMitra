@@ -48,6 +48,43 @@ npm run dev
 
 Vite proxies `/api` to `http://localhost:4000`.
 
+## Demo sign-in
+
+One login on the homepage. Development OTP is always `123456`. Role comes from the backend after OTP.
+
+| Role | Sign in with | Lands on |
+| --- | --- | --- |
+| Individual | Mobile `9988776655` | `/individual/dashboard` |
+| Field worker | Mobile `9876543210` (BM-1001) | `/field-worker/dashboard` |
+| Field worker (other) | Mobile `9123456780` (BM-1002) | `/field-worker/dashboard` |
+| Admin | Mobile `9000000001` | `/admin/dashboard` |
+
+## Auth API (`/api/v1`)
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| POST | `/auth/otp/request` | Unified login: `{ mobile }` only (no role). Optional `{ registration }` for new Individual signup |
+| POST | `/auth/otp/verify` | Server-side OTP check; JWT role from database |
+| POST | `/auth/individual/register` | Complete Individual registration after OTP |
+| POST | `/auth/logout` | Revoke JWT |
+| GET | `/users/me` | Current user from JWT |
+
+### Assignment APIs
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/individuals/:id/field-worker` | Individual: My Field Worker |
+| POST | `/individuals/:id/field-worker/request-assistance` | Request help |
+| POST | `/individuals/:id/field-worker/request-reassignment` | Request reassignment |
+| GET/POST | `/admin/assignments` | Admin list / assign |
+| POST | `/admin/assignments/reassign` | End previous + create new (history kept) |
+| GET | `/admin/individuals` | Admin individual search |
+| GET | `/admin/individuals/:id/suggested-workers` | Geographical suggestions |
+| GET | `/admin/field-workers` | Authorised workers + service areas |
+| POST/DELETE | `/admin/service-areas` | Configure worker service areas |
+
+Roles are `INDIVIDUAL`, `FIELD_WORKER`, and `ADMIN`. JWT role always comes from the database. `IndividualFieldWorkerAssignment` is the source of truth for ongoing assignment; `createdByFieldWorkerId` is registration attribution only.
+=======
 ## Auth API (`/api/v1`)
 
 | Method | Path | Notes |

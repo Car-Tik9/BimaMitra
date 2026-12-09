@@ -1,13 +1,16 @@
-export type FamilySummary = {
+export type IndividualSummary = {
   id: string
   fullName: string
   mobileMasked: string
+  mobile?: string | null
   village: string | null
   district: string | null
   stateName: string | null
   preferredLanguage: string
   hasActiveConsent?: boolean
   consentExpiresAt?: string | null
+  activeClaimPreparationCount?: number
+  pendingFollowUpCount?: number
 }
 
 export type WorkerDashboard = {
@@ -19,7 +22,7 @@ export type WorkerDashboard = {
   }
   recentActivity: Array<{
     id: string
-    family: FamilySummary
+    individual: IndividualSummary
     assistanceType: string
     status: string
     lastUpdatedAt: string
@@ -27,8 +30,8 @@ export type WorkerDashboard = {
   lastSuccessfulSyncAt: string
 }
 
-export type FamilyProfile = {
-  family: FamilySummary
+export type IndividualProfile = {
+  individual: IndividualSummary
   policies: Array<{
     id: string
     insuranceType: string
@@ -39,7 +42,7 @@ export type FamilyProfile = {
     startDate: string | null
     expiryDate: string | null
     sumInsured: number | null
-    pendingFamilyConfirm: boolean
+    pendingIndividualConfirm: boolean
   }>
   renewals: Array<{ id: string; insuranceType: string; expiryDate: string }>
   expiredPolicies: Array<{ id: string; insuranceType: string; expiryDate: string }>
@@ -69,7 +72,7 @@ export type FamilyProfile = {
 
 export type ClaimPreparation = {
   id: string
-  familyId: string
+  individualId: string
   policyId: string | null
   incidentType: string
   incidentDate: string | null
@@ -77,7 +80,7 @@ export type ClaimPreparation = {
   affectedPersonOrProperty: string | null
   incidentDescription: string | null
   preparationStatus: string
-  familyConfirmedAt: string | null
+  individualConfirmedAt: string | null
   updatedAt: string
   requirements: {
     documentsNeeded: string[]

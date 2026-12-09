@@ -5,7 +5,7 @@ import type { ClaimPreparation } from '@/fieldWorker/types'
 import { useLanguage } from '@/i18n/LanguageProvider'
 import { formatUploadDate } from '@/policies/PolicyService'
 
-export function FamilyClaimsPanel() {
+export function IndividualClaimsPanel() {
   const { messages } = useLanguage()
   const fw = messages.fieldWorker
   const dash = messages.dashboard
@@ -41,7 +41,7 @@ export function FamilyClaimsPanel() {
   return (
     <div className="space-y-4">
       <Link
-        to="/family/claims/new"
+        to="/individual/claims/new"
         className="inline-flex min-h-11 items-center justify-center rounded-control bg-forest px-4 text-sm font-bold text-white"
       >
         {fw.prepareClaim}
@@ -59,7 +59,7 @@ export function FamilyClaimsPanel() {
               </p>
               <p className="text-sm text-muted">{formatUploadDate(item.updatedAt, 'en')}</p>
               <Link
-                to={`/family/claims/${item.id}`}
+                to={`/individual/claims/${item.id}`}
                 className="mt-2 inline-flex min-h-10 items-center justify-center rounded-control border border-forest px-3 text-sm font-bold text-forest"
               >
                 {fw.continue}

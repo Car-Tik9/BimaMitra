@@ -114,7 +114,7 @@ function buildProfile(answers: Record<string, string>): SchemeProfile {
 
 export function AssistantPage() {
   return (
-    <RoleGuard role="family">
+    <RoleGuard role="individual">
       <Assistant />
     </RoleGuard>
   )
@@ -421,7 +421,7 @@ function Assistant() {
   return (
     <section className="pb-10 pt-6 sm:pb-14">
       <PageContainer width="narrow">
-        <Link to="/family" className="inline-flex min-h-10 items-center gap-1.5 text-base font-bold text-forest">
+        <Link to="/individual/dashboard" className="inline-flex min-h-10 items-center gap-1.5 text-base font-bold text-forest">
           <ArrowLeft className="h-4 w-4" aria-hidden />
           {t('Back to dashboard', 'డాష్‌బోర్డ్‌కు తిరిగి')}
         </Link>
@@ -516,17 +516,17 @@ function Assistant() {
                   {item}
                 </Choice>
               ))}
-              <Choice onClick={() => navigate('/family?section=policies')}>{t('Go to my policies', 'నా పాలసీలకు వెళ్లు')}</Choice>
+              <Choice onClick={() => navigate('/individual/dashboard?section=policies')}>{t('Go to my policies', 'నా పాలసీలకు వెళ్లు')}</Choice>
             </div>
           ) : null}
           {idle && noPolicies && !busy ? (
             <div>
-              <Choice onClick={() => navigate('/family/policies/new')}>{t('Add a policy', 'పాలసీ జోడించండి')}</Choice>
+              <Choice onClick={() => navigate('/individual/policies/new')}>{t('Add a policy', 'పాలసీ జోడించండి')}</Choice>
             </div>
           ) : null}
           {idle && messages.some((m) => 'text' in m && m.from === 'bot' && /Help & Support|సహాయం & మద్దతు/.test(m.text)) ? (
             <div>
-              <Choice onClick={() => navigate('/family?section=help')}>{t('Open Help & Support', 'సహాయం & మద్దతు తెరువు')}</Choice>
+              <Choice onClick={() => navigate('/individual/dashboard?section=help')}>{t('Open Help & Support', 'సహాయం & మద్దతు తెరువు')}</Choice>
             </div>
           ) : null}
           <div ref={bottom} />
