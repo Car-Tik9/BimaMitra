@@ -1,6 +1,6 @@
 # BimaMitra AI: Reasoning Engine, Chat Agent & Life Plan
 
-Branch: `ai/rag-bayesian-plan` · Owner: Shubham (reasoning + agent) · Chatbot / RAG: Vrinda
+Branch: `ai/rag-bayesian-plan` (merged into `main` on 9 Dec) · Owner: Shubham (reasoning, agent, claim assistance, offline sync) · Chatbot / RAG: Vrinda · App name: **Suraksha Saathi**
 
 This file tracks progress on this branch. It is updated with every commit.
 
@@ -42,9 +42,24 @@ ollama serve                  # if it isn't already running
 
 npm run agent                 # terminal 1: AI agent on :4100
 npm run demo                  # terminal 2: production build with offline support on :5173
+cd server && npx prisma generate && npm run dev        # terminal 3: login + database API on :4000 (needs server/.env)
+cd ai-service && ./venv/bin/uvicorn main:app --port 8000   # terminal 4 (optional): Whisper speech-to-text
 ```
 
-Open `http://localhost:5173/plan`. Without Ollama or the agent, chat still works using the keyword rules.
+Open `http://localhost:5173`. Sign in with demo account **9988776655** (Anita Devi) or any new number; the OTP is always **123456** in development.
+Life Plan alone: `http://localhost:5173/plan` (no sign-in). Without Ollama or the agent, chat still works using the keyword rules.
+
+**Database on college / office Wi-Fi:** Neon uses port 5432, which some networks block (login then hangs). Use a phone hotspot.
+
+**Sample policies to upload:** `sample-policies/` has Health (`Health_Arogya_Raksha_Policy.pdf`), Crop, Life, Livestock, Motor and Personal Accident.
+
+### Claim and offline test (5 minutes)
+
+1. **My Policies → Add insurance policy**, upload the Health sample, check the fields, confirm.
+2. **Ask Saathi:** "My son has dengue fever, is it covered?" · "Can I get spectacles?" · "My husband broke his leg".
+3. **Claim Assistance → Prepare a Claim:** "My husband fell from the tractor and broke his leg yesterday" → Continue → *Your Health insurance can cover this*, then documents, where to get them, next steps and the claim chat.
+4. New claim: "our cow died" → *None of your saved policies covers this*, then NGO suggestions and government schemes.
+5. **Offline:** Edge DevTools → Network → Offline, tick a document → "1 change saved on this phone"; back online → sent.
 
 **Using the model drive instead of downloading:** create a file `Modelfile` containing
 `FROM /Volumes/PENTAGON128/1_llamacpp_gguf/q4_0/Qwen2.5-3B-Instruct-Q4_0-pure-embq8.gguf`, then run
@@ -65,7 +80,9 @@ Points to say: the AI never decides eligibility; every fact is confirmed by the 
 
 ```bash
 npm run dev                   # development server (no offline support)
-npm run test:engine           # engine, extraction and agent tests (36)
+npm run test:engine           # engine, extraction and agent tests (45)
+npx vitest run src            # frontend tests: claims, coverage, offline sync, voice, chat (95)
+cd server && npx vitest run   # server tests (Karthik's; use the shared Neon database, some delete demo-account rows)
 node shared/engine/demo.ts    # terminal demo of the engine (add "te" for Telugu)
 ```
 
@@ -88,7 +105,14 @@ node shared/engine/demo.ts    # terminal demo of the engine (add "te" for Telugu
 | `shared/engine/questions.ts` | Is it a question, which scheme; offline summary on the phone |
 | `src/pages/plan/LifePlanPage.tsx` · `src/components/plan/ChatPanel.tsx` | The `/plan` screen and chat |
 | `src/components/auth/VoiceDigits.tsx` · `src/voice/digits.ts` | Voice sign-in: say your phone number and OTP, read-back of what was heard |
-| `public/sw.js` · `public/manifest.webmanifest` | Offline support and install-to-home-screen |
+| `src/ai/coverageCheck.ts` · `src/ai/rag.ts` | Coverage rules: quote the policy's own covered / waiting / not-covered lines; policy text split by section |
+| `src/claims/claimCoverage.ts` · `autoDecide.ts` | C-2 coverage per policy, and the automatic "covered / maybe / none" answer after the claim questions |
+| `src/claims/nextSteps.ts` · `documentGuide.ts` · `claimHelper.ts` | C-3 what to do next · C-4 where to get each document (AP / TS) · C-5 claim helper chat rules |
+| `src/components/claims/` | WhatHappenedCard, PolicyCoverageCheck, CoverageDecisionBanner, NextStepsPanel, ClaimHelperChat |
+| `src/offline/` · `src/components/SyncStatusBar.tsx` | Offline backup and sync (see below) |
+| `src/voice/useHoldToSpeak.ts` · `src/components/voice/HoldToSpeak.tsx` | Hold-to-speak with "check what I heard" and a speech-language dropdown (English default) |
+| `public/sw.js` · `public/site.webmanifest` | Offline support and install-to-home-screen |
+| `sample-policies/` | Sample policy PDFs for testing uploads and coverage |
 
 `shared/engine` has no dependencies, so the phone, the agent and any server use the same code. In the frontend, import it as `@engine/...`.
 
@@ -98,6 +122,8 @@ node shared/engine/demo.ts    # terminal demo of the engine (add "te" for Telugu
 POST /agent/chat  { "message": "...", "profile": {...}, "lang": "en", "policies": [...] }  →  { facts: [...], mode, ms, answer: { text, sources } | null }
 POST /agent/plan  { "profile": {...} }                    →  LifePlan
 POST /agent/policy-ask { question, policyLabel, details, passages } →  { text, sources }   (Chandan: answers about one saved policy)
+POST /agent/claim-intake { text, today? }                 →  intake + mode   (C-1: the LLM fills only the parts the rules missed)
+POST /agent/claim-ask  { question, claim: [lines], passages } →  { text, notSure }   (C-5: questions about one claim)
 GET  /agent/health                                        →  { model, llm: true|false }
 ```
 
@@ -127,7 +153,7 @@ The agent now uses the official build by default (`npm run agent`). Known misses
 
 ## Overlap to resolve with Chandan
 
-His assistant (`/family/assistant`) has its own question flow and rules for 6 schemes, separate from the engine and agent used by `/plan`. Both work. Before the demo, agree on one path, e.g. his corner button opens `/plan`'s chat, or his finder uses `shared/engine` rules, so families don't get two different answers.
+Partly done: Ask Saathi (`/individual/assistant`) now sends event questions ("my cow died", "broke my leg") to the policy types that can pay and uses the coverage rules first. Original note: his assistant has its own question flow and rules for 6 schemes, separate from the engine and agent used by `/plan`. Both work. Before the demo, agree on one path, e.g. his corner button opens `/plan`'s chat, or his finder uses `shared/engine` rules, so families don't get two different answers.
 
 ## Claim assistance (three levels everywhere)
 
@@ -138,6 +164,8 @@ His assistant (`/family/assistant`) has its own question flow and rules for 6 sc
 | C-3 What to do next | always rules | (explain via C-5) | |
 | C-4 Where do I get this? | fixed AP / TS guidance | never (wrong office = wasted trip) | "Ask insurer / bank / field worker" |
 | C-5 Claim helper chat | documents, deadline, readiness, next steps, where, approval | other questions, from the claim + policy text | "Not sure, ask the insurer" |
+
+**Straight to the answer (individuals):** after the claim questions every saved policy is checked automatically. Covered → the claim opens with that policy, a banner quoting the policy, then documents and steps. None covers it → the reason per policy, then NGO suggestions and government schemes (Karthik's panels, unchanged). Field workers keep the manual list.
 
 ## Offline backup and sync (`src/offline/`)
 
@@ -167,6 +195,11 @@ Also changed: the app no longer signs the person out when it opens without a con
 | Lighter first load for cheap phones | ✅ Done | Pages other than Home and Life Plan load on demand |
 | Scheme rules verified | ✅ Done (9 Dec) | All 8 checked against official sources; each card shows what the family must still confirm |
 | Saved policies → existing cover | ✅ Done | Signed-in families: confirmed, unexpired policies mark schemes "Already have it" and remove matching risks. Tested with unit tests; needs the team's DB server for a live check |
+| Claim assistance C-1 to C-5 + straight to the answer | ✅ Done | Rules first, LLM only when rules can't, else "not sure". Tested in Edge with the real database (9 Dec) |
+| Policy coverage check | 🟡 Works, 2 known bugs | Right on 6 of 8 test questions with the sample health policy. To fix: bullet points merged in quotes; "unless" exceptions answered as a flat No |
+| Offline backup and sync | ✅ Done | Policies and claims on the phone, changes sent when connected. Edge check: still signed in offline, saved data shown. Login renewal and photo shrinking need Karthik |
+| Voice | ✅ Done | Hold-to-speak in chat, Ask Saathi and claims; speech-language dropdown; voice sign-in (not yet browser-checked) |
+| Merged with the team | ✅ Done (9 Dec) | Karthik's redesign, Chandan's Ask Saathi; whole branch merged into `main` (`7656c8c`) |
 | Probabilities | 🟡 Estimates | Expert guesses; to be checked with Trust staff |
 | Scheme Q&A with RAG | 🟡 English done | "explain PMFBY", "what is a waiting period?", "I have 3 cows, what is livestock insurance?" answered by Qwen from verified context, with sources. **Telugu on hold**: qwen2.5:3b writes unreadable Telugu, so Telugu questions get the verified Telugu summary. **Known bug:** "when does my insurance expire" while not signed in can make up a date |
 
@@ -189,7 +222,8 @@ The app says "you can apply / you are likely covered", never "approved". Sources
 
 | Commit | What changed |
 |---|---|
-| *(this commit)* | **Merged into `main`** (approved by Shubham). Main's own commits were already on this branch (same changes, different ids), so this branch's files are kept; `server/.env` stays tracked on main so nobody's local setup breaks (rotate the Neon password and remove it later). Added `sample-policies/Health_Arogya_Raksha_Policy.pdf` (sample family health policy). Tested on 9 Dec: 95 frontend + 45 engine tests; 55 of 56 server tests in 9 suites against Neon (1 test expects INDIVIDUAL for a FAMILY policy, a test mistake); Edge with the real database: sign-in, policies, claims, and offline (still signed in, saved policies and claims shown). Known, fix next: bullet points merged in coverage quotes; "unless" exceptions answered as a flat No |
+| *(this commit)* | README brought up to date: how to run the full app (server, Whisper, demo login, hotspot tip), sample policies and a 5-minute claim and offline test, new files, claim agent API, status rows for claim assistance, coverage check, offline sync, voice and the merge, test counts |
+| `7656c8c` | **Merged into `main`** (approved by Shubham). Main's own commits were already on this branch (same changes, different ids), so this branch's files are kept; `server/.env` stays tracked on main so nobody's local setup breaks (rotate the Neon password and remove it later). Added `sample-policies/Health_Arogya_Raksha_Policy.pdf` (sample family health policy). Tested on 9 Dec: 95 frontend + 45 engine tests; 55 of 56 server tests in 9 suites against Neon (1 test expects INDIVIDUAL for a FAMILY policy, a test mistake); Edge with the real database: sign-in, policies, claims, and offline (still signed in, saved policies and claims shown). Known, fix next: bullet points merged in coverage quotes; "unless" exceptions answered as a flat No |
 | `43574aa` | **Voice sign-in** (`src/components/auth/VoiceDigits.tsx`, `src/voice/digits.ts`): on the mobile-number and OTP steps, **Listen** reads the step aloud ("Please say your 10 digit mobile number", "Please say the code"; the code step reads it on arrival) and **hold the mic** to say the number. Whisper hears it in the app language, the digits fill the box and are read back ("I heard 9 8 4 8 0... press Continue"); nothing is submitted by voice. Understands numerals, "double five", English/Hindi/Telugu number words and scripts, ordinals Whisper writes for Telugu, and a spoken +91 or 0. Hindi voice for read-back. Also: the API server no longer crashes when the Neon database is asleep (renewal scheduler errors are caught). Checked in Edge with a fake mic in English, Telugu and Hindi (number → code → Verify accepted); 50 engine tests (5 new), type check, build |
 | `545b346` | Applied Chandan's `d9c8109` from `main`: the assistant is now called **Ask Saathi** (floating button and page title). His `0882b91` (assistant route and button after the redesign) was already here. 95 frontend tests, type check, build |
 | `708e4c1` | **Offline backup and sync** (`src/offline/`): policies and claims saved on the phone; changes made offline (new or edited policy or claim, checklist, document and photo uploads) are saved, shown at once, and sent in order when a connection comes. Temporary ids are swapped for server ids; refused changes are kept, not lost. No server changes. The app stays signed in when opened offline. Sync notice under the header. 95 frontend tests (10 new) plus a check in Edge that queued changes and photos survive closing the app |
