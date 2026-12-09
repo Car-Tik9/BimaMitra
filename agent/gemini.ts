@@ -9,7 +9,7 @@ export type CloudScope = 'off' | 'schemes' | 'all'
 
 type Config = { keys: string[]; model: string; scope: CloudScope; timeoutMs: number }
 
-let config: Config = { keys: [], model: 'gemini-2.5-flash', scope: 'off', timeoutMs: 20_000 }
+let config: Config = { keys: [], model: 'gemini-3.5-flash-lite', scope: 'off', timeoutMs: 20_000 }
 let restUntil: number[] = []
 let next = 0
 
@@ -30,7 +30,7 @@ export function configureCloudFromEnv(env: NodeJS.ProcessEnv = process.env) {
   const scope = env.AGENT_CLOUD as CloudScope | undefined
   configureCloud({
     keys: (env.GEMINI_API_KEYS ?? env.GEMINI_API_KEY ?? '').split(','),
-    model: env.GEMINI_MODEL || 'gemini-2.5-flash',
+    model: env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
     scope: scope === 'off' || scope === 'schemes' || scope === 'all' ? scope : undefined,
   })
 }
@@ -63,7 +63,8 @@ export async function geminiGenerate(system: string, user: string, maxTokens = 4
     contents: [{ role: 'user', parts: [{ text: user }] }],
     generationConfig: {
       temperature: 0.2,
-      maxOutputTokens: maxTokens,
+      // Newer models may think before answering, and thinking counts against this limit: leave room for it.
+      maxOutputTokens: /2\.5-flash/.test(config.model) ? maxTokens : Math.max(maxTokens * 4, 1024),
       // Flash 2.5 "thinks" by default and that uses up the token budget; short grounded answers don't need it.
       ...(/2\.5-flash/.test(config.model) ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
     },
