@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ExternalLink, MessageCircle, Phone, RotateCcw, Send } from 'lucide-react'
 import { FAQ_SUGGESTIONS, keywordAnswer, unknownAnswer } from '@/ai/policyFaq'
-import { describePolicy, pickPolicies, policyLabel } from '@/ai/policyChat'
-import { searchPolicy } from '@/ai/policySearch'
+import { answeredNothing, describePolicy, expandForSearch, pickPolicies, policyLabel } from '@/ai/policyChat'
+import { checkCoverage, detectEvent } from '@/ai/coverageCheck'
+import { policyDocumentChunks, searchPolicy } from '@/ai/policySearch'
 import { askPolicyModel, type PolicyModelAnswer } from '@/agent/policyAskClient'
 import type { Match } from '@/ai/rag'
 import { RoleGuard } from '@/components/auth/RoleGuard'
@@ -83,6 +84,8 @@ type PolicyAnswer = {
   searchFailed: boolean
   /** Written by the AI model from this policy's own text, when the model is running. */
   written: PolicyModelAnswer | null
+  /** True when `written` came from the fixed coverage rules (quoting the policy), not from the AI. */
+  byRules?: boolean
 }
 
 type Msg =
@@ -271,12 +274,23 @@ function Assistant() {
           let matches: Match[] = []
           let searchFailed = false
           let written: PolicyModelAnswer | null = null
+          // Common events ("leg fracture", "fever", "my cow died", "spectacles"): fixed rules read the policy's own
+          // covered / waiting / not-covered lines. More reliable than the small model, and works offline.
+          if (detectEvent(text) && policy.hasDocument) {
+            try {
+              const ruled = checkCoverage(text, await policyDocumentChunks(policy, scheme), lang)
+              if (ruled) return { id: policy.id, label: policyLabel(policy, lang), direct: null, matches: [], searchFailed: false, written: ruled, byRules: true }
+            } catch {
+              // fall through to the AI answer
+            }
+          }
           // A saved fact (nominee, dates, amounts) answers the question on its own; extra passages only add noise.
           const factual = direct != null && !direct.includes('•')
           // The model reads English only (Qwen cannot write readable Telugu), so Telugu questions keep the plain answers.
           if (!TELUGU.test(text) && !factual) {
             try {
-              const found = await searchPolicy(text, policy, scheme, { k: 6, maxPerSource: 4 })
+              // More passages, at most 3 per source, so the policy's own text isn't crowded out by general guidance.
+              const found = await searchPolicy(expandForSearch(text), policy, scheme, { k: 8, maxPerSource: 3 })
               written = await askPolicyModel({
                 question: text,
                 policyLabel: policyLabel(policy, lang),
@@ -291,7 +305,23 @@ function Assistant() {
           return { id: policy.id, label: policyLabel(policy, lang), direct, matches, searchFailed, written }
         }),
       )
-      setMessages((m) => [...m, { id: nextId.current++, from: 'bot', answers }])
+      // Show only the policies that answered. If none did, say so once instead of once per policy.
+      const useful = answers.filter((answer) => !answeredNothing(answer))
+      if (useful.length) {
+        setMessages((m) => [...m, { id: nextId.current++, from: 'bot', answers: useful }])
+      } else {
+        const names = targets.map((policy) => policyLabel(policy, lang).split(' · ')[0]).join(', ')
+        setMessages((m) => [
+          ...m,
+          say(
+            'bot',
+            t(
+              `Sorry, I couldn't find this in your saved policies (${names}). Please ask the insurer, the bank or your field worker. If you upload the full policy document, I can read more of it.`,
+              `క్షమించండి, మీ సేవ్ చేసిన పాలసీలలో (${names}) ఇది కనిపించలేదు. దయచేసి బీమా కంపెనీ, బ్యాంకు లేదా ఫీల్డ్ వర్కర్‌ను అడగండి. పూర్తి పాలసీ పత్రాన్ని అప్‌లోడ్ చేస్తే మరింత చదవగలను.`,
+            ),
+          ),
+        ])
+      }
     } finally {
       setBusy(false)
     }
@@ -669,10 +699,15 @@ function PolicyAnswers({ answers, lang }: { answers: PolicyAnswer[]; lang: Lang 
                   </details>
                 ) : null}
                 <p className="mt-2 text-xs text-muted">
-                  {t(
-                    'Written by an AI from your policy text. Please check the source, and ask the insurer if unsure.',
-                    'మీ పాలసీ పాఠం నుండి AI రాసింది. మూలాన్ని చూడండి, సందేహం ఉంటే బీమా కంపెనీని అడగండి.',
-                  )}
+                  {answer.byRules
+                    ? t(
+                        'Checked against your policy document (quoted above). Only the insurer decides a claim.',
+                        'మీ పాలసీ పత్రంతో సరిచూశాం (పైన ఉల్లేఖించాం). క్లెయిమ్‌పై నిర్ణయం బీమా కంపెనీదే.',
+                      )
+                    : t(
+                        'Written by an AI from your policy text. Please check the source, and ask the insurer if unsure.',
+                        'మీ పాలసీ పాఠం నుండి AI రాసింది. మూలాన్ని చూడండి, సందేహం ఉంటే బీమా కంపెనీని అడగండి.',
+                      )}
                 </p>
               </div>
             ) : null}

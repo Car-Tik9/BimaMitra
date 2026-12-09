@@ -41,21 +41,43 @@ const FIELD_MEANINGS: [RegExp, string][] = [
   [/policy (?:number|no)|certificate (?:number|no)/i, 'This is the policy number.'],
 ]
 
+/** Section headings in policy documents ("WHAT IS NOT COVERED (EXCLUSIONS)", "Section 4: Waiting periods"). */
+const SECTION_WORDS = /cover|exclu|waiting|claim|benefit|condition|document|definition|how to|premium|schedule|renewal|cancel|grievance|contact/i
+
+export function isSectionHeading(line: string): boolean {
+  if (line.length > 80 || !SECTION_WORDS.test(line)) return false
+  if (/^(section|part|chapter)\s*[\dIVX]+\b/i.test(line)) return true
+  if (line.includes(':')) return false
+  const letters = line.replace(/[^A-Za-z]/g, '')
+  return letters.length >= 6 && letters.replace(/[^A-Z]/g, '').length / letters.length >= 0.8
+}
+
 /**
  * Splits OCR text from a policy document into one passage per line. A "Label: value" line
  * is matched as a plain sentence ("The nominee name is Ravi Kumar. This is the person who...")
  * but shown to the user as written. Other lines are grouped into short passages.
+ * Each passage remembers the section it sits under: its source becomes "Your policy document ·
+ * WHAT IS NOT COVERED", so "Cosmetic treatment." is never mistaken for something that is covered.
  */
 export function chunkDocument(text: string, source: string): Chunk[] {
   const chunks: Chunk[] = []
   let loose: string[] = []
+  let section = ''
+  const where = () => (section ? `${source} · ${section}` : source)
+  const withSection = (chunk: Chunk): Chunk =>
+    section ? { ...chunk, embedText: `${section}: ${chunk.embedText ?? chunk.text}` } : chunk
   const flush = () => {
-    if (loose.length) chunks.push(...chunkText(loose.join('\n'), source, 120))
+    if (loose.length) chunks.push(...chunkText(loose.join('\n'), where(), 120).map(withSection))
     loose = []
   }
   for (const raw of text.replace(/\r/g, '').split('\n')) {
     const line = raw.replace(/\s+/g, ' ').trim()
     if (line.length < 3) continue
+    if (isSectionHeading(line)) {
+      flush()
+      section = line
+      continue
+    }
     const match = line.match(/^([A-Za-z][A-Za-z '()/.]{1,40}?)\s*[:|=–-]\s*(.+)$/)
     if (!match) {
       loose.push(line)
@@ -64,11 +86,13 @@ export function chunkDocument(text: string, source: string): Chunk[] {
     flush()
     const [, label, value] = match
     const meaning = FIELD_MEANINGS.find(([pattern]) => pattern.test(label))?.[1]
-    chunks.push({
-      source,
-      text: line,
-      embedText: `The ${label.trim().toLowerCase()} is ${value.trim()}.${meaning ? ` ${meaning}` : ''}`,
-    })
+    chunks.push(
+      withSection({
+        source: where(),
+        text: line,
+        embedText: `The ${label.trim().toLowerCase()} is ${value.trim()}.${meaning ? ` ${meaning}` : ''}`,
+      }),
+    )
   }
   flush()
   return chunks
@@ -109,7 +133,7 @@ export function buildPolicyChunks(policy: PolicyDocument, scheme: Scheme | null)
   return chunks
 }
 
-/** Groups sources such as "Life Insurance: How to claim" under "Life Insurance". */
+/** Groups sources such as "Life Insurance: How to claim" under "Life Insurance". Document sections stay separate. */
 const sourceGroup = (source: string) => source.split(':')[0]
 
 /**

@@ -116,3 +116,37 @@ describe('policyholder questions', () => {
     expect(answerPolicyQuestion('who is the nominee', policy, null, 'en')).toBe('Nominee: Suresh Kumar')
   })
 })
+
+import { isSectionHeading } from './rag'
+
+describe('policy document sections', () => {
+  const doc = `SAMPLE POLICY
+Nominee Name: Ravi Kumar
+WHAT IS COVERED
+In-patient hospitalisation for more than 24 hours.
+WAITING PERIODS
+Initial waiting period: 30 days for any illness. Accidents are covered from day one.
+WHAT IS NOT COVERED (EXCLUSIONS)
+Cosmetic or beauty treatment.
+Section 7: How to claim
+Inform the insurer within 24 hours.`
+  const chunks = chunkDocument(doc, 'Your policy document')
+  const find = (text: string) => chunks.find((c) => c.text.includes(text))!
+
+  it('knows which section each line sits under', () => {
+    expect(find('In-patient').source).toBe('Your policy document · WHAT IS COVERED')
+    expect(find('Accidents are covered').source).toBe('Your policy document · WAITING PERIODS')
+    expect(find('Cosmetic').source).toBe('Your policy document · WHAT IS NOT COVERED (EXCLUSIONS)')
+    expect(find('Inform the insurer').source).toBe('Your policy document · Section 7: How to claim')
+    expect(find('Cosmetic').embedText).toContain('NOT COVERED')
+  })
+  it('keeps text before the first heading as before', () => {
+    expect(find('Nominee Name').source).toBe('Your policy document')
+    expect(find('SAMPLE POLICY').source).toBe('Your policy document')
+  })
+  it('does not treat ordinary lines as headings', () => {
+    expect(isSectionHeading('SAMPLE POLICY')).toBe(false)
+    expect(isSectionHeading('Cosmetic or beauty treatment.')).toBe(false)
+    expect(isSectionHeading('Policy Number: SH-2026-0042')).toBe(false)
+  })
+})

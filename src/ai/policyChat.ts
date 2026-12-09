@@ -65,8 +65,9 @@ const GENERIC_WORDS = new Set([
 ])
 
 const TYPE_WORDS: [InsuranceType, RegExp][] = [
-  ['HEALTH', /\b(health|hospital|medical|cashless)\b|ఆరోగ్య/i],
-  ['LIFE', /\b(life|term plan|death)\b|జీవిత/i],
+  // Injuries, illness and treatment are health-policy questions even when "health" is not said.
+  ['HEALTH', /\b(health|hospital|hospitali[sz]ation|medical|cashless|fracture|broken|injur(y|ies|ed)|accident|surgery|operation|illness|ill|sick|disease|fever|treatment|admit(ted)?|admission|doctor|medicine|pregnan(t|cy)|delivery)\b|ఆరోగ్య|ఆసుపత్రి|గాయం|ప్రమాదం|జబ్బు|చికిత్స|ఆపరేషన్/i],
+  ['LIFE', /\b(life|term plan|death|died|dies|pass(ed)? away)\b|జీవిత|మరణం/i],
   ['MOTOR', /\b(motor|vehicle|bike|car|scooter|two.?wheeler|auto)\b|వాహన/i],
   ['CROP', /\b(crop|farm|harvest|paddy)\b|పంట/i],
   ['LIVESTOCK', /\b(livestock|cow|buffalo|goat|sheep|cattle|animal)\b|పశు|ఆవు|గేదె/i],
@@ -96,4 +97,30 @@ export function pickPolicies(question: string, policies: PolicyDocument[]): Poli
   const types = TYPE_WORDS.filter(([, pattern]) => pattern.test(question)).map(([type]) => type)
   const byType = policies.filter((policy) => types.includes(policy.insuranceType))
   return byType.length ? byType : policies
+}
+
+/** Everyday words → the words policy documents use, so "leg fracture" finds "Accidents are covered". */
+const SEARCH_TERMS: [RegExp, string][] = [
+  [/fracture|broken|injur|wound|accident|fell|fall|గాయం|ప్రమాదం/i, 'accident injury hospitalisation treatment covered'],
+  [/ill|sick|disease|fever|infection|జబ్బు/i, 'illness disease hospitalisation treatment waiting period covered'],
+  [/surgery|operation|ఆపరేషన్/i, 'surgery hospitalisation day-care procedure waiting period covered'],
+  [/pregnan|delivery|maternity/i, 'maternity delivery hospitalisation covered exclusions'],
+  [/die|died|death|dead|మరణం/i, 'death claim nominee documents'],
+  [/claim|how do i get|money back|reimburs/i, 'how to claim documents within days'],
+]
+
+/** The question plus the words a policy would use for it. Only the search sees this; the model gets the original. */
+export function expandForSearch(question: string): string {
+  const extra = SEARCH_TERMS.filter(([pattern]) => pattern.test(question)).map(([, words]) => words)
+  return extra.length ? `${question} ${extra.join(' ')}` : question
+}
+
+/** The agent's exact reply when the policy text does not answer the question (see agent/policyAnswer.ts). */
+export const MODEL_NOT_FOUND = 'I could not find this in your policy'
+
+/** True when a policy gave nothing useful for this question. */
+export function answeredNothing(answer: { direct: string | null; matches: unknown[]; written: { text: string } | null }): boolean {
+  if (answer.direct) return false
+  if (answer.written) return answer.written.text.trim().startsWith(MODEL_NOT_FOUND)
+  return answer.matches.length === 0
 }

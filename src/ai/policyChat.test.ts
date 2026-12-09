@@ -51,3 +51,31 @@ describe('describePolicy / policyLabel', () => {
     expect(policyLabel(base, 'te')).toContain('ఆరోగ్య బీమా')
   })
 })
+
+import { answeredNothing, expandForSearch } from './policyChat'
+
+describe('everyday health questions', () => {
+  const health = { id: 'h', insuranceType: 'HEALTH', insurerName: 'Sample Grameen Health Insurance (SAMPLE)' } as PolicyDocument
+  const crop = { id: 'c', insuranceType: 'CROP', insurerName: 'PMFBY – Sample General Insurance (SAMPLE)' } as PolicyDocument
+  const life = { id: 'l', insuranceType: 'LIFE', insurerName: 'PMJJBY – Sample Bank (SAMPLE)' } as PolicyDocument
+
+  it('sends injury and illness questions to health policies only', () => {
+    expect(pickPolicies('what insurance can i get for leg fracture', [crop, health, life]).map((p) => p.id)).toEqual(['h'])
+    expect(pickPolicies('my son is sick with fever, is it covered?', [crop, health]).map((p) => p.id)).toEqual(['h'])
+    expect(pickPolicies('my husband died, what do I do', [crop, health, life]).map((p) => p.id)).toEqual(['l'])
+  })
+
+  it('adds the words a policy uses, so search finds "Accidents are covered"', () => {
+    expect(expandForSearch('leg fracture')).toContain('accident')
+    expect(expandForSearch('leg fracture')).toContain('hospitalisation')
+    expect(expandForSearch('who is the nominee')).toBe('who is the nominee')
+  })
+
+  it('treats the model saying "not found" as no answer', () => {
+    const notFound = { direct: null, matches: [{}], written: { text: 'I could not find this in your policy. Please ask the insurer.' } }
+    const found = { direct: null, matches: [], written: { text: 'Accidents are covered from day one [1].' } }
+    expect(answeredNothing(notFound)).toBe(true)
+    expect(answeredNothing(found)).toBe(false)
+    expect(answeredNothing({ direct: 'Nominee: Ravi Kumar', matches: [], written: null })).toBe(false)
+  })
+})

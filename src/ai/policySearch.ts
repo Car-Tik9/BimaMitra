@@ -33,12 +33,7 @@ async function buildIndex(policy: PolicyDocument, scheme: Scheme | null): Promis
   return { chunks, vectors: await embed(chunks.map((chunk) => chunk.embedText ?? chunk.text)) }
 }
 
-export async function searchPolicy(
-  question: string,
-  policy: PolicyDocument,
-  scheme: Scheme | null,
-  options: { k?: number; maxPerSource?: number } = {},
-): Promise<Match[]> {
+function getIndex(policy: PolicyDocument, scheme: Scheme | null): Promise<Index> {
   const key = `${policy.id}:${policy.updatedAt}:${scheme?.id ?? ''}`
   let index = indexes.get(key)
   if (!index) {
@@ -46,7 +41,23 @@ export async function searchPolicy(
     indexes.set(key, index)
     index.catch(() => indexes.delete(key))
   }
-  const { chunks, vectors } = await index
+  return index
+}
+
+/** The passages read from the policy's uploaded document (with their sections), for the coverage check. */
+export async function policyDocumentChunks(policy: PolicyDocument, scheme: Scheme | null): Promise<Chunk[]> {
+  if (!policy.hasDocument) return []
+  const { chunks } = await getIndex(policy, scheme)
+  return chunks.filter((chunk) => chunk.source.startsWith('Your policy document'))
+}
+
+export async function searchPolicy(
+  question: string,
+  policy: PolicyDocument,
+  scheme: Scheme | null,
+  options: { k?: number; maxPerSource?: number } = {},
+): Promise<Match[]> {
+  const { chunks, vectors } = await getIndex(policy, scheme)
   const [query] = await embed([question])
   return rank(query, vectors, chunks, options.k, undefined, options.maxPerSource)
 }
