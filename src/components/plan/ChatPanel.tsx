@@ -27,7 +27,7 @@ import {
   type AgentReply,
   type PolicySummary,
 } from '@/agent/agentClient'
-import { HeardBar, HoldToSpeakButton, VoiceStatus } from '@/components/voice/HoldToSpeak'
+import { HeardBar, HoldToSpeakButton, SpeechLanguageSelect, VoiceStatus } from '@/components/voice/HoldToSpeak'
 import { cn } from '@/lib/cn'
 import { useHoldToSpeak } from '@/voice/useHoldToSpeak'
 
@@ -601,6 +601,7 @@ export function ChatPanel({
       </form>
 
       <div className="px-3 pb-2">
+        <SpeechLanguageSelect voice={voice} lang={lang} />
         <VoiceStatus voice={voice} lang={lang} />
       </div>
     </section>

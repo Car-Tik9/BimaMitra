@@ -8,7 +8,7 @@ import { policyDocumentChunks, searchPolicy } from '@/ai/policySearch'
 import { askPolicyModel, type PolicyModelAnswer } from '@/agent/policyAskClient'
 import type { Match } from '@/ai/rag'
 import { RoleGuard } from '@/components/auth/RoleGuard'
-import { HeardBar, HoldToSpeakButton, VoiceStatus } from '@/components/voice/HoldToSpeak'
+import { HeardBar, HoldToSpeakButton, SpeechLanguageSelect, VoiceStatus } from '@/components/voice/HoldToSpeak'
 import { useHoldToSpeak } from '@/voice/useHoldToSpeak'
 import { schemeService } from '@/coverage/SchemeService'
 import type { Scheme } from '@/coverage/types'
@@ -576,6 +576,7 @@ function Assistant() {
             <Send className="h-5 w-5" aria-hidden />
           </button>
         </form>
+        <SpeechLanguageSelect voice={voice} lang={lang} />
         <VoiceStatus voice={voice} lang={lang} />
       </PageContainer>
     </section>

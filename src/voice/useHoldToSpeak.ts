@@ -8,7 +8,34 @@ import { useEffect, useRef, useState } from 'react'
 /** Shorter than this is a tap, not speech. */
 const MIN_HOLD_MS = 500
 
+/** Languages Whisper is asked to hear. English is the default; "auto" lets Whisper detect it. */
+export const SPEECH_LANGUAGES = [
+  { code: 'en', label: 'English' },
+  { code: 'te', label: 'తెలుగు (Telugu)' },
+  { code: 'hi', label: 'हिन्दी (Hindi)' },
+  { code: 'ta', label: 'தமிழ் (Tamil)' },
+  { code: 'kn', label: 'ಕನ್ನಡ (Kannada)' },
+  { code: 'mr', label: 'मराठी (Marathi)' },
+  { code: 'bn', label: 'বাংলা (Bengali)' },
+  { code: 'auto', label: 'Auto-detect' },
+] as const
+export type SpeechLanguage = (typeof SPEECH_LANGUAGES)[number]['code']
+
+const LANGUAGE_KEY = 'bimamitra.speechLanguage'
+
+function savedLanguage(): SpeechLanguage {
+  try {
+    const value = localStorage.getItem(LANGUAGE_KEY)
+    return SPEECH_LANGUAGES.some((l) => l.code === value) ? (value as SpeechLanguage) : 'en'
+  } catch {
+    return 'en'
+  }
+}
+
 export type HoldToSpeak = {
+  /** The language Whisper listens for (remembered on this phone, shared by both chats). */
+  language: SpeechLanguage
+  setLanguage: (language: SpeechLanguage) => void
   recording: boolean
   transcribing: boolean
   /** 'too-short' | 'failed' | a browser message, or '' */
@@ -21,6 +48,18 @@ export function useHoldToSpeak(onHeard: (text: string) => void, disabled = false
   const [recording, setRecording] = useState(false)
   const [transcribing, setTranscribing] = useState(false)
   const [error, setError] = useState('')
+  const [language, setLanguageState] = useState<SpeechLanguage>(savedLanguage)
+  const languageRef = useRef(language)
+
+  function setLanguage(next: SpeechLanguage) {
+    languageRef.current = next
+    setLanguageState(next)
+    try {
+      localStorage.setItem(LANGUAGE_KEY, next)
+    } catch {
+      // storage blocked: the choice still applies for this visit
+    }
+  }
   const recorderRef = useRef<MediaRecorder | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
   /** True while the button is held; the release may come before the microphone is ready. */
@@ -82,6 +121,7 @@ export function useHoldToSpeak(onHeard: (text: string) => void, disabled = false
           if (!audio.size) throw new Error('No audio was recorded.')
           const form = new FormData()
           form.append('audio', audio, 'recording.webm')
+          form.append('language', languageRef.current)
           const response = await fetch('/voice/transcribe', { method: 'POST', body: form })
           if (!response.ok) throw new Error('Whisper transcription failed.')
           const data = (await response.json()) as { text?: string }
@@ -108,5 +148,5 @@ export function useHoldToSpeak(onHeard: (text: string) => void, disabled = false
     }
   }
 
-  return { recording, transcribing, error, start, stop }
+  return { language, setLanguage, recording, transcribing, error, start, stop }
 }

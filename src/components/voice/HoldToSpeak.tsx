@@ -1,6 +1,6 @@
 import { LoaderCircle, Mic, Square } from 'lucide-react'
 import { cn } from '@/lib/cn'
-import type { HoldToSpeak } from '@/voice/useHoldToSpeak'
+import { SPEECH_LANGUAGES, type HoldToSpeak, type SpeechLanguage } from '@/voice/useHoldToSpeak'
 
 type Lang = 'en' | 'te'
 const t = (lang: Lang, en: string, te: string) => (lang === 'te' ? te : en)
@@ -91,5 +91,28 @@ export function HeardBar({ lang, onSend, onRetry }: { lang: Lang; onSend: () => 
         </button>
       </div>
     </div>
+  )
+}
+
+/** Which language to listen for. English by default. */
+export function SpeechLanguageSelect({ voice, lang }: { voice: HoldToSpeak; lang: Lang }) {
+  const label = t(lang, 'Speaking language', 'మాట్లాడే భాష')
+  return (
+    <label className="flex items-center gap-2 px-1 pt-2 text-sm text-muted">
+      <span>{label}:</span>
+      <select
+        value={voice.language}
+        onChange={(e) => voice.setLanguage(e.target.value as SpeechLanguage)}
+        disabled={voice.recording || voice.transcribing}
+        aria-label={label}
+        className="min-h-9 rounded-control border border-line bg-white px-2 text-sm font-semibold text-ink"
+      >
+        {SPEECH_LANGUAGES.map((l) => (
+          <option key={l.code} value={l.code}>
+            {l.label}
+          </option>
+        ))}
+      </select>
+    </label>
   )
 }

@@ -3,13 +3,16 @@ import os
 import tempfile
 
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, UploadFile, File, HTTPException
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from speech.whisper_service import WhisperSpeechService
 
 
 whisper_service = None
+
+# Whisper language codes offered in the app, plus "auto" (detect).
+SUPPORTED_LANGUAGES = {"en", "te", "hi", "ta", "kn", "mr", "bn", "auto"}
 
 
 @asynccontextmanager
@@ -61,8 +64,17 @@ def health():
 
 @app.post("/transcribe")
 async def transcribe_audio(
-    audio: UploadFile = File(...)
+    audio: UploadFile = File(...),
+    # Speech language. English by default; "auto" lets Whisper detect it.
+    language: str = Form("en"),
 ):
+
+    language = (language or "en").strip().lower()
+    if language not in SUPPORTED_LANGUAGES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported language '{language}'. Use one of: {', '.join(sorted(SUPPORTED_LANGUAGES))}."
+        )
 
     if not audio.content_type or not audio.content_type.startswith("audio/"):
         raise HTTPException(
@@ -100,7 +112,10 @@ async def transcribe_audio(
             temp_file.write(content)
 
         # Convert speech into text
-        result = whisper_service.transcribe(temp_path)
+        result = whisper_service.transcribe(
+            temp_path,
+            language=None if language == "auto" else language
+        )
 
         return {
             "success": True,
