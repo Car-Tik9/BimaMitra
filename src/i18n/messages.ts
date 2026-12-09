@@ -386,6 +386,40 @@ export type Messages = {
       string
     >
   }
+  ngos: {
+    sectionTitle: string
+    sectionSubtitle: string
+    disclaimer: string
+    loading: string
+    loadError: string
+    location: string
+    whyRecommended: string
+    eligibility: string
+    officialSource: string
+    confirmEligibility: string
+    call: string
+    email: string
+    website: string
+    close: string
+    countLabel: string
+    ngoCardTitle: string
+    ngoCardBody: string
+    ngoEmpty: string
+    viewNgos: string
+    schemesCardTitle: string
+    schemesCardBody: string
+    schemesEmpty: string
+    schemesNote: string
+    exploreSchemes: string
+    ngoPanelTitle: string
+    ngoPanelSubtitle: string
+    schemesPanelTitle: string
+    schemesPanelSubtitle: string
+    searchNgos: string
+    searchSchemes: string
+    filterAll: string
+    verification: Record<'VERIFIED' | 'PARTIALLY_VERIFIED' | 'UNVERIFIED', string>
+  }
 }
 
 export const messages: Record<Locale, Messages> = {
@@ -845,6 +879,45 @@ export const messages: Record<Locale, Messages> = {
         NON_RENEWABLE: 'Not renewable',
       },
     },
+    ngos: {
+      sectionTitle: 'Additional Support',
+      sectionSubtitle: 'Optional help near you. You can continue your claim without opening these.',
+      disclaimer:
+        'An NGO recommendation does not mean the organisation handles insurance claims or that your insurance claim is approved. This is additional support you can use if insurance does not cover your situation.',
+      loading: 'Looking for organisations that may help…',
+      loadError: 'Could not load organisation suggestions. Please try again.',
+      location: 'Location',
+      whyRecommended: 'Why recommended',
+      eligibility: 'Who can use',
+      officialSource: 'Official source',
+      confirmEligibility: 'Confirm eligibility and benefits from official scheme rules before applying.',
+      call: 'Call',
+      email: 'Email',
+      website: 'Website',
+      close: 'Close',
+      countLabel: '{count} suggestions',
+      ngoCardTitle: 'NGOs Near You',
+      ngoCardBody: 'Organisations that may provide additional support.',
+      ngoEmpty: 'No matching organisations found in your area yet.',
+      viewNgos: 'View NGOs',
+      schemesCardTitle: 'Government Schemes & Services',
+      schemesCardBody: 'Government benefits and schemes that may be relevant to your situation.',
+      schemesEmpty: 'No matching government schemes found for this claim type yet.',
+      schemesNote: 'Visit the nearest government office for more details about these schemes.',
+      exploreSchemes: 'Explore Schemes',
+      ngoPanelTitle: 'NGOs Near You',
+      ngoPanelSubtitle: 'Trusted organisations that may help. Contact them to confirm current services.',
+      schemesPanelTitle: 'Government Schemes & Services',
+      schemesPanelSubtitle: 'These are government programmes, not NGOs.',
+      searchNgos: 'Search organisations',
+      searchSchemes: 'Search schemes',
+      filterAll: 'All',
+      verification: {
+        VERIFIED: 'Verified',
+        PARTIALLY_VERIFIED: 'Partially verified',
+        UNVERIFIED: 'Not yet verified',
+      },
+    },
   },
   te: {
     documentTitle: 'బీమామిత్ర — మీ బీమా తోడు',
@@ -1300,6 +1373,45 @@ export const messages: Record<Locale, Messages> = {
         UNKNOWN: 'తెలియదు',
         INACTIVE: 'చురుకుగా లేదు',
         NON_RENEWABLE: 'పునరుద్ధరణకు కాదు',
+      },
+    },
+    ngos: {
+      sectionTitle: 'అదనపు మద్దతు',
+      sectionSubtitle: 'మీ దగ్గర ఐచ్ఛిక సహాయం. వీటిని తెరవకుండానే క్లెయిమ్ కొనసాగించవచ్చు.',
+      disclaimer:
+        'సంస్థ సూచన అంటే ఆ సంస్థ బీమా క్లెయిమ్‌లు నిర్వహిస్తుందని కాదు, లేదా మీ క్లెయిమ్ ఆమోదం అయిందని కాదు. బీమా మీ పరిస్థితిని కవర్ చేయకపోతే మీరు ఉపయోగించగల అదనపు మద్దతు ఇది.',
+      loading: 'సహాయం చేయగల సంస్థల కోసం చూస్తున్నాం…',
+      loadError: 'సంస్థ సూచనలు లోడ్ కాలేదు. మళ్లీ ప్రయత్నించండి.',
+      location: 'ప్రాంతం',
+      whyRecommended: 'ఎందుకు సూచించబడింది',
+      eligibility: 'ఎవరు ఉపయోగించవచ్చు',
+      officialSource: 'అధికారిక మూలం',
+      confirmEligibility: 'దరఖాస్తు ముందు అధికారిక నియమాల నుంచి అర్హత మరియు ప్రయోజనాలను నిర్ధారించండి.',
+      call: 'కాల్',
+      email: 'ఇమెయిల్',
+      website: 'వెబ్‌సైట్',
+      close: 'మూసివేయి',
+      countLabel: '{count} సూచనలు',
+      ngoCardTitle: 'మీ దగ్గరి సంస్థలు',
+      ngoCardBody: 'అదనపు మద్దతు ఇవ్వగల సంస్థలు.',
+      ngoEmpty: 'మీ ప్రాంతంలో సరిపోయే సంస్థలు ఇంకా కనబడలేదు.',
+      viewNgos: 'సంస్థలు చూడండి',
+      schemesCardTitle: 'ప్రభుత్వ పథకాలు & సేవలు',
+      schemesCardBody: 'మీ పరిస్థితికి సంబంధించిన ప్రభుత్వ ప్రయోజనాలు మరియు పథకాలు.',
+      schemesEmpty: 'ఈ క్లెయిమ్ రకానికి సరిపోయే ప్రభుత్వ పథకాలు ఇంకా లేవు.',
+      schemesNote: 'ఈ పథకాల గురించి మరిన్ని వివరాలకు సమీప ప్రభుత్వ కార్యాలయాన్ని సంప్రదించండి.',
+      exploreSchemes: 'పథకాలు చూడండి',
+      ngoPanelTitle: 'మీ దగ్గరి సంస్థలు',
+      ngoPanelSubtitle: 'సహాయం చేయగల సంస్థలు. ప్రస్తుత సేవలను నిర్ధారించడానికి వారిని సంప్రదించండి.',
+      schemesPanelTitle: 'ప్రభుత్వ పథకాలు & సేవలు',
+      schemesPanelSubtitle: 'ఇవి ప్రభుత్వ కార్యక్రమాలు, సంస్థలు కావు.',
+      searchNgos: 'సంస్థలు వెతకండి',
+      searchSchemes: 'పథకాలు వెతకండి',
+      filterAll: 'అన్నీ',
+      verification: {
+        VERIFIED: 'ధృవీకరించబడింది',
+        PARTIALLY_VERIFIED: 'పాక్షికంగా ధృవీకరించబడింది',
+        UNVERIFIED: 'ఇంకా ధృవీకరించలేదు',
       },
     },
   },
