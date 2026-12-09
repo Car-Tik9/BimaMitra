@@ -1,26 +1,32 @@
+import { ChevronDown, ShieldCheck, ShieldOff } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { effectiveStatus, groupByWorker, type ConsentRecord } from '@/components/individual/consentView'
 import { individualConsentService } from '@/fieldWorker/FieldWorkerService'
 import { useLanguage } from '@/i18n/LanguageProvider'
-
-type ConsentItem = {
-  id: string
-  consentPurpose: string
-  status: string
-  grantedAt: string
-  expiresAt: string
-  fieldWorker: { id: string; fullName: string; workerId: string | null }
-}
+import { cn } from '@/lib/cn'
 
 type WorkerOption = { id: string; fullName: string; workerId: string | null }
 
 export function IndividualConsentPanel({ individualId }: { individualId: string }) {
-  const { messages } = useLanguage()
+  const { messages, locale } = useLanguage()
   const fw = messages.fieldWorker
-  const [items, setItems] = useState<ConsentItem[]>([])
+  const t = (en: string, te: string, hi: string) => (locale === 'te' ? te : locale === 'hi' ? hi : en)
+  const [items, setItems] = useState<ConsentRecord[]>([])
   const [workers, setWorkers] = useState<WorkerOption[]>([])
   const [selectedWorker, setSelectedWorker] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+
+  const date = (iso: string | null | undefined) =>
+    iso
+      ? new Intl.DateTimeFormat(locale === 'te' ? 'te-IN' : locale === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso))
+      : ''
+  const purpose = (value: string) =>
+    value === 'GENERAL_ASSISTANCE'
+      ? t('General help', 'సాధారణ సహాయం', 'सामान्य सहायता')
+      : value === 'REGISTRATION'
+        ? t('Registration help', 'నమోదు సహాయం', 'पंजीकरण सहायता')
+        : value.replaceAll('_', ' ').toLowerCase()
 
   async function load() {
     const result = await individualConsentService.list(individualId)
@@ -28,11 +34,9 @@ export function IndividualConsentPanel({ individualId }: { individualId: string 
       setError(result.message || fw.loadError)
       return
     }
+    setError(null)
     setItems(result.value.items)
     setWorkers(result.value.assignedWorkers)
-    if (!selectedWorker && result.value.assignedWorkers[0]) {
-      setSelectedWorker(result.value.assignedWorkers[0].id)
-    }
   }
 
   useEffect(() => {
@@ -40,10 +44,16 @@ export function IndividualConsentPanel({ individualId }: { individualId: string 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- load on family change
   }, [individualId])
 
-  async function grant() {
-    if (!selectedWorker) return
+  const groups = groupByWorker(items)
+  const hasAccess = new Set(groups.filter((g) => g.active).map((g) => g.worker.id))
+  // Only workers who do not have access now can be given it; giving it twice only made duplicate records.
+  const canGrant = workers.filter((w) => !hasAccess.has(w.id))
+  const chosen = canGrant.some((w) => w.id === selectedWorker) ? selectedWorker : (canGrant[0]?.id ?? '')
+
+  async function grant(workerId: string) {
+    if (!workerId || hasAccess.has(workerId)) return
     setBusy(true)
-    const result = await individualConsentService.grant(individualId, selectedWorker)
+    const result = await individualConsentService.grant(individualId, workerId)
     setBusy(false)
     if (!result.ok) {
       setError(result.message || fw.loadError)
@@ -72,43 +82,94 @@ export function IndividualConsentPanel({ individualId }: { individualId: string 
         </p>
       ) : null}
 
-      <ul className="space-y-3">
-        {items.length === 0 ? (
-          <li className="text-base text-muted">{fw.noConsents}</li>
-        ) : (
-          items.map((item) => (
-            <li key={item.id} className="rounded-control border border-line p-3">
-              <p className="font-bold text-ink">{item.fieldWorker.fullName}</p>
-              <p className="text-sm text-muted">
-                {item.consentPurpose.replaceAll('_', ' ')} · {item.status}
-              </p>
-              {item.status === 'ACTIVE' ? (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void revoke(item.id)}
-                  className="mt-2 min-h-10 rounded-control border border-line px-3 text-sm font-bold text-ink"
-                >
-                  {fw.revokeConsent}
-                </button>
-              ) : null}
-            </li>
-          ))
-        )}
-      </ul>
+      {groups.length === 0 ? (
+        <p className="text-base text-muted">{fw.noConsents}</p>
+      ) : (
+        <ul className="space-y-3">
+          {groups.map(({ worker, active, latest, history }) => {
+            const assigned = workers.some((w) => w.id === worker.id)
+            const ended = effectiveStatus(latest)
+            return (
+              <li key={worker.id} className={cn('rounded-control border p-3', active ? 'border-leaf/50 bg-leaf/5' : 'border-line')}>
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="font-bold text-ink">
+                      {worker.fullName}
+                      {worker.workerId ? <span className="font-normal text-muted"> · {worker.workerId}</span> : null}
+                    </p>
+                    {active ? (
+                      <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-forest">
+                        <ShieldCheck className="h-4 w-4" aria-hidden />
+                        {t('Has access', 'ప్రాప్యత ఉంది', 'पहुँच है')} · {purpose(active.consentPurpose)} ·{' '}
+                        {t(`until ${date(active.expiresAt)}`, `${date(active.expiresAt)} వరకు`, `${date(active.expiresAt)} तक`)}
+                      </p>
+                    ) : (
+                      <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
+                        <ShieldOff className="h-4 w-4" aria-hidden />
+                        {ended === 'REVOKED'
+                          ? t(`No access · you removed it on ${date(latest.revokedAt)}`, `ప్రాప్యత లేదు · ${date(latest.revokedAt)}న మీరు తీసివేశారు`, `पहुँच नहीं · आपने ${date(latest.revokedAt)} को हटाई`)
+                          : t(`No access · ended on ${date(latest.expiresAt)}`, `ప్రాప్యత లేదు · ${date(latest.expiresAt)}న ముగిసింది`, `पहुँच नहीं · ${date(latest.expiresAt)} को समाप्त`)}
+                      </p>
+                    )}
+                  </div>
+                  {active ? (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void revoke(active.id)}
+                      className="min-h-10 shrink-0 rounded-control border border-line bg-white px-3 text-sm font-bold text-ink disabled:opacity-60"
+                    >
+                      {fw.revokeConsent}
+                    </button>
+                  ) : assigned ? (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void grant(worker.id)}
+                      className="min-h-10 shrink-0 rounded-control bg-forest px-3 text-sm font-bold text-white disabled:opacity-60"
+                    >
+                      {t('Give access again', 'మళ్ళీ ప్రాప్యత ఇవ్వండి', 'फिर से पहुँच दें')}
+                    </button>
+                  ) : null}
+                </div>
 
-      {workers.length > 0 ? (
+                {history.length ? (
+                  <details className="group mt-2">
+                    <summary className="flex cursor-pointer list-none items-center gap-1 text-xs font-bold text-forest">
+                      <ChevronDown className="h-3.5 w-3.5 transition group-open:rotate-180" aria-hidden />
+                      {t(`Past access (${history.length})`, `గత ప్రాప్యత (${history.length})`, `पिछली पहुँच (${history.length})`)}
+                    </summary>
+                    <ul className="mt-1 space-y-0.5 text-xs text-muted">
+                      {history.map((r) => (
+                        <li key={r.id}>
+                          {t('Given', 'ఇచ్చారు', 'दी गई')} {date(r.grantedAt)} →{' '}
+                          {effectiveStatus(r) === 'REVOKED'
+                            ? t(`removed ${date(r.revokedAt)}`, `${date(r.revokedAt)} తీసివేశారు`, `${date(r.revokedAt)} हटाई`)
+                            : t(`ended ${date(r.expiresAt)}`, `${date(r.expiresAt)} ముగిసింది`, `${date(r.expiresAt)} समाप्त`)}{' '}
+                          · {purpose(r.consentPurpose)}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                ) : null}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      {canGrant.length > 0 ? (
         <div className="space-y-2 rounded-control border border-line bg-indigo-light p-3">
           <label className="block text-sm font-semibold text-ink" htmlFor="consent-worker">
             {fw.grantConsent}
           </label>
           <select
             id="consent-worker"
-            value={selectedWorker}
+            value={chosen}
             onChange={(event) => setSelectedWorker(event.target.value)}
             className="min-h-12 w-full rounded-control border border-line bg-white px-3"
           >
-            {workers.map((worker) => (
+            {canGrant.map((worker) => (
               <option key={worker.id} value={worker.id}>
                 {worker.fullName}
                 {worker.workerId ? ` (${worker.workerId})` : ''}
@@ -117,16 +178,16 @@ export function IndividualConsentPanel({ individualId }: { individualId: string 
           </select>
           <button
             type="button"
-            disabled={busy || !selectedWorker}
-            onClick={() => void grant()}
-            className="min-h-11 w-full rounded-control bg-forest text-sm font-bold text-white"
+            disabled={busy || !chosen}
+            onClick={() => void grant(chosen)}
+            className="min-h-11 w-full rounded-control bg-forest text-sm font-bold text-white disabled:opacity-60"
           >
             {fw.grantConsent}
           </button>
         </div>
-      ) : (
+      ) : workers.length === 0 ? (
         <p className="text-sm text-muted">{fw.noAssignedWorkers}</p>
-      )}
+      ) : null}
     </div>
   )
 }
