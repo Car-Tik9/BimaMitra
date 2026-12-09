@@ -115,3 +115,29 @@ test('an empty profile is fast enough for a cheap phone', () => {
   const ms = performance.now() - start
   assert.ok(ms < 2000, `took ${ms.toFixed(0)} ms`)
 })
+
+import { coverFromPolicies } from './existingCover.ts'
+
+test('saved policies become existing cover; drafts and expired policies do not count', () => {
+  const result = coverFromPolicies(
+    [
+      { insuranceType: 'HEALTH', status: 'CONFIRMED', insurerName: 'Ayushman Bharat PM-JAY', expiryDate: '2027-03-31' },
+      { insuranceType: 'LIFE', status: 'CONFIRMED', insurerName: 'LIC', expiryDate: '2026-01-01' }, // expired
+      { insuranceType: 'CROP', status: 'DRAFT', insurerName: 'PMFBY', expiryDate: null }, // not confirmed
+      { insuranceType: 'OTHER', status: 'CONFIRMED', insurerName: 'Bank of India – PMSBY', expiryDate: null },
+    ],
+    '2026-12-09',
+  )
+  assert.deepEqual(result.enrolled.sort(), ['PMJAY', 'PMSBY'])
+  assert.deepEqual(result.cover.sort(), ['ACCIDENT', 'HEALTH'])
+})
+
+test('risks drop once the family has that kind of cover', () => {
+  const base = withFacts({ occupation: 'farmer', livestockCount: 3 })
+  const ids = (p: Profile) => buildLifePlan(p).risks.map((r) => r.id)
+  assert.ok(ids(base).includes('no-health-cover'))
+  const covered = ids({ ...base, existingCover: ['HEALTH', 'CROP'] })
+  assert.ok(!covered.includes('no-health-cover'))
+  assert.ok(!covered.includes('crop-loss-uninsured'))
+  assert.ok(covered.includes('livestock-loss-uninsured'))
+})

@@ -64,7 +64,7 @@ Points to say: the AI never decides eligibility; every fact is confirmed by the 
 
 ```bash
 npm run dev                   # development server (no offline support)
-npm run test:engine           # engine + extraction tests (29)
+npm run test:engine           # engine + extraction tests (31)
 node shared/engine/demo.ts    # terminal demo of the engine (add "te" for Telugu)
 ```
 
@@ -78,6 +78,7 @@ node shared/engine/demo.ts    # terminal demo of the engine (add "te" for Telugu
 | `shared/engine/rules.ts` · `infer.ts` · `nextQuestion.ts` | Three-way rule check · exact inference · best next question |
 | `shared/engine/buildLifePlan.ts` | One call → ranked schemes, reasons (en/te), risks, next question |
 | `shared/engine/extract.ts` | Facts from text: keyword rules (en/te), quote check, "no" guard, merge with LLM facts |
+| `shared/engine/existingCover.ts` | Saved policies → schemes already held + kinds of cover |
 | `shared/engine/reply.ts` | The bot's reply, built from what changed in the plan |
 | `agent/server.ts` · `agent/ollama.ts` | Agent service: `/agent/chat`, `/agent/plan`, `/agent/health`; Ollama client |
 | `src/pages/plan/LifePlanPage.tsx` · `src/components/plan/ChatPanel.tsx` | The `/plan` screen and chat |
@@ -116,9 +117,8 @@ GET  /agent/health                                        →  { model, llm: tru
 | Works offline | ✅ Done | After one visit; chat falls back to on-phone rules |
 | Lighter first load for cheap phones | ✅ Done | Pages other than Home and Life Plan load on demand |
 | Scheme rules verified | ✅ Done (9 Dec) | All 8 checked against official sources; each card shows what the family must still confirm |
-| Risks | 🟡 Basic | Become accurate once saved policies count as "enrolled" |
+| Saved policies → existing cover | ✅ Done | Signed-in families: confirmed, unexpired policies mark schemes "Already have it" and remove matching risks. Tested with unit tests; needs the team's DB server for a live check |
 | Probabilities | 🟡 Estimates | Expert guesses; to be checked with Trust staff |
-| Saved policies → enrolled | ⬜ Next | |
 | Scheme Q&A with RAG citations | ⬜ Next | Vrinda; reuse `src/ai/rag.ts` |
 
 **How the scheme rules were checked (9 Dec 2026)**
@@ -140,7 +140,8 @@ The app says "you can apply / you are likely covered", never "approved". Sources
 
 | Commit | What changed |
 |---|---|
-| *(this commit)* | Scheme rules checked against official sources; age 70 handled exactly (PMSBY to 70, PM-JAY from 70); "what to confirm" note on every scheme card; 29 tests |
+| *(this commit)* | Saved policies count as existing cover (`shared/engine/existingCover.ts`); risks use real cover, new accident-cover risk; 31 tests |
+| `646603b` | Scheme rules checked against official sources; age 70 handled exactly (PMSBY to 70, PM-JAY from 70); "what to confirm" note on every scheme card; 29 tests |
 | `2b382f7` | Chat agent (`agent/`), grounded fact extraction (en/te), chat with confirmations on `/plan`, offline support, lazy-loaded pages, demo script |
 | `cd3db33` | This README |
 | `ef6a380` | Life Plan screen at `/plan`, linked from header and home page |

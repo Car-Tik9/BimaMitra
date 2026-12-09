@@ -35,7 +35,11 @@ export type Profile = {
   facts: { [K in FactKey]?: Field<Facts[K]> }
   /** Schemes the family is already enrolled in. */
   enrolled: SchemeId[]
+  /** Kinds of cover the family already has, from policies saved in the app. */
+  existingCover?: CoverType[]
 }
+
+export type CoverType = 'HEALTH' | 'LIFE' | 'ACCIDENT' | 'CROP' | 'LIVESTOCK' | 'PENSION'
 
 export type SchemeStatus = 'ELIGIBLE' | 'NOT' | 'UNKNOWN' | 'ENROLLED'
 
