@@ -11,7 +11,9 @@ import { rank, type Chunk, type Match } from '../src/ai/rag.ts'
 import type { SchemeId } from '../shared/engine/contracts.ts'
 import { directoryVersion, loadDirectory } from './directory.ts'
 import { buildKnowledge, type KnowledgeDoc } from './knowledge.ts'
-import { embed } from './ollama.ts'
+import { createHash } from 'node:crypto'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { EMBED_MODEL, embed } from './ollama.ts'
 
 export type Passage = Chunk & { schemeId?: SchemeId; title: string; url: string; fromDirectory: boolean }
 export type Found = Passage & { score: number }
@@ -36,10 +38,48 @@ function toPassages(docs: KnowledgeDoc[], fromDirectory: boolean): Passage[] {
   )
 }
 
+/**
+ * Vectors are saved in agent/.cache (ignored by git), keyed by model and text, so a restart only embeds
+ * passages that are new or changed. Building all ~2,300 passages from scratch took about 10 minutes.
+ */
+const CACHE_DIR = new URL('./.cache/', import.meta.url)
+const VECTORS_FILE = new URL('embeddings.json', CACHE_DIR)
+const DIRECTORY_FILE = new URL('directory.json', CACHE_DIR)
+const keyOf = (text: string) => createHash('sha1').update(`${EMBED_MODEL}\u0000${text}`).digest('base64url')
+const toB64 = (v: number[]) => Buffer.from(new Float32Array(v).buffer).toString('base64')
+const fromB64 = (b: string) => Array.from(new Float32Array(Uint8Array.from(Buffer.from(b, 'base64')).buffer))
+
+function readJson<T>(file: URL): T | null {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8')) as T
+  } catch {
+    return null
+  }
+}
+
+function writeJson(file: URL, value: unknown) {
+  try {
+    mkdirSync(CACHE_DIR, { recursive: true })
+    writeFileSync(file, JSON.stringify(value))
+  } catch (error) {
+    console.warn(`Could not save ${file.pathname}: ${(error as Error).message}`)
+  }
+}
+
 async function embedAll(texts: string[]): Promise<number[][]> {
-  const out: number[][] = []
-  for (let i = 0; i < texts.length; i += 64) out.push(...(await embed(texts.slice(i, i + 64))))
-  return out
+  const saved = readJson<Record<string, string>>(VECTORS_FILE) ?? {}
+  const keys = texts.map(keyOf)
+  const missing = [...new Set(texts.filter((_, i) => !saved[keys[i]]))]
+  for (let i = 0; i < missing.length; i += 64) {
+    const batch = missing.slice(i, i + 64)
+    const vectors = await embed(batch)
+    batch.forEach((text, j) => (saved[keyOf(text)] = toB64(vectors[j])))
+  }
+  // Keep only what is used now, so the file does not grow for ever.
+  const kept = Object.fromEntries(keys.map((k) => [k, saved[k]]))
+  if (missing.length) writeJson(VECTORS_FILE, kept)
+  console.log(`Embeddings: ${texts.length - missing.length} reused from cache, ${missing.length} new`)
+  return keys.map((k) => fromB64(kept[k]))
 }
 
 async function build(): Promise<Index> {
@@ -48,8 +88,15 @@ async function build(): Promise<Index> {
   try {
     version = await directoryVersion()
     directory = await loadDirectory()
+    writeJson(DIRECTORY_FILE, { version, directory })
   } catch (error) {
-    console.warn(`Directory not loaded (${(error as Error).message}); using verified scheme facts only`)
+    // Neon unreachable (e.g. a network that blocks its port): use the last copy saved on this laptop.
+    const last = readJson<{ version: string; directory: KnowledgeDoc[] }>(DIRECTORY_FILE)
+    if (last) {
+      directory = last.directory
+      version = `cached:${last.version}`
+      console.warn(`Directory not reachable (${(error as Error).message}); using the saved copy (${directory.length} entries)`)
+    } else console.warn(`Directory not loaded (${(error as Error).message}); using verified scheme facts only`)
   }
   const passages = [...toPassages(buildKnowledge(), false), ...toPassages(directory, true)]
   const vectors = await embedAll(passages.map((p) => p.embedText ?? p.text))

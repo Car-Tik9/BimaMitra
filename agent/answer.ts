@@ -5,6 +5,7 @@
  * the family's known facts, the engine's result for the schemes asked about, saved policies
  * (if the family is signed in) and passages retrieved from agent/knowledge.ts (RAG).
  */
+import { familyBenefitNote } from '../src/schemes/familyBenefit.ts'
 import { answerWith, type WrittenBy } from './llm.ts'
 import { buildLifePlan } from '../shared/engine/buildLifePlan.ts'
 import type { FactKey, Lang, Profile, SchemeId } from '../shared/engine/contracts.ts'
@@ -158,7 +159,8 @@ export async function answerQuestion(message: string, profile: Profile, policies
   const today = new Date().toISOString().slice(0, 10)
   // Saved policies carry names and nominees: those answers stay on this laptop unless AGENT_CLOUD=all.
   const written = await answerWith(policies?.length ? 'personal' : 'schemes', SYSTEM(lang, today), `CONTEXT:\n${context}\n\nQUESTION: ${message}`)
-  const text = cleanCitations(written.text)
+  // A death: the verified family benefit note is added as written (not left to the model).
+  const text = cleanCitations(written.text) + (happened?.id === 'death' ? `\n\n${familyBenefitNote(lang)}` : '')
   // Only list the sources the answer actually cites.
   const cited = new Set([...text.matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1])))
   const sources = passages

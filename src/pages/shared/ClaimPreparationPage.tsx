@@ -1,3 +1,4 @@
+import { asLang3, inLang, tri } from '@/i18n/pick'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowRight, CheckCircle2, FileText, Upload } from 'lucide-react'
@@ -30,14 +31,18 @@ import { Card } from '@/components/ui/Card'
 import { Input, Textarea } from '@/components/ui/Input'
 import { ProgressSteps } from '@/components/ui/ProgressSteps'
 
-const CLAIM_JOURNEY = [
-  { id: 'incident-type', label: 'What happened' },
-  { id: 'incident-details', label: 'Incident details' },
-  { id: 'policy-matching', label: 'Policy matching' },
-  { id: 'guidance', label: 'Guidance' },
-  { id: 'documents', label: 'Documents' },
-  { id: 'review', label: 'Review' },
-]
+/** The six claim steps, in the app language. */
+function claimJourney(lang: string) {
+  const t = tri(lang)
+  return [
+    { id: 'incident-type', label: t('What happened', 'ఏం జరిగింది', 'क्या हुआ') },
+    { id: 'incident-details', label: t('Incident details', 'సంఘటన వివరాలు', 'घटना का विवरण') },
+    { id: 'policy-matching', label: t('Policy matching', 'పాలసీ సరిపోలిక', 'पॉलिसी मिलान') },
+    { id: 'guidance', label: t('Guidance', 'మార్గదర్శనం', 'मार्गदर्शन') },
+    { id: 'documents', label: t('Documents', 'పత్రాలు', 'दस्तावेज़') },
+    { id: 'review', label: t('Review', 'సమీక్ష', 'समीक्षा') },
+  ]
+}
 
 export function WorkerClaimPreparationPage() {
   return (
@@ -59,7 +64,8 @@ function ClaimPreparationWizard() {
   const { messages, locale } = useLanguage()
   const lang = locale
   // Our claim helpers have English and Telugu text only; Hindi readers get English there for now.
-  const ourLang: "en" | "te" = locale === "te" ? "te" : "en"
+  // Our claim helpers now have English, Telugu and Hindi text.
+  const ourLang = asLang3(locale)
   const [pendingConfirmation, setPendingConfirmation] = useState(0)
   const { session } = useAuth()
   const fw = messages.fieldWorker
@@ -300,16 +306,12 @@ function ClaimPreparationWizard() {
 
   return (
     <section className="py-10 sm:py-14">
-      <PageContainer width={claimReady ? 'default' : 'narrow'}>
-        {!claimReady ? (
-          <>
-            <p className="text-lg font-semibold text-indigo">{messages.appName}</p>
-            <h1 className="mt-2 text-3xl font-bold text-ink">{fw.prepareClaim}</h1>
-            <p className="mt-3 text-base text-muted">{fw.claimHelp}</p>
-          </>
-        ) : null}
+      <PageContainer width={claimReady ? 'default' : 'reading'}>
+        {/* The title comes first on every step (it used to appear below the claim card once the claim existed). */}
+        <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">{fw.prepareClaim}</h1>
+        <p className="mt-2 max-w-2xl text-base text-muted">{session?.role === 'individual' ? fw.claimHelpIndividual : fw.claimHelp}</p>
 
-        <ProgressSteps steps={CLAIM_JOURNEY} current={journeyStep} className="mt-6" />
+        <ProgressSteps steps={claimJourney(ourLang)} current={journeyStep} className="mt-6" />
 
         {error ? (
           <Alert tone="error" className="mt-4">
@@ -355,7 +357,7 @@ function ClaimPreparationWizard() {
                 </span>
                 <span>
                   <span className="block font-bold">{claimLabels.incident(item, lang)}</span>
-                  <span className="mt-1 block text-sm font-normal text-muted">{config.description}</span>
+                  <span className="mt-1 block text-sm font-normal text-muted">{inLang(config.description, ourLang)}</span>
                 </span>
               </button>
               )
@@ -379,7 +381,7 @@ function ClaimPreparationWizard() {
               onClick={() => void (claim ? saveIncidentEdit() : session?.role === 'individual' ? autoDecide() : loadSuggestions())}
               className="w-full"
             >
-              {claim ? 'Save incident' : deciding ? (lang === 'te' ? 'మీ పాలసీలను సరిచూస్తున్నాం…' : 'Checking your policies…') : messages.continue}
+              {claim ? (lang === 'te' ? 'వివరాలు సేవ్ చేయండి' : lang === 'hi' ? 'विवरण सेव करें' : 'Save details') : deciding ? (lang === 'te' ? 'మీ పాలసీలను సరిచూస్తున్నాం…' : lang === 'hi' ? 'आपकी पॉलिसी जाँच रहे हैं…' : 'Checking your policies…') : messages.continue}
             </Button>
           </Card>
         ) : null}
@@ -430,7 +432,7 @@ function ClaimPreparationWizard() {
 
         {step === 5 && decision?.status === 'none' ? (
           <div className="mt-6 space-y-4">
-            <CoverageDecisionBanner decision={decision} lang={ourLang} />
+            <CoverageDecisionBanner decision={decision} lang={ourLang} death={incidentType === 'DEATH_OF_EARNING_MEMBER'} />
             <NgoRecommendationsPanel claimType={incidentType} individualId={individualId} />
             <div className="flex flex-col gap-2 sm:flex-row">
               <button
@@ -439,14 +441,14 @@ function ClaimPreparationWizard() {
                 onClick={() => void createClaim('')}
                 className="min-h-12 flex-1 rounded-control border border-forest bg-white px-4 text-base font-bold text-forest"
               >
-                {lang === 'te' ? 'అయినా క్లెయిమ్ పత్రాలు సిద్ధం చేయండి' : 'Prepare the claim papers anyway'}
+                {lang === 'te' ? 'అయినా క్లెయిమ్ పత్రాలు సిద్ధం చేయండి' : lang === 'hi' ? 'फिर भी क्लेम के कागज़ तैयार करें' : 'Prepare the claim papers anyway'}
               </button>
               <button
                 type="button"
                 onClick={() => setStep(3)}
                 className="min-h-12 flex-1 rounded-control border border-line bg-white px-4 text-base font-semibold text-ink"
               >
-                {lang === 'te' ? 'పాలసీని నేనే ఎంచుకుంటాను' : 'Choose a policy myself'}
+                {lang === 'te' ? 'పాలసీని నేనే ఎంచుకుంటాను' : lang === 'hi' ? 'पॉलिसी मैं खुद चुनूँगा' : 'Choose a policy myself'}
               </button>
             </div>
           </div>
@@ -460,13 +462,8 @@ function ClaimPreparationWizard() {
                 lang={lang}
                 onEditIncident={() => setStep(1)}
               />
-              <Card className="border-indigo-secondary/25 bg-indigo-light p-5 sm:p-6">
-                <p className="text-sm font-semibold text-indigo">{messages.appName}</p>
-                <h1 className="mt-1 text-3xl font-bold text-ink">{fw.prepareClaim}</h1>
-                <p className="mt-2 max-w-2xl text-base text-muted">{fw.claimHelp}</p>
-              </Card>
 
-              {decision && decision.status !== 'none' ? <CoverageDecisionBanner decision={decision} lang={ourLang} /> : null}
+              {decision && decision.status !== 'none' ? <CoverageDecisionBanner decision={decision} lang={ourLang} death={incidentType === 'DEATH_OF_EARNING_MEMBER'} /> : null}
 
               <ClaimHealthCheck report={health} lang={ourLang} loading={healthStamp !== claimStamp} />
 
@@ -504,7 +501,7 @@ function ClaimPreparationWizard() {
                 <ul className="mt-3 flex flex-wrap gap-2">
                   {(claim.requirements.documentsNeeded.length
                     ? claim.requirements.documentsNeeded
-                    : [claim.requirements.fallbackNotice || (lang === 'te' ? 'అవసరాలు ఇంకా లేవు.' : 'No requirements listed yet.')]
+                    : [claim.requirements.fallbackNotice || (lang === 'te' ? 'అవసరాలు ఇంకా లేవు.' : lang === 'hi' ? 'अभी कोई ज़रूरत दर्ज नहीं है।' : 'No requirements listed yet.')]
                   )
                     .filter(Boolean)
                     .map((item) => (
@@ -542,15 +539,15 @@ function ClaimPreparationWizard() {
                         {/* C-4: where to get this document (fixed guidance, no AI guessing) */}
                         <details className="mt-2 rounded-control bg-white px-3 py-2">
                           <summary className="min-h-9 cursor-pointer text-sm font-bold text-forest">
-                            {lang === 'te' ? 'ఇది ఎక్కడ దొరుకుతుంది?' : 'Where do I get this?'}
+                            {lang === 'te' ? 'ఇది ఎక్కడ దొరుకుతుంది?' : lang === 'hi' ? 'यह कहाँ मिलेगा?' : 'Where do I get this?'}
                           </summary>
                           {(() => {
                             const guide = documentGuide(item.documentType)
-                            if (!guide) return <p className="mt-1 text-sm text-ink">{NO_GUIDE[ourLang]}</p>
+                            if (!guide) return <p className="mt-1 text-sm text-ink">{inLang(NO_GUIDE, ourLang)}</p>
                             return (
                               <div className="mt-1 space-y-1 text-sm">
-                                <p className="text-ink">{guide.where[ourLang]}</p>
-                                {guide.tip ? <p className="text-muted">{guide.tip[ourLang]}</p> : null}
+                                <p className="text-ink">{inLang(guide.where, ourLang)}</p>
+                                {guide.tip ? <p className="text-muted">{inLang(guide.tip, ourLang)}</p> : null}
                               </div>
                             )
                           })()}
@@ -564,7 +561,7 @@ function ClaimPreparationWizard() {
                               onClick={() => void updateChecklist(item.id, status)}
                               aria-pressed={item.status === status}
                               className={cn(
-                                'min-h-9 rounded-full border px-3 text-xs font-bold',
+                                'min-h-11 rounded-full border px-4 text-sm font-bold',
                                 item.status === status
                                   ? 'border-indigo bg-indigo text-white'
                                   : 'border-line bg-white text-ink',
@@ -578,7 +575,7 @@ function ClaimPreparationWizard() {
                         <label className="mt-3 flex min-h-16 cursor-pointer flex-col items-center justify-center rounded-[1rem] border border-dashed border-indigo-secondary/40 bg-white px-3 py-3 text-center">
                           <Upload className="h-5 w-5 text-indigo" aria-hidden />
                           <span className="mt-1 text-sm font-semibold text-ink">
-                            {lang === 'te' ? 'పత్రం అప్‌లోడ్ చేయండి' : 'Upload document'}
+                            {lang === 'te' ? 'పత్రం అప్‌లోడ్ చేయండి' : lang === 'hi' ? 'दस्तावेज़ अपलोड करें' : 'Upload document'}
                           </span>
                           <span className="mt-0.5 text-xs text-muted">PDF, JPG, PNG · max 10 MB</span>
                           <input
@@ -641,7 +638,7 @@ function ClaimPreparationWizard() {
 
         <p className="mt-8">
           <Link
-            to={session?.role === 'individual' ? '/individual/dashboard?section=claims' : '/field-worker/dashboard'}
+            to={session?.role === 'individual' ? '/individual/claims' : '/field-worker/dashboard'}
             className="text-lg font-semibold text-indigo underline"
             onClick={(event) => {
               if (session?.role === 'field-worker') {

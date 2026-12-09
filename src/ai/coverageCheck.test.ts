@@ -109,3 +109,55 @@ describe('a death in the family (seen on 9 Dec: "my father died after falling" a
     expect(detectEvent('my husband fell from the tractor and broke his leg')?.id).toBe('injury')
   })
 })
+
+// The bullet layout of sample-policies/Health_Arogya_Raksha_Policy.pdf, with lines wrapped as in the PDF.
+const BULLETED = `WHAT IS COVERED
+- Hospital stay of 24 hours or more for an illness or injury, including room rent up to Rs 3,000 per day.
+- Injuries from an accident, including fractures, broken bones and burns, from the first
+  day of the policy.
+- Surgery and operations done in hospital, including doctor, surgeon and operation theatre charges.
+WAITING PERIODS
+- Illnesses are covered only after 30 days from the policy start date. Accidents are covered from the first day.
+- Cataract, hernia, piles and knee replacement are covered only after 2 years.
+WHAT IS NOT COVERED (EXCLUSIONS)
+- Cosmetic or plastic surgery that is not needed because of an accident.
+- Spectacles, contact lenses and hearing aids.
+- Dental treatment, unless it is needed because of an accident and the person is admitted
+  to hospital.
+- Injury from self-harm or a suicide attempt.`
+const bulleted = chunkDocument(BULLETED, 'Your policy document')
+
+describe('bullet lists and exceptions (seen on 9 Dec with the sample health policy)', () => {
+  it('quotes one bullet, not two run together', () => {
+    const a = checkCoverage('Can I get new spectacles', bulleted, 'en')!
+    expect(a.verdict).toBe('excluded')
+    expect(a.sources[0].text).toBe('Spectacles, contact lenses and hearing aids.')
+    const op = checkCoverage('I need an operation', bulleted, 'en')!
+    expect(op.sources.map((s) => s.text)).toContain('Surgery and operations done in hospital, including doctor, surgeon and operation theatre charges.')
+    expect(op.sources.every((s) => !/ - /.test(s.text))).toBe(true)
+  })
+  it('an exclusion with "unless" is a maybe, with the exception quoted', () => {
+    const a = checkCoverage('tooth broken', bulleted, 'en')!
+    expect(a.verdict).toBe('conditional')
+    expect(a.text).toMatch(/^Maybe\. Your policy usually does not pay for dental treatment, but it has an exception/)
+    expect(a.text).toContain('unless it is needed because of an accident')
+  })
+  it('a plain exclusion is still a clear no', () => {
+    expect(checkCoverage('cosmetic surgery for my face', bulleted, 'en')!.verdict).toBe('excluded')
+  })
+  it('the answer can be in Hindi', () => {
+    expect(checkCoverage('tooth broken', bulleted, 'hi')!.text).toMatch(/^शायद।/)
+  })
+})
+
+describe('quotes the line that matches what happened', () => {
+  it('"died of disease" quotes the disease line', () => {
+    const text = `Perils covered
+- Death of the animal due to accident, fire, lightning, flood or cyclone
+- Death due to disease, including foot and mouth disease and haemorrhagic septicaemia
+Exclusions
+- Death within 15 days of the policy start date`
+    const a = checkCoverage('our buffalo died of disease my cow died', chunkDocument(text, 'Your policy document'), 'en')!
+    expect(a.sources[0].text).toContain('Death due to disease')
+  })
+})

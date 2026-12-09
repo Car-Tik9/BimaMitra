@@ -37,7 +37,8 @@ export function AppShell() {
       <SyncStatusBar />
       <div className={cn('flex flex-1', withSidebar && 'lg:gap-0')}>
         {withSidebar ? <AppSidebar /> : null}
-        <div className="flex min-w-0 flex-1 flex-col">
+        {/* Families get a bottom tab bar on phones: keep the page end above it. */}
+        <div className={cn('flex min-w-0 flex-1 flex-col', session?.role === 'individual' && 'pb-16 lg:pb-0')}>
           <main id="content" tabIndex={-1} className="flex-1 outline-none">
             <Outlet />
           </main>

@@ -49,7 +49,11 @@ export function isSectionHeading(line: string): boolean {
   if (/^(section|part|chapter)\s*[\dIVX]+\b/i.test(line)) return true
   if (line.includes(':')) return false
   const letters = line.replace(/[^A-Za-z]/g, '')
-  return letters.length >= 6 && letters.replace(/[^A-Z]/g, '').length / letters.length >= 0.8
+  if (letters.length >= 6 && letters.replace(/[^A-Z]/g, '').length / letters.length >= 0.8) return true
+  // Short headings in ordinary capitals ("Scope of cover", "Exclusions", "Claim procedure"): a few words,
+  // no full stop, no numbers, no bullet. List items and sentences fail at least one of these.
+  const words = line.split(/\s+/)
+  return words.length <= 5 && /^[A-Z]/.test(line) && !/[.,;]$/.test(line) && !/\d/.test(line)
 }
 
 /**

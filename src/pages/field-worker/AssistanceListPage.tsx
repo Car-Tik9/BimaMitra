@@ -38,8 +38,7 @@ function AssistanceList() {
 
   return (
     <section className="py-10 sm:py-14">
-      <PageContainer width="narrow">
-        <p className="text-lg font-semibold text-forest">{messages.appName}</p>
+      <PageContainer width="reading">
         <h1 className="mt-2 text-3xl font-bold text-ink">{fw.continueAssistance}</h1>
 
         {error ? (

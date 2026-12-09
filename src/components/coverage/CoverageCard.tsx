@@ -28,6 +28,8 @@ export function CoverageCard({ policy, scheme, busy = false, onDelete }: Coverag
     ? pickLocalized(scheme.name, locale)
     : messages.policyUpload.types[policy.insuranceType]
   const category = messages.policyUpload.types[policy.insuranceType]
+  // "Health Insurance / Health Insurance": when the name is just the type, the insurer says more.
+  const subtitle = schemeName === category ? policy.insurerName : category
 
   return (
     <article className="overflow-hidden rounded-[1.35rem] border border-line bg-white shadow-[0_14px_32px_-24px_rgb(21_35_30_/_0.55)]">
@@ -44,7 +46,7 @@ export function CoverageCard({ policy, scheme, busy = false, onDelete }: Coverag
           </span>
           <div className="min-w-0 flex-1">
             <h3 className="text-xl font-bold text-ink">{schemeName}</h3>
-            <p className="mt-1 text-base font-semibold text-muted">{category}</p>
+            {subtitle ? <p className="mt-1 text-base font-semibold text-muted">{subtitle}</p> : null}
             <div className="mt-3">
               <CoverageStatusBadge status={status} />
             </div>

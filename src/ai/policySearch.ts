@@ -11,9 +11,16 @@ const SEARCH_PAGES = 40
 const MAX_DOCUMENT_CHUNKS = 700
 
 type Index = { chunks: Chunk[]; vectors: number[][] }
+const texts = new Map<string, Promise<Chunk[]>>()
 const indexes = new Map<string, Promise<Index>>()
+const keyOf = (policy: PolicyDocument, scheme: Scheme | null) => `${policy.id}:${policy.updatedAt}:${scheme?.id ?? ''}`
 
-async function buildIndex(policy: PolicyDocument, scheme: Scheme | null): Promise<Index> {
+/**
+ * The policy's passages (saved details, scheme guidance, the uploaded document), without the AI model.
+ * The coverage rules need only these; waiting for the in-browser embedding model (tens of MB on first
+ * use) made rule answers slow, or fail on a weak connection.
+ */
+async function readChunks(policy: PolicyDocument, scheme: Scheme | null): Promise<Chunk[]> {
   const chunks = buildPolicyChunks(policy, scheme)
   if (policy.hasDocument) {
     try {
@@ -30,14 +37,25 @@ async function buildIndex(policy: PolicyDocument, scheme: Scheme | null): Promis
       // Search still works on saved details and scheme guidance.
     }
   }
-  return { chunks, vectors: await embed(chunks.map((chunk) => chunk.embedText ?? chunk.text)) }
+  return chunks
+}
+
+function getChunks(policy: PolicyDocument, scheme: Scheme | null): Promise<Chunk[]> {
+  const key = keyOf(policy, scheme)
+  let found = texts.get(key)
+  if (!found) {
+    found = readChunks(policy, scheme)
+    texts.set(key, found)
+    found.catch(() => texts.delete(key))
+  }
+  return found
 }
 
 function getIndex(policy: PolicyDocument, scheme: Scheme | null): Promise<Index> {
-  const key = `${policy.id}:${policy.updatedAt}:${scheme?.id ?? ''}`
+  const key = keyOf(policy, scheme)
   let index = indexes.get(key)
   if (!index) {
-    index = buildIndex(policy, scheme)
+    index = getChunks(policy, scheme).then(async (chunks) => ({ chunks, vectors: await embed(chunks.map((chunk) => chunk.embedText ?? chunk.text)) }))
     indexes.set(key, index)
     index.catch(() => indexes.delete(key))
   }
@@ -47,7 +65,7 @@ function getIndex(policy: PolicyDocument, scheme: Scheme | null): Promise<Index>
 /** The passages read from the policy's uploaded document (with their sections), for the coverage check. */
 export async function policyDocumentChunks(policy: PolicyDocument, scheme: Scheme | null): Promise<Chunk[]> {
   if (!policy.hasDocument) return []
-  const { chunks } = await getIndex(policy, scheme)
+  const chunks = await getChunks(policy, scheme)
   return chunks.filter((chunk) => chunk.source.startsWith('Your policy document'))
 }
 

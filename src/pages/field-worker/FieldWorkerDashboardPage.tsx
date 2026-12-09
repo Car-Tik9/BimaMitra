@@ -147,7 +147,6 @@ function FieldWorkerDashboard() {
         <PageContainer>
           <div className="flex flex-col gap-4 py-8 sm:flex-row sm:items-end sm:justify-between sm:py-10">
             <div>
-              <p className="text-base font-semibold text-forest">{messages.appName}</p>
               <h1 className="mt-2 text-3xl font-bold text-ink sm:text-4xl">
                 {fw.welcome.replace('{name}', session.name)}
               </h1>

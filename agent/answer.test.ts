@@ -49,3 +49,14 @@ test('citations are cleaned up', () => {
   assert.equal(cleanCitations('It pays ₹2 lakh [1, 3].'), 'It pays ₹2 lakh [1][3].')
   assert.equal(cleanCitations('PM-JAY covers hospital care [1]. For more details, contact [1-2-3-4].'), 'PM-JAY covers hospital care [1].')
 })
+
+test('a death brings the National Family Benefit Scheme note, in each language (10 Dec)', async () => {
+  const { familyBenefitNote, FAMILY_BENEFIT_URL } = await import('../src/schemes/familyBenefit.ts')
+  assert.equal(whatHappened('my father died after falling from a cliff, I need money')?.id, 'death')
+  assert.match(familyBenefitNote('en'), /one-time ₹20,000/)
+  assert.match(familyBenefitNote('te'), /₹20,000/)
+  assert.match(familyBenefitNote('hi'), /₹20,000/)
+  assert.match(FAMILY_BENEFIT_URL, /myscheme\.gov\.in/)
+  const { buildKnowledge } = await import('./knowledge.ts')
+  assert.ok(buildKnowledge().some((d) => d.id === 'NFBS'))
+})

@@ -1,3 +1,4 @@
+import { hiText } from './hi'
 export type Locale = 'en' | 'te' | 'hi'
 
 export type InfoPageId = 'about' | 'privacy' | 'contact' | 'family' | 'worker'
@@ -331,6 +332,8 @@ export type Messages = {
     followUpDescription: string
     addFollowUp: string
     claimHelp: string
+    /** The same help, written for the family (claimHelp is for field workers). */
+    claimHelpIndividual: string
     incidentType: string
     incidentLocation: string
     affected: string
@@ -422,6 +425,7 @@ export type Messages = {
     myClaimAssistance: string
     claimsSubtitle: string
     claimsTotal: string
+    claimsTotalOne: string
     viewAllClaims: string
     continuePreparation: string
     viewClaimDetails: string
@@ -882,6 +886,7 @@ const baseMessages: Record<'en' | 'te', Messages> = {
       followUpDescription: 'Follow-up description',
       addFollowUp: 'Add follow-up',
       claimHelp: 'Prepare claim documents with the individual. This does not submit or approve a claim.',
+      claimHelpIndividual: 'Get your claim papers ready step by step. This does not send or approve a claim; the insurer decides.',
       incidentType: 'What happened?',
       incidentLocation: 'Incident location',
       affected: 'Affected person or property',
@@ -979,7 +984,8 @@ const baseMessages: Record<'en' | 'te', Messages> = {
       requestInformation: 'Request Information From Individual',
       myClaimAssistance: 'My Claim Assistance',
       claimsSubtitle: 'Track and manage your claim preparation.',
-      claimsTotal: '{count} claim preparations',
+      claimsTotal: '{count} claims being prepared',
+      claimsTotalOne: '1 claim being prepared',
       viewAllClaims: 'View all claims ({count})',
       continuePreparation: 'Continue Preparation',
       viewClaimDetails: 'View Claim Details',
@@ -1466,6 +1472,7 @@ const baseMessages: Record<'en' | 'te', Messages> = {
       followUpDescription: 'ఫాలో-అప్ వివరణ',
       addFollowUp: 'ఫాలో-అప్ జోడించండి',
       claimHelp: 'వ్యక్తితో క్లెయిమ్ పత్రాలు సిద్ధం చేయండి. ఇది క్లెయిమ్ సమర్పణ లేదా ఆమోదం కాదు.',
+      claimHelpIndividual: 'మీ క్లెయిమ్ పత్రాలను దశలవారీగా సిద్ధం చేసుకోండి. ఇది క్లెయిమ్ పంపదు, ఆమోదించదు; నిర్ణయం బీమా కంపెనీదే.',
       incidentType: 'ఏమి జరిగింది?',
       incidentLocation: 'సంఘటన స్థలం',
       affected: 'ప్రభావిత వ్యక్తి లేదా ఆస్తి',
@@ -1564,6 +1571,7 @@ const baseMessages: Record<'en' | 'te', Messages> = {
       myClaimAssistance: 'నా క్లెయిమ్ సహాయం',
       claimsSubtitle: 'మీ క్లెయిమ్ సిద్ధం చేయడాన్ని ట్రాక్ చేసి నిర్వహించండి.',
       claimsTotal: '{count} క్లెయిమ్ సిద్ధతలు',
+      claimsTotalOne: '1 క్లెయిమ్ సిద్ధత',
       viewAllClaims: 'అన్ని క్లెయిమ్‌లు చూడండి ({count})',
       continuePreparation: 'సిద్ధం కొనసాగించండి',
       viewClaimDetails: 'క్లెయిమ్ వివరాలు చూడండి',
@@ -1664,16 +1672,20 @@ export const messages: Record<Locale, Messages> = {
   ...baseMessages,
   hi: {
     ...baseMessages.en,
+    // Sections that used to fall back to English (src/i18n/hi.ts).
+    ...hiText,
     documentTitle: 'Suraksha Saathi — आपका बीमा साथी',
     languageLabel: 'भाषा',
     appName: 'Suraksha Saathi',
     tagline: 'आपका बीमा साथी',
     home: {
       ...baseMessages.en.home,
+      ...hiText.home,
       welcome: 'Suraksha Saathi में आपका स्वागत है',
     },
     pages: {
       ...baseMessages.en.pages,
+      ...hiText.pages,
       about: {
         title: 'परिचय',
         body: 'Suraksha Saathi ग्रामीण परिवारों को बीमा समझने, नवीनीकरण तिथियाँ ट्रैक करने और क्लेम मार्गदर्शन पाने में मदद करता है।',
@@ -1685,6 +1697,7 @@ export const messages: Record<Locale, Messages> = {
     },
     auth: {
       ...baseMessages.en.auth,
+      ...hiText.auth,
       voice: {
         listen: 'सुनें',
         sayMobile: 'कृपया अपना 10 अंकों का मोबाइल नंबर बोलें। बोलते समय माइक बटन दबाकर रखें।',
@@ -1706,6 +1719,7 @@ export const messages: Record<Locale, Messages> = {
       myClaimAssistance: 'मेरी क्लेम सहायता',
       claimsSubtitle: 'अपनी क्लेम तैयारी को ट्रैक और प्रबंधित करें।',
       claimsTotal: '{count} क्लेम तैयारियाँ',
+      claimsTotalOne: '1 क्लेम तैयारी',
       viewAllClaims: 'सभी क्लेम देखें ({count})',
       continuePreparation: 'तैयारी जारी रखें',
       viewClaimDetails: 'क्लेम विवरण देखें',

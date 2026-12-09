@@ -70,10 +70,12 @@ export function ClaimPreparationCard({ claim, to }: ClaimPreparationCardProps) {
           <FileWarning className="h-3.5 w-3.5" aria-hidden />
           {copy.pendingDocumentsCount.replace('{count}', String(claim.pendingDocumentCount))}
         </span>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-light px-2.5 py-1 text-xs font-semibold text-ink">
-          <HandHelping className="h-3.5 w-3.5" aria-hidden />
-          {copy.pendingAssistanceCount.replace('{count}', String(claim.pendingAssistanceCount))}
-        </span>
+        {claim.pendingAssistanceCount > 0 ? (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-light px-2.5 py-1 text-xs font-semibold text-ink">
+            <HandHelping className="h-3.5 w-3.5" aria-hidden />
+            {copy.pendingAssistanceCount.replace('{count}', String(claim.pendingAssistanceCount))}
+          </span>
+        ) : null}
       </div>
 
       <div className="mt-4">

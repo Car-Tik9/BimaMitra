@@ -1,5 +1,6 @@
+import { PageTitle } from '@/components/ui/PageTitle'
+import { BackLink } from '@/components/ui/BackLink'
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { RoleGuard } from '@/components/auth/RoleGuard'
 import { PageContainer } from '@/components/PageContainer'
 import { RenewalPolicyCard } from '@/components/renewals/RenewalPolicyCard'
@@ -64,10 +65,13 @@ function RenewalReminders() {
     !data.noExpiryInformation.length
 
   return (
-    <section className="py-10 sm:py-14">
-      <PageContainer width="narrow">
-        <p className="text-lg font-semibold text-forest">{messages.appName}</p>
-        <h1 className="mt-2 text-3xl font-bold text-ink">{copy.title}</h1>
+    <section className="pb-14 sm:pb-20">
+      <PageContainer>
+        <div className="pt-6 sm:pt-8">
+          <BackLink />
+        </div>
+        <PageTitle title={copy.title} />
+        <div className="max-w-3xl">
 
         {error ? (
           <p role="alert" className="mt-4 text-base font-semibold text-saffron">
@@ -93,11 +97,7 @@ function RenewalReminders() {
           </>
         ) : null}
 
-        <p className="mt-8">
-          <Link to="/individual/dashboard?section=renewals" className="text-lg font-semibold text-forest underline">
-            {messages.dashboard.overview}
-          </Link>
-        </p>
+        </div>
       </PageContainer>
     </section>
   )

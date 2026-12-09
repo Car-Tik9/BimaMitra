@@ -2,10 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
   CalendarClock,
-  CircleHelp,
-  FileText,
   HandHelping,
-  LayoutDashboard,
   Plus,
   ShieldCheck,
 } from 'lucide-react'
@@ -13,7 +10,6 @@ import { authenticationService, formatMobile } from '@/auth/AuthenticationServic
 import { useAuth } from '@/auth/AuthProvider'
 import { fill } from '@/auth/text'
 import { RoleGuard } from '@/components/auth/RoleGuard'
-import { DashboardNav, type DashboardNavItem, type DashboardSectionId } from '@/components/dashboard/DashboardNav'
 import { DashboardSectionCard } from '@/components/dashboard/DashboardSectionCard'
 import { PolicyCoveragePanel } from '@/components/dashboard/PolicyCoveragePanel'
 import { IndividualClaimsPanel } from '@/components/individual/IndividualClaimsPanel'
@@ -21,6 +17,7 @@ import { IndividualConsentPanel } from '@/components/individual/IndividualConsen
 import { MyFieldWorkerPanel } from '@/components/individual/MyFieldWorkerPanel'
 import { IndividualRenewalsPanel } from '@/components/renewals/IndividualRenewalsPanel'
 import { PageContainer } from '@/components/PageContainer'
+import { PageTitle } from '@/components/ui/PageTitle'
 import { useLanguage } from '@/i18n/LanguageProvider'
 import { policyService } from '@/policies/PolicyService'
 import type { PolicyDocument } from '@/policies/types'
@@ -39,24 +36,18 @@ function IndividualDashboard() {
   const navigate = useNavigate()
   const location = useLocation()
   const dash = messages.dashboard
-  const [section, setSection] = useState<DashboardSectionId>('overview')
+  const [section, setSection] = useState<'overview' | 'policies' | 'help'>('overview')
   const [policies, setPolicies] = useState<PolicyDocument[]>([])
   const [policiesLoading, setPoliciesLoading] = useState(true)
   const [policiesError, setPoliciesError] = useState<string | null>(null)
 
   useEffect(() => {
-    const params = new URLSearchParams(location.search)
-    const requested = params.get('section')
-    if (
-      requested === 'overview' ||
-      requested === 'policies' ||
-      requested === 'renewals' ||
-      requested === 'claims' ||
-      requested === 'help'
-    ) {
-      setSection(requested)
-    }
-  }, [location.search])
+    const requested = new URLSearchParams(location.search).get('section')
+    // Claims and renewal reminders each have one page of their own (they used to exist twice).
+    if (requested === 'claims') return void navigate('/individual/claims', { replace: true })
+    if (requested === 'renewals') return void navigate('/individual/renewal-reminders', { replace: true })
+    setSection(requested === 'policies' || requested === 'help' ? requested : 'overview')
+  }, [location.search, navigate])
 
   const loadPolicies = useCallback(async () => {
     setPoliciesLoading(true)
@@ -102,14 +93,6 @@ function IndividualDashboard() {
 
   if (!session || session.role !== 'individual') return null
 
-  const navItems: DashboardNavItem[] = [
-    { id: 'overview', label: dash.overview, icon: LayoutDashboard },
-    { id: 'policies', label: dash.policies, icon: ShieldCheck },
-    { id: 'renewals', label: dash.renewals, icon: CalendarClock },
-    { id: 'claims', label: dash.claims, icon: FileText },
-    { id: 'help', label: dash.help, icon: CircleHelp },
-  ]
-
   function goToUpload() {
     navigate('/individual/policies/new')
   }
@@ -126,36 +109,42 @@ function IndividualDashboard() {
     )
   }
 
+  const addPolicyButton = (
+    <button
+      type="button"
+      onClick={goToUpload}
+      className="inline-flex min-h-12 w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-control bg-indigo px-5 text-base font-bold text-white shadow-soft transition hover:bg-indigo/95 sm:w-auto"
+    >
+      <Plus className="h-5 w-5" aria-hidden />
+      {dash.addPolicy}
+    </button>
+  )
+
   return (
     <section className="pb-14 sm:pb-20">
-      <div className="bm-banner border-b border-line/80">
-        <PageContainer>
-          <div className="flex flex-col gap-5 py-8 sm:flex-row sm:items-end sm:justify-between sm:py-10">
-            <div className="max-w-2xl">
-              <p className="text-base font-semibold text-indigo">{messages.appName}</p>
-              <span className="mt-2 block h-1.5 w-12 rounded-full bg-amber" aria-hidden />
-              <h1 className="mt-3 text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-                {fill(dash.welcome, { name: session.name })}
-              </h1>
-              <p className="mt-3 text-base leading-relaxed text-muted sm:text-lg">{dash.welcomeBody}</p>
-              <p className="mt-2 text-base text-muted">{formatMobile(session.mobile)}</p>
+      {/* The welcome banner is for the home screen only; other sections get a plain title so content starts higher. */}
+      {section === 'overview' ? (
+        <div className="bm-banner border-b border-line/80">
+          <PageContainer>
+            <div className="flex flex-col gap-5 py-8 sm:flex-row sm:items-end sm:justify-between sm:py-10">
+              <div className="max-w-2xl">
+                <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">
+                  {fill(dash.welcome, { name: session.name })}
+                </h1>
+                <p className="mt-3 text-base leading-relaxed text-muted sm:text-lg">{dash.welcomeBody}</p>
+                <p className="mt-2 text-base text-muted">{formatMobile(session.mobile)}</p>
+              </div>
+              {addPolicyButton}
             </div>
-            <button
-              type="button"
-              onClick={goToUpload}
-              className="inline-flex min-h-12 w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-control bg-indigo px-5 text-base font-bold text-white shadow-soft transition hover:bg-indigo/95 sm:w-auto"
-            >
-              <Plus className="h-5 w-5" aria-hidden />
-              {dash.addPolicy}
-            </button>
-          </div>
-        </PageContainer>
-      </div>
+          </PageContainer>
+        </div>
+      ) : null}
 
-      <PageContainer className="pt-6 sm:pt-8">
-        <DashboardNav label={dash.navLabel} items={navItems} active={section} onChange={setSection} />
+      <PageContainer>
+        {section === 'policies' ? <PageTitle title={dash.policiesTitle} action={addPolicyButton} /> : null}
+        {section === 'help' ? <PageTitle title={dash.helpTitle} body={dash.helpBody} /> : null}
 
-        <div className="mt-6 grid gap-4 sm:mt-8 sm:gap-5">
+        <div className="mt-6 grid gap-4 sm:gap-5">
           {section === 'overview' ? (
             <>
               <DashboardSectionCard icon={ShieldCheck} title={dash.policiesTitle}>
@@ -176,38 +165,10 @@ function IndividualDashboard() {
             </>
           ) : null}
 
-          {section === 'policies' ? (
-            <DashboardSectionCard
-              icon={ShieldCheck}
-              title={dash.policiesTitle}
-              action={
-                <button
-                  type="button"
-                  onClick={goToUpload}
-                  className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-control border border-line bg-indigo-light px-3 text-sm font-bold text-indigo"
-                >
-                  <Plus className="h-4 w-4" aria-hidden />
-                  {dash.addPolicy}
-                </button>
-              }
-            >
-              {policiesContent()}
-            </DashboardSectionCard>
-          ) : null}
-
-          {section === 'renewals' ? (
-            <DashboardSectionCard icon={CalendarClock} title={dash.renewalsTitle}>
-              <IndividualRenewalsPanel />
-            </DashboardSectionCard>
-          ) : null}
-
-          {section === 'claims' ? <IndividualClaimsPanel /> : null}
+          {section === 'policies' ? policiesContent() : null}
 
           {section === 'help' ? (
             <>
-              <DashboardSectionCard icon={CircleHelp} title={dash.helpTitle}>
-                <p className="text-base leading-relaxed text-muted">{dash.helpBody}</p>
-              </DashboardSectionCard>
               {session.userId ? (
                 <DashboardSectionCard icon={HandHelping} title={messages.myFieldWorker.title}>
                   <MyFieldWorkerPanel individualId={session.userId} />

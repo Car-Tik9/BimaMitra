@@ -133,8 +133,7 @@ function RegisterIndividual() {
 
   return (
     <section className="py-10 sm:py-14">
-      <PageContainer width="narrow">
-        <p className="text-lg font-semibold text-forest">{messages.appName}</p>
+      <PageContainer width="reading">
         <div className="mt-2 flex items-center gap-3">
           <span className="grid h-12 w-12 place-items-center rounded-2xl bg-forest/10 text-forest">
             <UserPlus className="h-5 w-5" aria-hidden />

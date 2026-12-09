@@ -40,7 +40,7 @@ ollama pull qwen2.5:3b        # once, ~1.9 GB: reads facts and writes explanatio
 ollama pull bge-m3            # once, ~1.2 GB: multilingual search for scheme Q&A (RAG)
 ollama serve                  # if it isn't already running
 
-npm run agent                 # terminal 1: AI agent on :4100
+npm run agent                 # terminal 1: AI agent on :4100 (first start ~10 min to build its search index; later starts reuse agent/.cache)
 npm run demo                  # terminal 2: production build with offline support on :5173
 cd server && npx prisma generate && npm run dev        # terminal 3: login + database API on :4000 (needs server/.env)
 cd ai-service && ./venv/bin/uvicorn main:app --port 8000   # terminal 4 (optional): Whisper speech-to-text
@@ -51,7 +51,11 @@ Life Plan alone: `http://localhost:5173/plan` (no sign-in). Without Ollama or th
 
 **Database on college / office Wi-Fi:** Neon uses port 5432, which some networks block (login then hangs). Use a phone hotspot.
 
+**Two phones (family + field worker):** put the laptop and phones on the same hotspot, run the app with `npx vite build && npx vite preview --port 5173 --host`, and open `http://<laptop IP>:5173` on each phone (the app forwards `/api`, `/agent` and `/voice` to the laptop). Family: 9988776655 (Anita, has field worker Lakshmi). Field worker: 9876543210 (Lakshmi Reddy, BM-1001). OTP 123456. Open help-request conversations refresh every 8 s, the bell every 20 s. The microphone needs https on phones, so typing only over `http://<IP>`.
+
 **Sample policies to upload:** `sample-policies/` has Health (`Health_Arogya_Raksha_Policy.pdf`), Crop, Life, Livestock, Motor and Personal Accident.
+
+**Languages:** English, Telugu and Hindi across the family pages (the header switch). Still English for Hindi users: the claim health check text (written by the server in English and Telugu), scheme facts in Ask Saathi, and Life Plan.
 
 ### Claim and offline test (5 minutes)
 
@@ -80,8 +84,8 @@ Points to say: the AI never decides eligibility; every fact is confirmed by the 
 
 ```bash
 npm run dev                   # development server (no offline support)
-npm run test:engine           # engine, extraction, agent, Gemini fallback and voice-digit tests (57)
-npx vitest run src            # frontend tests: claims, coverage, offline sync, chat (105)
+npm run test:engine           # engine, extraction, agent, Gemini fallback and voice-digit tests (58)
+npx vitest run src            # frontend tests: claims, coverage, offline sync, chat, field worker access (113)
 cd server && npx vitest run   # server tests (Karthik's; use the shared Neon database, some delete demo-account rows)
 node shared/engine/demo.ts    # terminal demo of the engine (add "te" for Telugu)
 ```
@@ -113,6 +117,12 @@ node shared/engine/demo.ts    # terminal demo of the engine (add "te" for Telugu
 | `src/voice/useHoldToSpeak.ts` · `src/components/voice/HoldToSpeak.tsx` | Hold-to-speak with "check what I heard" and a speech-language dropdown (English default) |
 | `public/sw.js` · `public/site.webmanifest` | Offline support and install-to-home-screen |
 | `sample-policies/` | Sample policy PDFs for testing uploads and coverage |
+| `src/i18n/hi.ts` · `src/i18n/pick.ts` | Hindi text for the app's sections · `tri()` / `inLang()` helpers (English, Telugu, Hindi; English when a Hindi line is missing) |
+| `src/components/ui/PageTitle.tsx` · `BackLink.tsx` · `layout/AppSidebar.tsx` | One page heading and back link everywhere · sticky sidebar, one menu, phone bottom bar |
+| `src/lib/useLiveRefresh.ts` | Refreshes a page every few seconds while it is open and online (help conversations, bell) |
+| `src/schemes/familyBenefit.ts` | National Family Benefit Scheme note for deaths (₹20,000 one time, BPL), checked on myScheme |
+| `src/policies/policyDates.ts` · `src/ai/deathAnswer.ts` | Is a policy in force on a day · death answer from saved policy details |
+| `agent/.cache/` (not in git) | Saved search vectors and a copy of the Neon directory: fast restarts, works when Neon is unreachable |
 
 `shared/engine` has no dependencies, so the phone, the agent and any server use the same code. In the frontend, import it as `@engine/...`.
 
@@ -214,9 +224,14 @@ Also changed: the app no longer signs the person out when it opens without a con
 | Scheme rules verified | ✅ Done (9 Dec) | All 8 checked against official sources; each card shows what the family must still confirm |
 | Saved policies → existing cover | ✅ Done | Signed-in families: confirmed, unexpired policies mark schemes "Already have it" and remove matching risks. Tested with unit tests; needs the team's DB server for a live check |
 | Claim assistance C-1 to C-5 + straight to the answer | ✅ Done | Rules first, LLM only when rules can't, else "not sure". Tested in Edge with the real database (9 Dec) |
-| Policy coverage check | 🟡 Works, 2 known bugs | Right on 6 of 8 test questions with the sample health policy. To fix: bullet points merged in quotes; "unless" exceptions answered as a flat No |
+| Policy coverage check | ✅ Done (10 Dec) | Bullets quoted one at a time, wrapped lines kept whole, "unless" exclusions answered "Maybe" with the exception, headings like "Scope of cover" recognised. Checked on 3 real sample PDFs and with the real server (answer in ~1 s) |
 | Offline backup and sync | ✅ Done | Policies and claims on the phone, changes sent when connected. Edge check: still signed in offline, saved data shown. Login renewal and photo shrinking need Karthik |
 | Voice | ✅ Done | Hold-to-speak in chat, Ask Saathi and claims; speech-language dropdown; voice sign-in (not yet browser-checked) |
+| Hindi | ✅ Done (10 Dec) | Family pages, claim steps, coverage answers, claim chat, Ask Saathi, voice controls. Server-written claim health text and Life Plan still English for Hindi |
+| Site cleanup (15 fixes) | ✅ Done (10 Dec) | Sticky sidebar, one menu (+ phone bottom bar), one page each for claims and renewals, welcome banner on Overview only, app name once, compact claim steps on phones, family wording, one date format, 44 px buttons, same page widths and back links |
+| Family ↔ field worker on two devices | ✅ Done (10 Dec) | Through the server; conversations refresh every 8 s, bell every 20 s. Field workers have no bell yet |
+| Death with no policy | ✅ Done (10 Dec) | National Family Benefit Scheme note in Ask Saathi, the claim answer and the agent |
+| Agent startup | ✅ Done (10 Dec) | Restarts reuse saved vectors (seconds instead of ~10 min) |
 | Merged with the team | ✅ Done (9 Dec) | Karthik's redesign, Chandan's Ask Saathi; whole branch merged into `main` (`7656c8c`) |
 | Probabilities | 🟡 Estimates | Expert guesses; to be checked with Trust staff |
 | Scheme Q&A with RAG | 🟡 English done | "explain PMFBY", "what is a waiting period?", "I have 3 cows, what is livestock insurance?" answered by Qwen from verified context, with sources. **Telugu on hold**: qwen2.5:3b writes unreadable Telugu, so Telugu questions get the verified Telugu summary. **Known bug:** "when does my insurance expire" while not signed in can make up a date |
@@ -240,7 +255,8 @@ The app says "you can apply / you are likely covered", never "approved". Sources
 
 | Commit | What changed |
 |---|---|
-| *(this commit)* | **Field worker access shows one card per worker** (`IndividualConsentPanel`, `consentView.ts`). Each "Grant access" makes a new server record and ends the old one (kept as a privacy record), and the panel listed every record, so the same worker appeared again and again as REVOKED. Now: one card per worker with the current state ("Has access · until 16 Dec 2026" or "No access · you removed it on …"), Revoke or **Give access again** on the card, older records folded under "Past access (n)", and workers who already have access are not offered again. English, Telugu, Hindi. Server unchanged. Browser-checked on the demo account (13 records → one card). 108 frontend tests |
+| *(this commit)* | **Site cleanup, Hindi, coverage fixes, family benefit, live updates, faster agent start.** (1) **15 UI fixes** from a check of every family page on desktop and phone: sidebar stays in place; one menu (same order and icons; Ask Saathi and Life Plan added) and a **phone bottom bar** (Home, Policies, Claims, Ask Saathi, More) instead of the dashboard tab row, cut-off tabs and floating buttons; claims and renewals each one page (old `?section=` links forward); welcome banner on Overview only; app name only in the header; claim page title first, compact step line on phones, family wording, "2 Dec 2026" dates, 44 px buttons; "1 claim being prepared", no "0 pending" chip; same page widths and "← Back to dashboard"; policy card shows the insurer instead of the type twice. (2) **Hindi**: ~490 app texts (`src/i18n/hi.ts`) plus Hindi in claim steps, coverage answers, claim chat, document guide, Ask Saathi, voice controls; server text falls back to English. (3) **Coverage rules**: bullets split, wrapped lines joined, duplicates removed, "unless" = "Maybe", normal-case headings, best-matching line quoted; the rules no longer wait for the in-browser AI model (they read the policy text directly: answer in ~1 s). (4) **National Family Benefit Scheme** note for deaths (checked on myScheme). (5) **Live refresh**: help conversations every 8 s, bell every 20 s, only while open and online. (6) **Agent cache** in `agent/.cache` (vectors + directory copy). Checked: 113 frontend + 58 engine/agent tests, both type checks, build; Edge with pretend data on desktop and phone, and with the real database (qwerrr: sign-in, 6 policies, 2 claims, claim page, rules answer from the uploaded policy, Hindi) |
+| `703ea8c` | **Field worker access shows one card per worker** (`IndividualConsentPanel`, `consentView.ts`). Each "Grant access" makes a new server record and ends the old one (kept as a privacy record), and the panel listed every record, so the same worker appeared again and again as REVOKED. Now: one card per worker with the current state ("Has access · until 16 Dec 2026" or "No access · you removed it on …"), Revoke or **Give access again** on the card, older records folded under "Past access (n)", and workers who already have access are not offered again. English, Telugu, Hindi. Server unchanged. Browser-checked on the demo account (13 records → one card). 108 frontend tests |
 | `9a2617f` | Gemini model set to **`gemini-3.5-flash-lite`**: `gemini-2.5-flash` is closed to new users (404). Compared on 9 Dec: 3.5 Flash Lite answered fully in ~8 s; 3.5 Flash cut its answer short (its thinking used the token budget); 3.8 Flash and flash-latest took over 20 s. Newer models get room for thinking (at least 1,024 output tokens). Checked live: two keys take turns, and the agent's `/agent/chat` answered "what is PMSBY?" through Gemini with sources |
 | `c1da29d` | **Cloud option: Gemini with automatic fallback to Qwen** (`agent/gemini.ts`, `agent/llm.ts`, `agent/.env.example`). Several keys take turns; a rate-limited (429), wrong (400/401/403) or failing key rests and the next is used; all resting or no internet → Qwen on the laptop. `AGENT_CLOUD=schemes` (default with keys: only answers with no family data) / `all` (sample-data demos) / `off`. Same question within an hour reuses the cloud answer. Every AI answer in the app now says who wrote it (Life Plan chat, Ask Saathi, coverage check, decision banner, claim chat). Checked against Google's real API with fake keys: both refused, Qwen answered. 57 engine/agent tests (7 new) + 105 frontend |
 | `b101fa0` | **Ask Saathi and claim fixes from testing** ("my son has dengue" and "my father died… i need money" both asked "which one policy?"): (1) policies that have **ended or not started** are never offered for something happening now; if only ended ones fit, it says so ("This policy ended on 1 Jan 2026… renew it"). The claim check does the same against the **incident date** (`src/policies/policyDates.ts`); (2) new **death** event (a person, after animal deaths) → life and personal-accident policies, not health; (3) **death answer from saved details** when there is no document (`src/ai/deathAnswer.ts`): whose name the policy is in, amount, nominee, papers, and "if he or she was not insured under this policy, it does not pay". Also: vitest no longer picks up the `node:test` voice tests (they run in `npm run test:engine`). Browser-checked on the demo account. 105 frontend + 50 engine tests |

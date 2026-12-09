@@ -6,6 +6,7 @@
  * Every fact below was checked on 9 Dec 2026 against PIB, RBI, Ministry of Finance, NHA or PFRDA sources.
  * Add a fact here only with an official source. Each section is one retrievable passage.
  */
+import { FAMILY_BENEFIT_URL } from '../src/schemes/familyBenefit.ts'
 import { SCHEMES } from '../shared/engine/schemes.ts'
 import type { SchemeId } from '../shared/engine/contracts.ts'
 
@@ -83,5 +84,16 @@ export function buildKnowledge(): KnowledgeDoc[] {
     ],
   }))
   docs.push({ id: 'GLOSSARY', title: 'Insurance words', url: 'https://www.policyholder.gov.in', sections: GLOSSARY })
+  // Checked 10 Dec 2026 (myScheme, district government pages). Not one of the engine's 8 schemes.
+  docs.push({
+    id: 'NFBS',
+    title: 'National Family Benefit Scheme',
+    url: FAMILY_BENEFIT_URL,
+    sections: [
+      ['What it gives', 'The National Family Benefit Scheme, under the National Social Assistance Programme, gives a one-time ₹20,000 to a BPL household when its primary breadwinner (man or woman) dies.'],
+      ['Who can get it', 'BPL households whose main earner died. Most current government pages give an age limit of 18 to 59 years for the person who died; older pages say 18 to 64, so confirm at the local office.'],
+      ['How to apply', 'Ask at the village or ward secretariat, or the Tahsildar or mandal office. Take the death certificate, ration card, Aadhaar and bank passbook. It is separate from any insurance and is paid even if the family had no policy.'],
+    ],
+  })
   return docs
 }

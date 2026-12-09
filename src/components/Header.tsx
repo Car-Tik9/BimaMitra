@@ -45,13 +45,16 @@ export function Header() {
           </Link>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5 md:gap-3">
-            <Link
-              to="/plan"
-              className="hidden min-h-11 items-center gap-2 rounded-control border border-line bg-white px-3 text-base font-semibold text-forest sm:inline-flex"
-            >
-              <Compass className="h-4 w-4" aria-hidden />
-              <span>{locale === 'te' ? 'జీవిత ప్రణాళిక' : 'Life Plan'}</span>
-            </Link>
+            {/* Signed-in families have Life Plan in their menu; the header link is for everyone else. */}
+            {session?.role !== 'individual' ? (
+              <Link
+                to="/plan"
+                className="hidden min-h-11 items-center gap-2 rounded-control border border-line bg-white px-3 text-base font-semibold text-forest sm:inline-flex"
+              >
+                <Compass className="h-4 w-4" aria-hidden />
+                <span>{locale === 'te' ? 'జీవిత ప్రణాళిక' : locale === 'hi' ? 'जीवन योजना' : 'Life Plan'}</span>
+              </Link>
+            ) : null}
             {session ? (
               <>
                 <NotificationBell />

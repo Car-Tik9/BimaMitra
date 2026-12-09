@@ -10,7 +10,7 @@ export function Footer() {
   return (
     <footer className="relative overflow-hidden border-t border-line bg-white">
       <PageContainer>
-        <div className="grid gap-5 py-7 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center sm:gap-8">
+        <div className="grid gap-5 pt-7 pb-7 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center sm:gap-8 lg:pb-24">
           <div className="flex items-center gap-3">
             <Logo className="h-11 w-11" />
             <div>

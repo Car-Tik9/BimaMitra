@@ -9,6 +9,9 @@ export const FAQ_SUGGESTIONS: Record<Lang, string[]> = {
   te: ['గడువు ఎప్పుడు ముగుస్తుంది?', 'ఏమి కవర్ అవుతుంది?', 'ఏమి కవర్ కాదు?', 'క్లెయిమ్ ఎలా చేయాలి?', 'ఏ పత్రాలు కావాలి?', 'నామినీ ఎవరు?'],
 }
 
+/** Hindi wording for the same six questions. The English question is what gets asked (the rules read English and Telugu). */
+export const FAQ_SUGGESTIONS_HI = ['यह कब खत्म होगी?', 'क्या कवर है?', 'क्या कवर नहीं है?', 'क्लेम कैसे करें?', 'कौन से दस्तावेज़ चाहिए?', 'नॉमिनी कौन है?']
+
 export function unknownAnswer(lang: Lang) {
   return lang === 'te'
     ? 'మీ సేవ్ చేసిన పాలసీలో ఈ సమాచారం లేదు. దయచేసి బీమా కంపెనీ లేదా బ్యాంకును అడగండి.'

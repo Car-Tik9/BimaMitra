@@ -4,7 +4,7 @@ import { modelAvailable } from '@/agent/policyAskClient'
 import { answerByRules, claimContextLines, HELPER_UNSURE, type ClaimContext, type HelperAnswer } from '@/claims/claimHelper'
 import { policyService } from '@/policies/PolicyService'
 
-type Lang = 'en' | 'te'
+type Lang = 'en' | 'te' | 'hi'
 export type HelperReply = HelperAnswer & { sources: { n: number; source: string; text: string }[] }
 
 /** Rules first; the laptop agent's LLM only if the rules can't answer; otherwise "not sure". */

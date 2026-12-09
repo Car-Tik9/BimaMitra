@@ -1,62 +1,63 @@
 /** Helpers for the chat's "all my policies" answers. Pure and testable; no network or model here. */
+import { inLang, tri } from '@/i18n/pick'
 import { getCoverageStatus } from '@/coverage/coverageStatus'
 import type { InsuranceType, PolicyDocument } from '@/policies/types'
 
-type Lang = 'en' | 'te'
+type Lang = 'en' | 'te' | 'hi'
 
-export const TYPE_NAMES: Record<InsuranceType, { en: string; te: string }> = {
-  HEALTH: { en: 'Health insurance', te: 'ఆరోగ్య బీమా' },
-  LIFE: { en: 'Life insurance', te: 'జీవిత బీమా' },
-  MOTOR: { en: 'Vehicle insurance', te: 'వాహన బీమా' },
-  CROP: { en: 'Crop insurance', te: 'పంట బీమా' },
-  LIVESTOCK: { en: 'Livestock insurance', te: 'పశు బీమా' },
-  OTHER: { en: 'Insurance', te: 'బీమా' },
+export const TYPE_NAMES: Record<InsuranceType, { en: string; te: string; hi: string }> = {
+  HEALTH: { en: 'Health insurance', te: 'ఆరోగ్య బీమా', hi: 'स्वास्थ्य बीमा' },
+  LIFE: { en: 'Life insurance', te: 'జీవిత బీమా', hi: 'जीवन बीमा' },
+  MOTOR: { en: 'Vehicle insurance', te: 'వాహన బీమా', hi: 'वाहन बीमा' },
+  CROP: { en: 'Crop insurance', te: 'పంట బీమా', hi: 'फ़सल बीमा' },
+  LIVESTOCK: { en: 'Livestock insurance', te: 'పశు బీమా', hi: 'पशु बीमा' },
+  OTHER: { en: 'Insurance', te: 'బీమా', hi: 'बीमा' },
 }
 
 export function policyLabel(policy: PolicyDocument, lang: Lang): string {
-  const type = TYPE_NAMES[policy.insuranceType][lang]
+  const type = inLang(TYPE_NAMES[policy.insuranceType], lang)
   return policy.insurerName ? `${type} · ${policy.insurerName}` : type
 }
 
 const money = (value: number | null) => (value == null ? null : `₹${value.toLocaleString('en-IN')}`)
 
-const FREQUENCY: Record<string, { en: string; te: string }> = {
-  MONTHLY: { en: 'monthly', te: 'నెలకు' },
-  QUARTERLY: { en: 'quarterly', te: 'మూడు నెలలకు' },
-  HALF_YEARLY: { en: 'half-yearly', te: 'ఆరు నెలలకు' },
-  YEARLY: { en: 'yearly', te: 'ఏడాదికి' },
-  ONE_TIME: { en: 'one time', te: 'ఒకసారి' },
+const FREQUENCY: Record<string, { en: string; te: string; hi: string }> = {
+  MONTHLY: { en: 'monthly', te: 'నెలకు', hi: 'हर महीने' },
+  QUARTERLY: { en: 'quarterly', te: 'మూడు నెలలకు', hi: 'हर तीन महीने' },
+  HALF_YEARLY: { en: 'half-yearly', te: 'ఆరు నెలలకు', hi: 'हर छह महीने' },
+  YEARLY: { en: 'yearly', te: 'ఏడాదికి', hi: 'हर साल' },
+  ONE_TIME: { en: 'one time', te: 'ఒకసారి', hi: 'एक बार' },
 }
 
 /** Short plain-language lines about one policy, using only what is saved. Missing facts are left out. */
 export function describePolicy(policy: PolicyDocument, lang: Lang, todayKey?: string): string[] {
-  const t = (en: string, te: string) => (lang === 'te' ? te : en)
+  const t = tri(lang)
   const lines: string[] = []
   const status = getCoverageStatus(policy, todayKey)
   const statusText: Record<string, string> = {
-    active: t('Active', 'అమలులో ఉంది'),
-    endingSoon: t('Ending soon', 'త్వరలో ముగుస్తుంది'),
-    expired: t('Expired', 'గడువు ముగిసింది'),
-    unknown: t('Dates not saved', 'తేదీలు సేవ్ కాలేదు'),
-    inactive: t('Not confirmed', 'నిర్ధారణ కాలేదు'),
+    active: t('Active', 'అమలులో ఉంది', 'चालू'),
+    endingSoon: t('Ending soon', 'త్వరలో ముగుస్తుంది', 'जल्द खत्म'),
+    expired: t('Expired', 'గడువు ముగిసింది', 'खत्म हो चुकी'),
+    unknown: t('Dates not saved', 'తేదీలు సేవ్ కాలేదు', 'तारीखें सेव नहीं'),
+    inactive: t('Not confirmed', 'నిర్ధారణ కాలేదు', 'पुष्टि नहीं हुई'),
   }
   const days =
     status.daysRemaining != null && status.kind !== 'expired'
-      ? t(` (${status.daysRemaining} days left)`, ` (${status.daysRemaining} రోజులు మిగిలి ఉన్నాయి)`)
+      ? t(` (${status.daysRemaining} days left)`, ` (${status.daysRemaining} రోజులు మిగిలి ఉన్నాయి)`, ` (${status.daysRemaining} दिन बाकी)`)
       : ''
-  lines.push(`${t('Status', 'స్థితి')}: ${statusText[status.kind]}${days}`)
-  if (policy.policyNumber) lines.push(`${t('Policy number', 'పాలసీ నంబర్')}: ${policy.policyNumber}`)
-  if (policy.policyholderName) lines.push(`${t('Policyholder', 'పాలసీదారు')}: ${policy.policyholderName}`)
+  lines.push(`${t('Status', 'స్థితి', 'स्थिति')}: ${statusText[status.kind]}${days}`)
+  if (policy.policyNumber) lines.push(`${t('Policy number', 'పాలసీ నంబర్', 'पॉलिसी नंबर')}: ${policy.policyNumber}`)
+  if (policy.policyholderName) lines.push(`${t('Policyholder', 'పాలసీదారు', 'पॉलिसीधारक')}: ${policy.policyholderName}`)
   if (policy.startDate || policy.expiryDate)
-    lines.push(`${t('Valid', 'చెల్లుబాటు')}: ${policy.startDate ?? '?'} → ${policy.expiryDate ?? '?'}`)
+    lines.push(`${t('Valid', 'చెల్లుబాటు', 'मान्य')}: ${policy.startDate ?? '?'} → ${policy.expiryDate ?? '?'}`)
   const sum = money(policy.sumInsured)
-  if (sum) lines.push(`${t('Sum insured', 'బీమా మొత్తం')}: ${sum}`)
+  if (sum) lines.push(`${t('Sum insured', 'బీమా మొత్తం', 'बीमा राशि')}: ${sum}`)
   const premium = money(policy.premiumAmount)
   if (premium) {
-    const freq = policy.premiumFrequency ? FREQUENCY[policy.premiumFrequency]?.[lang] : null
-    lines.push(`${t('Premium', 'ప్రీమియం')}: ${premium}${freq ? ` ${freq}` : ''}`)
+    const freq = policy.premiumFrequency ? (FREQUENCY[policy.premiumFrequency] ? inLang(FREQUENCY[policy.premiumFrequency], lang) : null) : null
+    lines.push(`${t('Premium', 'ప్రీమియం', 'प्रीमियम')}: ${premium}${freq ? ` ${freq}` : ''}`)
   }
-  if (policy.nomineeName) lines.push(`${t('Nominee', 'నామినీ')}: ${policy.nomineeName}`)
+  if (policy.nomineeName) lines.push(`${t('Nominee', 'నామినీ', 'नॉमिनी')}: ${policy.nomineeName}`)
   return lines
 }
 

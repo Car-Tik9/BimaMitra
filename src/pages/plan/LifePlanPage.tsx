@@ -149,7 +149,7 @@ export function LifePlanPage() {
   const known = Object.entries(profile.facts).filter(([, f]) => f?.value != null) as [FactKey, { value: unknown }][]
 
   return (
-    <PageContainer width="narrow" className="py-8 sm:py-10">
+    <PageContainer width="reading" className="py-8 sm:py-10">
       <div className="flex flex-col gap-6">
         <header className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">

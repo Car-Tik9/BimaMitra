@@ -9,7 +9,7 @@ export function InfoPage({ page }: { page: InfoPageId }) {
 
   return (
     <section className="py-14 sm:py-section">
-      <PageContainer width="narrow">
+      <PageContainer width="reading">
         <h1 className="text-4xl font-bold text-ink">{content.title}</h1>
         <p className="mt-4 max-w-2xl text-lg text-muted">{content.body}</p>
         <ButtonLink to="/" className="mt-8">

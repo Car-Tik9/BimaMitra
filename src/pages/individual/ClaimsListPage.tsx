@@ -1,5 +1,7 @@
+import { PageTitle } from '@/components/ui/PageTitle'
+import { BackLink } from '@/components/ui/BackLink'
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, Plus, Search } from 'lucide-react'
+import { Plus, Search } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { fill } from '@/auth/text'
 import { RoleGuard } from '@/components/auth/RoleGuard'
@@ -77,25 +79,14 @@ function ClaimsList() {
 
   return (
     <section className="pb-14 sm:pb-20">
-      <div className="bm-banner border-b border-line/80">
-        <PageContainer>
-          <div className="flex flex-col gap-5 py-8 sm:flex-row sm:items-end sm:justify-between sm:py-10">
-            <div className="max-w-2xl">
-              <Link
-                to="/individual/dashboard?section=claims"
-                className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-indigo transition hover:text-indigo-secondary"
-              >
-                <ArrowLeft className="h-4 w-4" aria-hidden />
-                {copy.backToDashboard}
-              </Link>
-              <h1 className="mt-3 text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-                {copy.claimsListTitle}
-              </h1>
-              <p className="mt-2 text-base text-muted">{copy.claimsSubtitle}</p>
-              <p className="mt-2 text-sm font-semibold text-indigo">
-                {fill(copy.claimsTotal, { count: String(items.length) })}
-              </p>
-            </div>
+      <PageContainer>
+        <div className="pt-6 sm:pt-8">
+          <BackLink />
+        </div>
+        <PageTitle
+          title={copy.claimsListTitle}
+          body={copy.claimsSubtitle}
+          action={
             <Link
               to="/individual/claims/new"
               className="inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-control bg-amber px-5 text-base font-bold text-ink shadow-soft transition hover:bg-amber/90 sm:w-auto"
@@ -103,9 +94,13 @@ function ClaimsList() {
               <Plus className="h-5 w-5" aria-hidden />
               {fw.prepareClaim}
             </Link>
-          </div>
-        </PageContainer>
-      </div>
+          }
+        >
+          <p className="mt-2 text-sm font-semibold text-indigo">
+            {items.length === 1 ? copy.claimsTotalOne : fill(copy.claimsTotal, { count: String(items.length) })}
+          </p>
+        </PageTitle>
+      </PageContainer>
 
       <PageContainer className="pt-6 sm:pt-8">
         <div className="flex flex-col gap-3 rounded-[1.25rem] border border-line bg-white p-4 shadow-card sm:flex-row sm:items-end sm:p-5">

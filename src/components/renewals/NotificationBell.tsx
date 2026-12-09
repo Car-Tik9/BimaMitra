@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useLiveRefresh } from '@/lib/useLiveRefresh'
 import { Bell } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { notificationService } from '@/renewals/RenewalService'
@@ -10,24 +11,17 @@ export function NotificationBell() {
   const { session } = useAuth()
   const [count, setCount] = useState(0)
 
+  const isIndividual = session?.role === 'individual'
+  const refresh = async () => {
+    const result = await notificationService.unreadCount()
+    if (result.ok) setCount(result.value.count)
+  }
   useEffect(() => {
-    if (session?.role !== 'individual') return
-    let active = true
-    void notificationService.unreadCount().then((result) => {
-      if (!active || !result.ok) return
-      setCount(result.value.count)
-    })
-    const id = window.setInterval(() => {
-      void notificationService.unreadCount().then((result) => {
-        if (!active || !result.ok) return
-        setCount(result.value.count)
-      })
-    }, 60_000)
-    return () => {
-      active = false
-      window.clearInterval(id)
-    }
-  }, [session?.role])
+    if (isIndividual) void refresh()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- first load when the role is known
+  }, [isIndividual])
+  // New messages from the field worker show up within ~20 s while the app is open.
+  useLiveRefresh(refresh, 20_000, isIndividual)
 
   if (session?.role !== 'individual') return null
 

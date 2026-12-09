@@ -152,7 +152,6 @@ function CoverageDetails() {
       <div className="bm-banner border-b border-line/80">
         <PageContainer>
           <div className="py-8 sm:py-10">
-            <p className="text-base font-semibold text-forest">{messages.appName}</p>
             <h1 className="mt-2 text-3xl font-bold tracking-tight text-ink sm:text-4xl">
               {copy.detailsTitle}
             </h1>

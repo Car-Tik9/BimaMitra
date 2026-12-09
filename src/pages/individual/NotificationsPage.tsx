@@ -1,3 +1,5 @@
+import { PageTitle } from '@/components/ui/PageTitle'
+import { BackLink } from '@/components/ui/BackLink'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { RoleGuard } from '@/components/auth/RoleGuard'
@@ -50,12 +52,15 @@ function Notifications() {
   }
 
   return (
-    <section className="py-10 sm:py-14">
-      <PageContainer width="narrow">
-        <p className="text-lg font-semibold text-forest">{messages.appName}</p>
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-3xl font-bold text-ink">{copy.notifications}</h1>
-          {items.some((item) => !item.isRead) ? (
+    <section className="pb-14 sm:pb-20">
+      <PageContainer>
+        <div className="pt-6 sm:pt-8">
+          <BackLink />
+        </div>
+        <PageTitle
+          title={copy.notifications}
+          action={
+          items.some((item) => !item.isRead) ? (
             <button
               type="button"
               disabled={busy}
@@ -64,8 +69,10 @@ function Notifications() {
             >
               {copy.markAllRead}
             </button>
-          ) : null}
-        </div>
+          ) : null
+          }
+        />
+        <div className="max-w-3xl">
 
         {error ? (
           <p role="alert" className="mt-4 text-base font-semibold text-saffron">
@@ -127,11 +134,7 @@ function Notifications() {
           )}
         </ul>
 
-        <p className="mt-8">
-          <Link to="/individual/dashboard" className="text-lg font-semibold text-forest underline">
-            {messages.dashboard.overview}
-          </Link>
-        </p>
+        </div>
       </PageContainer>
     </section>
   )

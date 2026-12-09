@@ -38,3 +38,6 @@ ai-service/**/*.pyc
 
 # Local uploads and generated files
 ai-service/uploads/
+
+# Agent search index and directory copy (rebuilt from the data)
+agent/.cache/

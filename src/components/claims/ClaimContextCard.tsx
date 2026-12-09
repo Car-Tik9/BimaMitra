@@ -1,3 +1,4 @@
+import { formatUploadDate } from '@/policies/PolicyService'
 import { Pencil } from 'lucide-react'
 import { ClaimTypeIcon } from '@/components/claims/ClaimTypeIcon'
 import { claimLabels, type ClaimLabelLanguage } from '@/claims/labels'
@@ -26,16 +27,16 @@ export function ClaimContextCard({
               <button
                 type="button"
                 onClick={onEditIncident}
-                className="inline-flex min-h-9 items-center gap-1 rounded-control border border-line px-3 text-xs font-bold text-ink"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-line px-3 text-sm font-bold text-ink"
               >
                 <Pencil className="h-3.5 w-3.5" aria-hidden />
-                Edit Incident
+                {lang === 'te' ? 'వివరాలు మార్చండి' : lang === 'hi' ? 'विवरण बदलें' : 'Edit details'}
               </button>
             ) : null}
           </div>
           <div className="mt-2 grid gap-1 text-sm text-muted sm:grid-cols-3">
-            <span>{claim.incidentDate || 'Date not added'}</span>
-            <span>{claim.policy?.insurerName || 'No policy linked'}</span>
+            <span>{claim.incidentDate ? formatUploadDate(claim.incidentDate, lang) : lang === 'te' ? 'తేదీ ఇవ్వలేదు' : lang === 'hi' ? 'तारीख नहीं दी' : 'Date not added'}</span>
+            <span>{claim.policy?.insurerName || (lang === 'te' ? 'పాలసీ జోడించలేదు' : lang === 'hi' ? 'कोई पॉलिसी नहीं जुड़ी' : 'No policy linked')}</span>
             <span className="font-semibold text-success">
               {claimLabels.preparation(claim.preparationStatus, lang)}
             </span>

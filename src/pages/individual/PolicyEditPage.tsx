@@ -77,9 +77,8 @@ function PolicyEdit() {
 
   return (
     <section className="py-10 sm:py-14">
-      <PageContainer width="narrow">
+      <PageContainer width="reading">
         <div className="mx-auto max-w-xl">
-          <p className="text-lg font-semibold text-forest">{messages.appName}</p>
           <h1 className="mt-2 text-3xl font-bold text-ink sm:text-4xl">{copy.editTitle}</h1>
           <p className="mt-3 text-base leading-relaxed text-muted sm:text-lg">{copy.editHelp}</p>
 

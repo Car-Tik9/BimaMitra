@@ -16,7 +16,7 @@ import { policyService } from '@/policies/PolicyService'
 import { periodText, policyPeriod } from '@/policies/policyDates'
 import type { InsuranceType } from '@/policies/types'
 
-type Lang = 'en' | 'te'
+type Lang = 'en' | 'te' | 'hi'
 export type Incident = 'ILLNESS_HOSPITALISATION' | 'ACCIDENT' | 'CROP_LOSS' | 'LIVESTOCK_LOSS' | 'DEATH_OF_EARNING_MEMBER'
 
 export type CoverageFinding = {
@@ -45,12 +45,12 @@ export const POLICY_FITS: Record<Incident, InsuranceType[]> = {
   DEATH_OF_EARNING_MEMBER: ['LIFE', 'OTHER'],
 }
 
-const INCIDENT_NAME: Record<Incident, { en: string; te: string }> = {
-  ILLNESS_HOSPITALISATION: { en: 'an illness or hospital stay', te: 'అనారోగ్యం లేదా ఆసుపత్రి చేరిక' },
-  ACCIDENT: { en: 'an accident', te: 'ప్రమాదం' },
-  CROP_LOSS: { en: 'crop loss', te: 'పంట నష్టం' },
-  LIVESTOCK_LOSS: { en: 'the death of an animal', te: 'పశువు మరణం' },
-  DEATH_OF_EARNING_MEMBER: { en: 'a death in the family', te: 'కుటుంబంలో మరణం' },
+const INCIDENT_NAME: Record<Incident, { en: string; te: string; hi: string }> = {
+  ILLNESS_HOSPITALISATION: { en: 'an illness or hospital stay', te: 'అనారోగ్యం లేదా ఆసుపత్రి చేరిక', hi: 'बीमारी या अस्पताल में भर्ती' },
+  ACCIDENT: { en: 'an accident', te: 'ప్రమాదం', hi: 'दुर्घटना' },
+  CROP_LOSS: { en: 'crop loss', te: 'పంట నష్టం', hi: 'फ़सल का नुकसान' },
+  LIVESTOCK_LOSS: { en: 'the death of an animal', te: 'పశువు మరణం', hi: 'पशु की मौत' },
+  DEATH_OF_EARNING_MEMBER: { en: 'a death in the family', te: 'కుటుంబంలో మరణం', hi: 'परिवार में मृत्यु' },
 }
 
 /**
@@ -76,7 +76,9 @@ export function policyTypeMismatch(incident: Incident, type: InsuranceType, lang
     text:
       lang === 'te'
         ? `ఈ రకమైన పాలసీ సాధారణంగా ${name.te}కు చెల్లించదు.`
-        : `This kind of policy does not usually pay for ${name.en}.`,
+        : lang === 'hi'
+          ? `इस तरह की पॉलिसी आमतौर पर ${name.hi} के लिए पैसे नहीं देती।`
+          : `This kind of policy does not usually pay for ${name.en}.`,
     sources: [],
   }
 }
@@ -86,7 +88,9 @@ const UNSURE = (lang: Lang): CoverageFinding => ({
   text:
     lang === 'te'
       ? 'పాలసీ పాఠం నుండి ఖచ్చితంగా చెప్పలేకపోతున్నాం. బీమా కంపెనీని లేదా ఫీల్డ్ వర్కర్‌ను అడగండి.'
-      : "Not sure from the policy text. Please ask the insurer or your field worker.",
+      : lang === 'hi'
+        ? 'पॉलिसी के पाठ से पक्का नहीं कह सकते। कृपया बीमा कंपनी या अपने फील्ड वर्कर से पूछें।'
+        : "Not sure from the policy text. Please ask the insurer or your field worker.",
   sources: [],
 })
 

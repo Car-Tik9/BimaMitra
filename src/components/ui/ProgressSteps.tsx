@@ -15,8 +15,19 @@ export function ProgressSteps({
   current: number
   className?: string
 }) {
+  const at = Math.min(Math.max(current, 1), steps.length)
   return (
-    <ol className={cn('grid gap-2 sm:grid-cols-3 lg:grid-cols-6', className)}>
+    <div className={className}>
+      {/* Phones: one line and a bar, so the step list does not fill the first screen. */}
+      <div className="sm:hidden">
+        <p className="text-sm font-semibold text-indigo">
+          {at} / {steps.length} · {steps[at - 1]?.label}
+        </p>
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-line">
+          <div className="h-full rounded-full bg-indigo" style={{ width: `${(at / steps.length) * 100}%` }} />
+        </div>
+      </div>
+    <ol className="hidden gap-2 sm:grid sm:grid-cols-3 lg:grid-cols-6">
       {steps.map((step, index) => {
         const n = index + 1
         const done = n < current
@@ -58,5 +69,6 @@ export function ProgressSteps({
         )
       })}
     </ol>
+    </div>
   )
 }

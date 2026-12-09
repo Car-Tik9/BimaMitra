@@ -12,32 +12,32 @@ export type ClaimType = (typeof CLAIM_TYPES)[number]
 
 export const claimTypeConfig: Record<
   ClaimType,
-  { label: string; icon: LucideIcon; description: string }
+  { label: string; icon: LucideIcon; description: { en: string; te: string; hi: string } }
 > = {
   ILLNESS_HOSPITALISATION: {
     label: 'Hospitalisation',
     icon: Hospital,
-    description: 'Illness, treatment, or a hospital stay',
+    description: { en: 'Illness, treatment, or a hospital stay', te: 'అనారోగ్యం, చికిత్స లేదా ఆసుపత్రిలో ఉండటం', hi: 'बीमारी, इलाज या अस्पताल में भर्ती' },
   },
   ACCIDENT: {
     label: 'Accident',
     icon: CarFront,
-    description: 'A road, work, or other accident',
+    description: { en: 'A road, work, or other accident', te: 'రోడ్డు, పని లేదా ఇతర ప్రమాదం', hi: 'सड़क, काम या कोई और दुर्घटना' },
   },
   CROP_LOSS: {
     label: 'Crop Loss',
     icon: Sprout,
-    description: 'Damage or loss affecting a crop',
+    description: { en: 'Damage or loss affecting a crop', te: 'పంటకు నష్టం లేదా దెబ్బ', hi: 'फ़सल का नुकसान या खराबी' },
   },
   LIVESTOCK_LOSS: {
     label: 'Livestock Loss',
     icon: PawPrint,
-    description: 'Illness, death, or loss of livestock',
+    description: { en: 'Illness, death, or loss of livestock', te: 'పశువుల అనారోగ్యం, మరణం లేదా నష్టం', hi: 'पशुओं की बीमारी, मौत या नुकसान' },
   },
   DEATH_OF_EARNING_MEMBER: {
     label: 'Death',
     icon: Users,
-    description: 'Death of an earning family member',
+    description: { en: 'Death of an earning family member', te: 'సంపాదించే కుటుంబ సభ్యుని మరణం', hi: 'कमाने वाले परिवार के सदस्य की मृत्यु' },
   },
 }
 

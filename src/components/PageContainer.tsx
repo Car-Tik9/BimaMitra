@@ -4,7 +4,11 @@ import { cn } from '@/lib/cn'
 type PageContainerProps = {
   children: ReactNode
   className?: string
-  width?: 'default' | 'narrow'
+  /**
+   * default: full page width. narrow: a centred column (pages without the sidebar, e.g. sign-in).
+   * reading: same left edge as every other page, with a narrower column for text and forms.
+   */
+  width?: 'default' | 'narrow' | 'reading'
 }
 
 export function PageContainer({ children, className, width = 'default' }: PageContainerProps) {
@@ -16,7 +20,7 @@ export function PageContainer({ children, className, width = 'default' }: PageCo
         className,
       )}
     >
-      {children}
+      {width === 'reading' ? <div className="max-w-3xl">{children}</div> : children}
     </div>
   )
 }

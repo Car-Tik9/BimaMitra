@@ -27,9 +27,8 @@ function WorkerSignedIn() {
 
   return (
     <section className="py-10 sm:py-14">
-      <PageContainer width="narrow">
+      <PageContainer width="reading">
         <div className="mx-auto max-w-xl rounded-card border border-line bg-white p-6 shadow-soft">
-          <p className="text-lg font-semibold text-forest">{messages.appName}</p>
           <h1 className="mt-2 text-4xl font-bold text-ink">{messages.auth.signedIn}</h1>
           <p className="mt-4 text-2xl font-semibold text-ink">{session.name}</p>
           <p className="mt-1 text-lg text-muted">{formatMobile(session.mobile)}</p>

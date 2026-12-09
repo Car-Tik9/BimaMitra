@@ -8,7 +8,7 @@ export function SomethingHappenedCta({ className }: { className?: string }) {
 
   return (
     <Link
-      to="/individual/dashboard?section=claims"
+      to="/individual/claims/new"
       className={
         className ??
         'flex flex-col gap-1 rounded-[1.25rem] border border-saffron/40 bg-[linear-gradient(135deg,rgb(255_241_214)_0%,rgb(255_249_238)_100%)] px-5 py-5 shadow-soft transition hover:border-saffron'

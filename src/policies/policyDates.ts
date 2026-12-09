@@ -3,7 +3,7 @@
  * it ended, so Ask Saathi and the claim check never offer it for a new event.
  */
 type Dated = { startDate: string | null; expiryDate: string | null }
-type Lang = 'en' | 'te'
+type Lang = 'en' | 'te' | 'hi'
 
 export type PolicyPeriod = 'active' | 'ended' | 'not-started'
 
@@ -23,7 +23,7 @@ export function policyPeriod(policy: Dated, on: string = todayIso()): PolicyPeri
 
 function readable(iso: string, lang: Lang) {
   const date = new Date(`${day(iso)}T00:00:00`)
-  return new Intl.DateTimeFormat(lang === 'te' ? 'te-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
+  return new Intl.DateTimeFormat(lang === 'te' ? 'te-IN' : lang === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
 }
 
 /** "This policy ended on 1 Jan 2026, before this happened, so it does not pay for it." */
@@ -32,10 +32,13 @@ export function periodText(policy: Dated, period: PolicyPeriod, lang: Lang, now 
     const on = readable(policy.expiryDate, lang)
     return lang === 'te'
       ? `ఈ పాలసీ ${on}న ముగిసింది, కాబట్టి ${now ? 'ఇప్పుడు జరిగినదానికి' : 'దీనికి'} చెల్లించదు. కొనసాగించాలంటే రీన్యూ చేయండి.`
-      : `This policy ended on ${on}, ${now ? 'so it does not pay for something that happens now' : 'before this happened, so it does not pay for it'}. Renew it to be covered again.`
+      : lang === 'hi'
+        ? `यह पॉलिसी ${on} को खत्म हो गई, ${now ? 'इसलिए अभी होने वाली किसी चीज़ के लिए' : 'यह घटना से पहले, इसलिए इसके लिए'} पैसे नहीं देती। फिर से कवर पाने के लिए नवीनीकरण कराएँ।`
+        : `This policy ended on ${on}, ${now ? 'so it does not pay for something that happens now' : 'before this happened, so it does not pay for it'}. Renew it to be covered again.`
   }
   if (period === 'not-started' && policy.startDate) {
     const on = readable(policy.startDate, lang)
+    if (lang === 'hi') return `यह पॉलिसी ${on} को शुरू होती है, इसलिए उससे पहले हुई चीज़ के लिए पैसे नहीं देती।`
     return lang === 'te' ? `ఈ పాలసీ ${on}న మొదలవుతుంది, అంతకు ముందు జరిగినదానికి చెల్లించదు.` : `This policy starts on ${on}, so it does not pay for something that happened before then.`
   }
   return ''

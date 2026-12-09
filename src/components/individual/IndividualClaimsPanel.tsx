@@ -71,7 +71,7 @@ export function IndividualClaimsPanel() {
             <h2 className="text-xl font-bold text-ink sm:text-2xl">{copy.myClaimAssistance}</h2>
             <p className="mt-1 text-sm leading-relaxed text-muted sm:text-base">{copy.claimsSubtitle}</p>
             <p className="mt-2 text-sm font-semibold text-indigo">
-              {fill(copy.claimsTotal, { count: String(items.length) })}
+              {items.length === 1 ? copy.claimsTotalOne : fill(copy.claimsTotal, { count: String(items.length) })}
             </p>
           </div>
         </div>

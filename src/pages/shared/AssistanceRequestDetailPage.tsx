@@ -1,3 +1,4 @@
+import { useLiveRefresh } from '@/lib/useLiveRefresh'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Send } from 'lucide-react'
@@ -29,21 +30,25 @@ export function AssistanceRequestDetailPage({
 function AssistanceDetail({ role }: { role: 'individual' | 'field-worker' }) {
   const { id = '' } = useParams()
   const { session } = useAuth()
-  const { messages, locale } = useLanguage()
+  const { locale } = useLanguage()
   const [item, setItem] = useState<AssistanceRequest | null>(null)
   const [message, setMessage] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  async function load() {
+  async function load(quiet = false) {
     const result = await assistanceService.get(id)
     if (result.ok) setItem(result.value)
-    else setError(result.message || 'Could not load this assistance request.')
+    // A failed background refresh (weak signal) keeps the conversation on screen without an error.
+    else if (!quiet) setError(result.message || 'Could not load this assistance request.')
   }
 
   useEffect(() => {
     void load()
   }, [id])
+
+  // Both sides see new messages and status changes within a few seconds, without reloading.
+  useLiveRefresh(() => (busy ? undefined : load(true)), 8_000, Boolean(id))
 
   async function sendMessage() {
     if (!message.trim()) return
@@ -86,8 +91,7 @@ function AssistanceDetail({ role }: { role: 'individual' | 'field-worker' }) {
 
   return (
     <section className="py-10 sm:py-14">
-      <PageContainer width="narrow">
-        <p className="text-lg font-semibold text-indigo">{messages.appName}</p>
+      <PageContainer width="reading">
         {error ? <p className="mt-4 font-semibold text-error">{error}</p> : null}
         {!item ? (
           <p className="mt-6 text-muted">Loading assistance request…</p>

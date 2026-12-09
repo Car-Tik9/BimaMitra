@@ -1,3 +1,4 @@
+import { inLang } from '@/i18n/pick'
 import { AlertTriangle, CheckCircle2, CircleAlert, ShieldCheck } from 'lucide-react'
 import type { ClaimHealthLevel, ClaimHealthReport } from '@/claims/ClaimService'
 import { cn } from '@/lib/cn'
@@ -9,7 +10,7 @@ const STYLE: Record<
     iconWrap: string
     chip: string
     icon: typeof CircleAlert
-    word: { en: string; te: string }
+    word: { en: string; te: string; hi: string }
   }
 > = {
   RED: {
@@ -17,29 +18,29 @@ const STYLE: Record<
     iconWrap: 'bg-error text-white',
     chip: 'border-error/25 bg-white text-error',
     icon: CircleAlert,
-    word: { en: 'Fix first', te: 'ముందు సరిచేయండి' },
+    word: { en: 'Fix first', te: 'ముందు సరిచేయండి', hi: 'पहले ठीक करें' },
   },
   AMBER: {
     panel: 'border-warning/30 bg-warning/10',
     iconWrap: 'bg-warning text-white',
     chip: 'border-warning/30 bg-white text-warning',
     icon: AlertTriangle,
-    word: { en: 'Check', te: 'చూడండి' },
+    word: { en: 'Check', te: 'చూడండి', hi: 'जाँचें' },
   },
   GREEN: {
     panel: 'border-success/25 bg-success/8',
     iconWrap: 'bg-success text-white',
     chip: 'border-success/25 bg-white text-success',
     icon: CheckCircle2,
-    word: { en: 'Good', te: 'సరే' },
+    word: { en: 'Good', te: 'సరే', hi: 'ठीक' },
   },
 }
 
-type Props = { report: ClaimHealthReport | null; lang: 'en' | 'te'; loading?: boolean }
+type Props = { report: ClaimHealthReport | null; lang: 'en' | 'te' | 'hi'; loading?: boolean }
 
 /** Red / Amber / Green readiness check shown on the claim preparation page. */
 export function ClaimHealthCheck({ report, lang, loading }: Props) {
-  const title = lang === 'te' ? 'క్లెయిమ్ హెల్త్ చెక్' : 'Claim Health Check'
+  const title = lang === 'te' ? 'క్లెయిమ్ హెల్త్ చెక్' : lang === 'hi' ? 'क्लेम तैयारी जाँच' : 'Claim Health Check'
   if (!report) {
     return (
       <div className="rounded-[1.25rem] border border-line bg-white p-4 shadow-soft sm:p-5">
@@ -50,7 +51,7 @@ export function ClaimHealthCheck({ report, lang, loading }: Props) {
           <div>
             <p className="font-bold text-ink">{title}</p>
             <p className="mt-1 text-sm text-muted">
-              {loading ? (lang === 'te' ? 'తనిఖీ చేస్తున్నాం…' : 'Checking…') : ''}
+              {loading ? (lang === 'te' ? 'తనిఖీ చేస్తున్నాం…' : lang === 'hi' ? 'जाँच रहे हैं…' : 'Checking…') : ''}
             </p>
           </div>
         </div>
@@ -73,7 +74,7 @@ export function ClaimHealthCheck({ report, lang, loading }: Props) {
         <div className="min-w-0">
           <p className="text-sm font-semibold text-muted">{title}</p>
           <p className="mt-1 text-lg font-bold text-ink" data-testid="health-headline">
-            {report.headline[lang]}
+            {inLang(report.headline, lang)}
           </p>
         </div>
       </div>
@@ -96,13 +97,13 @@ export function ClaimHealthCheck({ report, lang, loading }: Props) {
                   )}
                 >
                   <Icon className="h-3.5 w-3.5" aria-hidden />
-                  {s.word[lang]}
+                  {inLang(s.word, lang)}
                 </span>
-                <p className="min-w-0 flex-1 font-semibold text-ink">{check.title[lang]}</p>
+                <p className="min-w-0 flex-1 font-semibold text-ink">{inLang(check.title, lang)}</p>
               </div>
-              <p className="mt-2 text-sm text-muted">{check.detail[lang]}</p>
+              <p className="mt-2 text-sm text-muted">{inLang(check.detail, lang)}</p>
               {check.action ? (
-                <p className="mt-1 text-sm font-semibold text-indigo">→ {check.action[lang]}</p>
+                <p className="mt-1 text-sm font-semibold text-indigo">→ {inLang(check.action, lang)}</p>
               ) : null}
             </li>
           )
@@ -111,11 +112,11 @@ export function ClaimHealthCheck({ report, lang, loading }: Props) {
 
       {report.deadline ? (
         <p className="mt-3 rounded-[0.9rem] border border-line bg-white/80 px-3 py-2 text-sm text-ink">
-          <span className="font-bold">{lang === 'te' ? 'గడువు: ' : 'Deadline: '}</span>
-          {report.deadline.text[lang]}
+          <span className="font-bold">{lang === 'te' ? 'గడువు: ' : lang === 'hi' ? 'आख़िरी तारीख: ' : 'Deadline: '}</span>
+          {inLang(report.deadline.text, lang)}
         </p>
       ) : null}
-      <p className="mt-3 text-xs text-muted">{report.disclaimer[lang]}</p>
+      <p className="mt-3 text-xs text-muted">{inLang(report.disclaimer, lang)}</p>
     </section>
   )
 }

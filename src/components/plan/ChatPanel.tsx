@@ -346,7 +346,7 @@ export function ChatPanel({
                     type="button"
                     onClick={() => speak(t(msg.text), lang)}
                     aria-label={t(COPY.listen)}
-                    className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-forest hover:bg-white"
+                    className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-forest hover:bg-white"
                   >
                     <Volume2 className="h-4 w-4" aria-hidden />
                   </button>
@@ -395,7 +395,7 @@ export function ChatPanel({
                         )
                       }
                       aria-label={t(COPY.listen)}
-                      className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-forest hover:bg-white"
+                      className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-forest hover:bg-white"
                     >
                       <Volume2 className="h-4 w-4" aria-hidden />
                     </button>
