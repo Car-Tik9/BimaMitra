@@ -85,7 +85,7 @@ function useSavedCover(): SavedCover {
   const { session } = useAuth()
   const [saved, setSaved] = useState<SavedCover>(NO_COVER)
   useEffect(() => {
-    if (session?.role !== 'family') return
+    if (session?.role !== 'individual') return
     let active = true
     void policyService
       .list()
@@ -110,7 +110,7 @@ function useSavedCover(): SavedCover {
       active = false
     }
   }, [session?.role])
-  return session?.role === 'family' ? saved : NO_COVER
+  return session?.role === 'individual' ? saved : NO_COVER
 }
 
 export function LifePlanPage() {
