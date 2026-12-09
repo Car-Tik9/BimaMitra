@@ -75,11 +75,8 @@ const TYPE_WORDS: [InsuranceType, RegExp][] = [
 
 const squash = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '')
 
-/**
- * Which policies a question is about. It looks for the insurer name, the policy number or an
- * insurance type ("my health policy"). If it finds none, the question is about all of them.
- */
-export function pickPolicies(question: string, policies: PolicyDocument[]): PolicyDocument[] {
+/** Policies the question names itself (insurer, policy number or insurance type). Empty if it names none. */
+export function namedPolicies(question: string, policies: PolicyDocument[]): PolicyDocument[] {
   const q = question.toLowerCase()
   const qSquashed = squash(question)
   const picked = new Set<PolicyDocument>()
@@ -95,8 +92,13 @@ export function pickPolicies(question: string, policies: PolicyDocument[]): Poli
   if (picked.size) return policies.filter((policy) => picked.has(policy))
 
   const types = TYPE_WORDS.filter(([, pattern]) => pattern.test(question)).map(([type]) => type)
-  const byType = policies.filter((policy) => types.includes(policy.insuranceType))
-  return byType.length ? byType : policies
+  return policies.filter((policy) => types.includes(policy.insuranceType))
+}
+
+/** Which policies a question is about: the ones it names, otherwise all of them. */
+export function pickPolicies(question: string, policies: PolicyDocument[]): PolicyDocument[] {
+  const named = namedPolicies(question, policies)
+  return named.length ? named : policies
 }
 
 /** Everyday words → the words policy documents use, so "leg fracture" finds "Accidents are covered". */

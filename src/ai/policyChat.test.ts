@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PolicyDocument } from '@/policies/types'
-import { describePolicy, pickPolicies, policyLabel } from './policyChat'
+import { describePolicy, namedPolicies, pickPolicies, policyLabel } from './policyChat'
 
 const base: PolicyDocument = {
   id: 'p1', insuranceType: 'HEALTH', status: 'CONFIRMED', inputMethod: 'MANUAL', insurerName: 'Star Health Insurance',
@@ -12,6 +12,15 @@ const base: PolicyDocument = {
 const life: PolicyDocument = { ...base, id: 'p2', insuranceType: 'LIFE', insurerName: 'LIC of India', policyNumber: 'LIC778899', nomineeName: null }
 const crop: PolicyDocument = { ...base, id: 'p3', insuranceType: 'CROP', insurerName: 'Agriculture Insurance Company', policyNumber: null }
 const all = [base, life, crop]
+
+describe('namedPolicies', () => {
+  it('is empty when the question does not say which policy', () => {
+    expect(namedPolicies('how do I claim?', all)).toEqual([])
+  })
+  it('returns the policy the question names', () => {
+    expect(namedPolicies('how do I claim on my life policy?', all)).toEqual([life])
+  })
+})
 
 describe('pickPolicies', () => {
   it('uses all policies when the question names none', () => {
