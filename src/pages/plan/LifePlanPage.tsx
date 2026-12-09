@@ -1,11 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { CircleCheck, CircleHelp, CircleX, FileCheck, Info, RotateCcw, Sparkles, X } from 'lucide-react'
-import { applyFields, buildLifePlan, NODES } from '@engine/index.ts'
-import type { FactKey, Facts, Lang, Profile, SchemeResult, Text } from '@engine/contracts.ts'
+import { applyFields, buildLifePlan, coverFromPolicies, NODES } from '@engine/index.ts'
+import type { CoverType, FactKey, Facts, Lang, Profile, SchemeId, SchemeResult, Text } from '@engine/contracts.ts'
+import { useAuth } from '@/auth/AuthProvider'
 import { ChatPanel } from '@/components/plan/ChatPanel'
 import { PageContainer } from '@/components/PageContainer'
 import { useLanguage } from '@/i18n/LanguageProvider'
 import { cn } from '@/lib/cn'
+import { policyService } from '@/policies/PolicyService'
 
 const STORAGE_KEY = 'bimamitra.lifePlanProfile'
 const EMPTY: Profile = { householdId: 'local', facts: {}, enrolled: [] }
@@ -43,6 +45,7 @@ const COPY = {
   schemes: { en: 'Schemes for your family', te: 'మీ కుటుంబానికి పథకాలు' },
   risks: { en: 'Gaps in your protection', te: 'మీ రక్షణలో లోపాలు' },
   sample: { en: 'Load example family', te: 'ఉదాహరణ కుటుంబం' },
+  usingPolicies: { en: 'Using your {n} saved policies: schemes you already have are marked.', te: 'మీరు సేవ్ చేసిన {n} పాలసీలను వాడుతున్నాం: ఇప్పటికే ఉన్న పథకాలు గుర్తించబడ్డాయి.' },
   sampleNote: { en: 'Example data, not a real family', te: 'ఉదాహరణ వివరాలు మాత్రమే' },
   reset: { en: 'Start again', te: 'మళ్ళీ మొదలు' },
   remove: { en: 'Remove', te: 'తీసివేయండి' },
@@ -73,6 +76,32 @@ function factValue(key: FactKey, value: unknown, lang: Lang): string {
   return String(value)
 }
 
+type SavedCover = { count: number; enrolled: SchemeId[]; cover: CoverType[] }
+const NO_COVER: SavedCover = { count: 0, enrolled: [], cover: [] }
+
+/** For a signed-in family, the cover from their saved policies. Nothing for visitors or offline. */
+function useSavedCover(): SavedCover {
+  const { session } = useAuth()
+  const [saved, setSaved] = useState<SavedCover>(NO_COVER)
+  useEffect(() => {
+    if (session?.role !== 'family') return
+    let active = true
+    void policyService
+      .list()
+      .then((result) => {
+        if (!active || !result.ok) return
+        const today = new Date().toISOString().slice(0, 10)
+        const { enrolled, cover } = coverFromPolicies(result.value, today)
+        setSaved({ count: result.value.length, enrolled, cover })
+      })
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [session?.role])
+  return session?.role === 'family' ? saved : NO_COVER
+}
+
 export function LifePlanPage() {
   const { locale } = useLanguage()
   const lang: Lang = locale === 'te' ? 'te' : 'en'
@@ -82,7 +111,16 @@ export function LifePlanPage() {
   const [isSample, setIsSample] = useState(false)
   /** Changing this restarts the chat (after "Start again" or loading the example). */
   const [chatKey, setChatKey] = useState(0)
-  const plan = useMemo(() => buildLifePlan(profile), [profile])
+  const saved = useSavedCover()
+  /** The family's own answers plus cover from policies saved in the app (not stored with the answers). */
+  const planProfile = useMemo<Profile>(
+    () =>
+      saved.count
+        ? { ...profile, enrolled: [...new Set([...profile.enrolled, ...saved.enrolled])], existingCover: saved.cover }
+        : profile,
+    [profile, saved],
+  )
+  const plan = useMemo(() => buildLifePlan(planProfile), [planProfile])
 
   function setProfile(next: Profile) {
     setProfileState(next)
@@ -132,6 +170,12 @@ export function LifePlanPage() {
             </div>
           </div>
           <p className="text-lg text-muted">{t(COPY.intro)}</p>
+          {saved.count ? (
+            <p className="flex w-fit items-center gap-2 rounded-full bg-forest/10 px-3 py-1 text-sm font-semibold text-forest">
+              <FileCheck className="h-4 w-4" aria-hidden />
+              {t(COPY.usingPolicies).replace('{n}', String(saved.count))}
+            </p>
+          ) : null}
           {isSample ? (
             <p className="w-fit rounded-full bg-saffron/15 px-3 py-1 text-sm font-semibold text-[#8a4f00]">{t(COPY.sampleNote)}</p>
           ) : null}
@@ -145,7 +189,7 @@ export function LifePlanPage() {
           </div>
         </header>
 
-        <ChatPanel key={chatKey} profile={profile} plan={plan} lang={lang} onProfile={setProfile} />
+        <ChatPanel key={chatKey} profile={planProfile} plan={plan} lang={lang} onProfile={(next) => setProfile({ ...next, enrolled: profile.enrolled, existingCover: undefined })} />
 
         <section className="flex flex-col gap-3">
           <h2 className="text-xl font-bold text-ink">{t(COPY.known)}</h2>

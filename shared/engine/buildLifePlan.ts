@@ -1,5 +1,5 @@
 /** Rules + Bayesian network + next question → one LifePlan. Pure, offline, same result on phone and server. */
-import type { FactKey, LifePlan, Profile, Risk, SchemeResult, Text } from './contracts.ts'
+import type { CoverType, FactKey, LifePlan, Profile, Risk, SchemeResult, Text } from './contracts.ts'
 import { toEvidence } from './evidence.ts'
 import { infer } from './infer.ts'
 import { NODE_BY_ID, type NodeId } from './network.ts'
@@ -65,14 +65,16 @@ export function buildLifePlan(profile: Profile, now: Date = new Date()): LifePla
   }
 }
 
-/** Simple risk signals: a big loss the family is likely exposed to with no cover. */
+/** Big losses the family is exposed to with no cover. Uses saved policies, not just scheme enrolment. */
 function risks(profile: Profile, pFarmer: number, pNoLivestock: number): Risk[] {
-  const has = (id: Scheme['id']) => profile.enrolled.includes(id)
+  const cover = new Set(profile.existingCover ?? [])
+  const has = (type: CoverType, scheme: Scheme['id']) => cover.has(type) || profile.enrolled.includes(scheme)
   const list: Risk[] = [
-    { id: 'no-health-cover', label: { en: 'Hospital costs with no health cover', te: 'ఆరోగ్య బీమా లేకుండా ఆసుపత్రి ఖర్చులు' }, p: has('PMJAY') ? 0 : 1 },
-    { id: 'no-life-cover', label: { en: 'Earner’s death with no life cover', te: 'జీవిత బీమా లేకుండా సంపాదించే వ్యక్తి మరణం' }, p: has('PMJJBY') ? 0 : 1 },
-    { id: 'crop-loss-uninsured', label: { en: 'Crop loss with no crop insurance', te: 'పంట బీమా లేకుండా పంట నష్టం' }, p: has('PMFBY') ? 0 : pFarmer },
-    { id: 'livestock-loss-uninsured', label: { en: 'Animal death with no livestock insurance', te: 'పశువుల బీమా లేకుండా పశువు మరణం' }, p: has('LIVESTOCK') ? 0 : 1 - pNoLivestock },
+    { id: 'no-health-cover', label: { en: 'Hospital costs with no health cover', te: 'ఆరోగ్య బీమా లేకుండా ఆసుపత్రి ఖర్చులు' }, p: has('HEALTH', 'PMJAY') ? 0 : 1 },
+    { id: 'no-life-cover', label: { en: 'Earner’s death with no life cover', te: 'జీవిత బీమా లేకుండా సంపాదించే వ్యక్తి మరణం' }, p: has('LIFE', 'PMJJBY') ? 0 : 1 },
+    { id: 'no-accident-cover', label: { en: 'Accident with no accident cover', te: 'ప్రమాద బీమా లేకుండా ప్రమాదం' }, p: has('ACCIDENT', 'PMSBY') || has('LIFE', 'PMJJBY') ? 0 : 1 },
+    { id: 'crop-loss-uninsured', label: { en: 'Crop loss with no crop insurance', te: 'పంట బీమా లేకుండా పంట నష్టం' }, p: has('CROP', 'PMFBY') ? 0 : pFarmer },
+    { id: 'livestock-loss-uninsured', label: { en: 'Animal death with no livestock insurance', te: 'పశువుల బీమా లేకుండా పశువు మరణం' }, p: has('LIVESTOCK', 'LIVESTOCK') ? 0 : 1 - pNoLivestock },
   ]
   return list.map((r) => ({ ...r, p: Number(r.p.toFixed(3)) })).filter((r) => r.p > 0.05).sort((a, b) => b.p - a.p)
 }
