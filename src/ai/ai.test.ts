@@ -33,6 +33,22 @@ describe('parsePolicyText', () => {
   })
 })
 
+describe('parsePolicyText insurer from letterhead', () => {
+  it('finds LIC without an Insurer label', () => {
+    const r = parsePolicyText('LIFE INSURANCE CORPORATION OF INDIA\nPolicy No: 778899\nName of the Life Assured: Ravi Kumar\nSum Assured: Rs 5,00,000')
+    expect(r.insurerName).toBe('Life Insurance Corporation of India (LIC)')
+    expect(r.policyholderName).toBe('Ravi Kumar')
+  })
+  it('uses a "... Insurance Co. Ltd." heading for unknown insurers', () => {
+    expect(parsePolicyText('Bharat Jeevan Suraksha Life Insurance Co. Ltd. (sample)\nPolicy Number: X1').insurerName).toBe(
+      'Bharat Jeevan Suraksha Life Insurance Co. Ltd.',
+    )
+  })
+  it('keeps a labelled insurer over a guess', () => {
+    expect(parsePolicyText('Insurer: Star Health\nLIC mentioned here').insurerName).toBe('Star Health')
+  })
+})
+
 describe('answerPolicyQuestion', () => {
   const policy = { expiryDate: '2027-03-31', nomineeName: null } as PolicyDocument
   it('answers from saved fields and admits what it does not know', () => {
