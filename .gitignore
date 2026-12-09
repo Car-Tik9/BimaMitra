@@ -24,3 +24,7 @@ server/dist
 *.njsproj
 *.sln
 *.sw?
+
+# Secrets: never commit
+.env
+server/.env
