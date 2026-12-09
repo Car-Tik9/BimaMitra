@@ -8,6 +8,8 @@ import { policyDocumentChunks, searchPolicy } from '@/ai/policySearch'
 import { askPolicyModel, type PolicyModelAnswer } from '@/agent/policyAskClient'
 import type { Match } from '@/ai/rag'
 import { RoleGuard } from '@/components/auth/RoleGuard'
+import { HeardBar, HoldToSpeakButton, VoiceStatus } from '@/components/voice/HoldToSpeak'
+import { useHoldToSpeak } from '@/voice/useHoldToSpeak'
 import { schemeService } from '@/coverage/SchemeService'
 import type { Scheme } from '@/coverage/types'
 import { policyService } from '@/policies/PolicyService'
@@ -134,9 +136,16 @@ function Assistant() {
   const [step, setStep] = useState<number | null>(null) // index in QUESTIONS while the scheme flow runs
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [draft, setDraft] = useState('')
+  /** Whisper's text waiting to be checked (hold-to-speak). */
+  const [heard, setHeard] = useState('')
   const [policyMode, setPolicyMode] = useState(false)
   const [noPolicies, setNoPolicies] = useState(false)
   const [busy, setBusy] = useState(false)
+  // Hold to speak: Whisper's text lands in the box for checking; nothing is sent automatically.
+  const voice = useHoldToSpeak((text) => {
+    setDraft(text)
+    setHeard(text)
+  }, busy)
   const policies = useRef<PolicyDocument[]>([])
   const schemes = useRef(new Map<InsuranceType, Scheme | null>())
 
@@ -363,9 +372,15 @@ function Assistant() {
 
   function onSubmit(event: FormEvent) {
     event.preventDefault()
-    const text = draft.trim()
+    handleText(draft)
+  }
+
+  /** Typed or spoken (after checking) questions go through the same path. */
+  function handleText(raw: string) {
+    const text = raw.trim()
     if (!text || busy) return
     setDraft('')
+    setHeard('')
     if (step !== null) {
       setMessages((m) => [
         ...m,
@@ -532,14 +547,27 @@ function Assistant() {
           <div ref={bottom} />
         </div>
 
+        {heard ? (
+          <div className="mt-3">
+            <HeardBar
+              lang={lang}
+              onSend={() => handleText(draft)}
+              onRetry={() => {
+                setDraft('')
+                setHeard('')
+              }}
+            />
+          </div>
+        ) : null}
         <form onSubmit={onSubmit} className="mt-3 flex gap-2">
           <input
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             placeholder={t('Type your question', 'మీ ప్రశ్న టైప్ చేయండి')}
             aria-label={t('Type your question', 'మీ ప్రశ్న టైప్ చేయండి')}
-            className="min-h-12 flex-1 rounded-control border border-line bg-white px-4 text-base text-ink"
+            className="min-h-12 min-w-0 flex-1 rounded-control border border-line bg-white px-4 text-base text-ink"
           />
+          <HoldToSpeakButton voice={voice} lang={lang} disabled={busy} />
           <button
             type="submit"
             aria-label={t('Send', 'పంపు')}
@@ -548,6 +576,7 @@ function Assistant() {
             <Send className="h-5 w-5" aria-hidden />
           </button>
         </form>
+        <VoiceStatus voice={voice} lang={lang} />
       </PageContainer>
     </section>
   )

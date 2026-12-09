@@ -4,8 +4,6 @@ import {
   BookOpen,
   Check,
   LoaderCircle,
-  Mic,
-  Square,
   Send,
   Sparkles,
   Volume2,
@@ -29,7 +27,9 @@ import {
   type AgentReply,
   type PolicySummary,
 } from '@/agent/agentClient'
+import { HeardBar, HoldToSpeakButton, VoiceStatus } from '@/components/voice/HoldToSpeak'
 import { cn } from '@/lib/cn'
+import { useHoldToSpeak } from '@/voice/useHoldToSpeak'
 
 type Message =
   | { id: number; role: 'user'; text: string }
@@ -151,19 +151,14 @@ export function ChatPanel({
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
 
-  // Whisper voice recording state
-  const [recording, setRecording] = useState(false)
-  const [transcribing, setTranscribing] = useState(false)
-  const [voiceError, setVoiceError] = useState('')
-
-  const recorderRef = useRef<MediaRecorder | null>(null)
-  const streamRef = useRef<MediaStream | null>(null)
-  /** Hold-to-speak: true while the button is held; the release may come before the mic is ready. */
-  const holdingRef = useRef(false)
-  const startedAtRef = useRef(0)
-  /** Whisper's text, waiting for the person to check it before it is sent. */
+  /** Whisper's text waiting to be checked before sending (hold-to-speak, shared with Ask AI). */
   const [heard, setHeard] = useState('')
-
+  const voice = useHoldToSpeak((text) => {
+    setInput(text)
+    setHeard(text)
+  }, busy)
+  const recording = voice.recording
+  const transcribing = voice.transcribing
   const [unticked, setUnticked] = useState<Set<string>>(new Set())
   const endRef = useRef<HTMLDivElement>(null)
 
@@ -173,17 +168,6 @@ export function ChatPanel({
       block: 'nearest',
     })
   }, [messages, busy, transcribing])
-
-  // Stop microphone resources if the chatbot is unmounted.
-  useEffect(() => {
-    return () => {
-      if (recorderRef.current?.state === 'recording') {
-        recorderRef.current.stop()
-      }
-
-      streamRef.current?.getTracks().forEach((track) => track.stop())
-    }
-  }, [])
 
   /** Applies extracted facts to the existing family profile. */
   function apply(patch: Partial<Facts>) {
@@ -300,159 +284,6 @@ export function ChatPanel({
     await submitQuestion(text)
   }
 
-  /** Hold to speak: releasing the button stops recording. */
-  function stopRecording() {
-    holdingRef.current = false
-    if (recorderRef.current?.state === 'recording') recorderRef.current.stop()
-  }
-
-  /**
-   * Hold to speak: starts recording while the button is held. The audio goes to the Whisper
-   * service and the text is shown for checking before anything is sent.
-   */
-  async function startRecording() {
-    if (busy || transcribing || recorderRef.current) return
-    holdingRef.current = true
-    setHeard('')
-
-    try {
-      setVoiceError('')
-
-      if (
-        !navigator.mediaDevices?.getUserMedia ||
-        !window.MediaRecorder
-      ) {
-        throw new Error('Audio recording is not supported in this browser.')
-      }
-
-      // Ask permission to access the microphone.
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
-      })
-
-      streamRef.current = stream
-
-      // Prefer WebM with Opus encoding in Chrome.
-      const mimeType = MediaRecorder.isTypeSupported(
-        'audio/webm;codecs=opus',
-      )
-        ? 'audio/webm;codecs=opus'
-        : ''
-
-      const recorder = new MediaRecorder(
-        stream,
-        mimeType ? { mimeType } : undefined,
-      )
-
-      recorderRef.current = recorder
-
-      const audioChunks: BlobPart[] = []
-
-      recorder.ondataavailable = (event) => {
-        if (event.data.size > 0) {
-          audioChunks.push(event.data)
-        }
-      }
-
-      recorder.onerror = (event) => {
-        console.error('MediaRecorder error:', event)
-        setVoiceError(t(COPY.voiceError))
-      }
-
-      recorder.onstop = async () => {
-        setRecording(false)
-        // A tap, not a hold: nothing useful was said.
-        if (performance.now() - startedAtRef.current < 500) {
-          setVoiceError(t(COPY.tooShort))
-          stream.getTracks().forEach((track) => track.stop())
-          streamRef.current = null
-          recorderRef.current = null
-          return
-        }
-        setTranscribing(true)
-
-        try {
-          const audioBlob = new Blob(audioChunks, {
-            type: recorder.mimeType || 'audio/webm',
-          })
-
-          if (!audioBlob.size) {
-            throw new Error('No audio was recorded.')
-          }
-
-          const formData = new FormData()
-
-          formData.append(
-            'audio',
-            audioBlob,
-            'recording.webm',
-          )
-
-          // Vite proxies this request to FastAPI port 8000.
-          const response = await fetch('/voice/transcribe', {
-            method: 'POST',
-            body: formData,
-          })
-
-          if (!response.ok) {
-            const errorData = await response
-              .json()
-              .catch(() => null)
-
-            throw new Error(
-              errorData?.detail || 'Whisper transcription failed.',
-            )
-          }
-
-          const data: {
-            text: string
-            language?: string
-            language_probability?: number
-          } = await response.json()
-
-          const transcript = data.text?.trim()
-
-          if (!transcript) {
-            throw new Error('No speech was detected.')
-          }
-
-          console.log('Whisper transcript:', transcript)
-          console.log('Detected language:', data.language)
-
-          // Don't send yet: speech recognition can mishear ("ill" → "still"). Show it for checking.
-          setInput(transcript)
-          setHeard(transcript)
-        } catch (error) {
-          console.error('Whisper transcription error:', error)
-          setVoiceError(t(COPY.voiceError))
-        } finally {
-          setTranscribing(false)
-
-          stream.getTracks().forEach((track) => track.stop())
-          streamRef.current = null
-          recorderRef.current = null
-        }
-      }
-
-      recorder.start()
-      startedAtRef.current = performance.now()
-      setRecording(true)
-      // Released while the microphone was still starting: stop right away.
-      if (!holdingRef.current) recorder.stop()
-    } catch (error) {
-      console.error('Microphone access error:', error)
-
-      setVoiceError(
-        error instanceof Error
-          ? error.message
-          : t(COPY.voiceError),
-      )
-
-      streamRef.current?.getTracks().forEach((track) => track.stop())
-      streamRef.current = null
-      recorderRef.current = null
-    }
-  }
 
   function confirm(messageId: number, facts: ExtractedFact[]) {
     const patch = factsToPatch(
@@ -713,33 +544,21 @@ export function ChatPanel({
       </div>
 
       {heard ? (
-        <div className="flex flex-col gap-2 border-t border-line bg-saffron/10 px-3 py-2" aria-live="polite">
-          <p className="text-sm font-semibold text-ink">{t(COPY.heard)}</p>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                const text = input.trim()
-                if (!text) return
-                setInput('')
-                setHeard('')
-                void submitQuestion(text)
-              }}
-              className="min-h-11 flex-1 rounded-control bg-forest px-4 text-base font-bold text-white"
-            >
-              {t(COPY.send)}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setInput('')
-                setHeard('')
-              }}
-              className="min-h-11 flex-1 rounded-control border border-line bg-white px-4 text-base font-semibold text-ink"
-            >
-              {t(COPY.tryAgain)}
-            </button>
-          </div>
+        <div className="border-t border-line p-2">
+          <HeardBar
+            lang={lang}
+            onSend={() => {
+              const text = input.trim()
+              if (!text) return
+              setInput('')
+              setHeard('')
+              void submitQuestion(text)
+            }}
+            onRetry={() => {
+              setInput('')
+              setHeard('')
+            }}
+          />
         </div>
       ) : null}
 
@@ -762,43 +581,8 @@ export function ChatPanel({
           className="min-h-12 min-w-0 flex-1 rounded-control border border-line bg-ivory px-3 text-base text-ink disabled:opacity-60"
         />
 
-        {/* Whisper microphone button */}
-        <button
-          type="button"
-          onPointerDown={(e) => {
-            e.preventDefault()
-            e.currentTarget.setPointerCapture?.(e.pointerId)
-            void startRecording()
-          }}
-          onPointerUp={stopRecording}
-          onPointerCancel={stopRecording}
-          onContextMenu={(e) => e.preventDefault()}
-          onKeyDown={(e) => {
-            if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
-              e.preventDefault()
-              void startRecording()
-            }
-          }}
-          onKeyUp={(e) => {
-            if (e.key === ' ' || e.key === 'Enter') stopRecording()
-          }}
-          disabled={busy || transcribing}
-          aria-label={t(COPY.holdToSpeak)}
-          aria-pressed={recording}
-          title={t(COPY.holdToSpeak)}
-          className={cn(
-            'grid min-h-12 w-12 shrink-0 touch-none select-none place-items-center rounded-control disabled:opacity-50',
-            recording
-              ? 'animate-pulse bg-red-600 text-white'
-              : 'bg-saffron text-ink',
-          )}
-        >
-          {recording ? (
-            <Square className="h-5 w-5" aria-hidden />
-          ) : (
-            <Mic className="h-5 w-5" aria-hidden />
-          )}
-        </button>
+        {/* Hold to speak (shared with Ask AI) */}
+        <HoldToSpeakButton voice={voice} lang={lang} disabled={busy} />
 
         {/* Existing Send button */}
         <button
@@ -816,28 +600,9 @@ export function ChatPanel({
         </button>
       </form>
 
-      {/* Voice status messages */}
-      {recording ? (
-        <p className="px-3 pb-2 text-sm text-red-600" aria-live="polite">
-          {t(COPY.recording)}
-        </p>
-      ) : null}
-
-      {transcribing ? (
-        <p className="flex items-center gap-2 px-3 pb-2 text-sm text-muted" aria-live="polite">
-          <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />
-          {t(COPY.transcribing)}
-        </p>
-      ) : null}
-
-      {voiceError ? (
-        <p
-          role="alert"
-          className="px-3 pb-2 text-sm text-red-600"
-        >
-          {voiceError}
-        </p>
-      ) : null}
+      <div className="px-3 pb-2">
+        <VoiceStatus voice={voice} lang={lang} />
+      </div>
     </section>
   )
 }
