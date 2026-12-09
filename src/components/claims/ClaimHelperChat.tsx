@@ -1,3 +1,4 @@
+import { writtenBy } from '@/agent/writtenBy'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { BookOpenCheck, CircleHelp, LoaderCircle, MessagesSquare, Send, Sparkles } from 'lucide-react'
 import type { ClaimContext } from '@/claims/claimHelper'
@@ -103,6 +104,7 @@ export function ClaimHelperChat({ ctx, policyId, lang, incoming }: { ctx: ClaimC
                 <p className="mt-1 flex items-center gap-1 text-xs text-muted">
                   <Icon className="h-3.5 w-3.5" aria-hidden />
                   {t(level.en, level.te)}
+                  {m.reply.level === 'ai' ? writtenBy(m.reply.by, lang) : ''}
                 </p>
               </div>
             )

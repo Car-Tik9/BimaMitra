@@ -5,13 +5,14 @@
  *   3. otherwise: "I'm not sure, ask the insurer or field worker"
  * The rules part is pure and offline; the LLM part goes through the laptop agent.
  */
+import type { WrittenBy } from '@/agent/writtenBy'
 import type { ClaimHealthReport } from '@/claims/ClaimService'
 import { documentGuide } from '@/claims/documentGuide'
 import { nextSteps } from '@/claims/nextSteps'
 
 type Lang = 'en' | 'te'
 export type HelperLevel = 'rules' | 'ai' | 'unsure'
-export type HelperAnswer = { level: HelperLevel; text: string }
+export type HelperAnswer = { level: HelperLevel; text: string; by?: WrittenBy }
 
 export type ClaimContext = {
   incidentType: string

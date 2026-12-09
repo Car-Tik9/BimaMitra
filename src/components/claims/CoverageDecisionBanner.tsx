@@ -1,3 +1,4 @@
+import { writtenBy } from '@/agent/writtenBy'
 import { CircleCheck, CircleHelp, CircleX } from 'lucide-react'
 import type { Decision } from '@/claims/autoDecide'
 import { cn } from '@/lib/cn'
@@ -40,7 +41,7 @@ export function CoverageDecisionBanner({ decision, lang }: { decision: Decision;
           <p className="mt-2 text-xs text-muted">
             {decision.status === 'covered'
               ? t('Checked against your policy document. Only the insurer decides a claim.', 'మీ పాలసీ పత్రంతో సరిచూశాం. క్లెయిమ్‌పై నిర్ణయం బీమా కంపెనీదే.')
-              : t('AI explanation from your policy text, please verify with the insurer.', 'మీ పాలసీ పాఠం నుండి AI వివరణ, బీమా కంపెనీతో సరిచూడండి.')}
+              : `${t('AI explanation from your policy text, please verify with the insurer.', 'మీ పాలసీ పాఠం నుండి AI వివరణ, బీమా కంపెనీతో సరిచూడండి.')}${writtenBy(decision.best.finding.by, lang)}`}
           </p>
         </>
       ) : (

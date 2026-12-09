@@ -7,6 +7,7 @@
  *   4. otherwise: "not sure, ask the insurer"
  * Only the insurer decides a claim; nothing here says a claim will be paid.
  */
+import type { WrittenBy } from '@/agent/writtenBy'
 import { askPolicyModel } from '@/agent/policyAskClient'
 import { checkCoverage } from '@/ai/coverageCheck'
 import { describePolicy, expandForSearch, MODEL_NOT_FOUND, policyLabel } from '@/ai/policyChat'
@@ -23,6 +24,7 @@ export type CoverageFinding = {
   verdict?: 'covered' | 'conditional' | 'excluded'
   text: string
   sources: { n: number; source: string; text: string }[]
+  by?: WrittenBy
 }
 
 /** Words for each incident that the coverage rules and the search understand. */
@@ -120,7 +122,7 @@ export async function checkPolicyForIncident(
       details: describePolicy(policy, 'en'),
       passages,
     })
-    if (written && !written.text.trim().startsWith(MODEL_NOT_FOUND)) return { level: 'ai', text: written.text, sources: written.sources }
+    if (written && !written.text.trim().startsWith(MODEL_NOT_FOUND)) return { level: 'ai', text: written.text, sources: written.sources, by: written.by }
   } catch {
     // fall through to "not sure"
   }

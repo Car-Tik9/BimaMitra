@@ -1,4 +1,5 @@
 
+import { writtenBy } from '@/agent/writtenBy'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   BookOpen,
@@ -82,8 +83,8 @@ const COPY = {
   },
   answerKind: {
     model: {
-      en: 'Explained by the local AI, using only verified scheme information',
-      te: 'ధృవీకరించిన పథక సమాచారంతో మాత్రమే స్థానిక AI వివరించింది',
+      en: 'Explained by the AI, using only verified scheme information',
+      te: 'ధృవీకరించిన పథక సమాచారంతో మాత్రమే AI వివరించింది',
     },
     summary: {
       en: 'Short summary from verified scheme information',
@@ -423,6 +424,7 @@ export function ChatPanel({
                   <p className="flex items-center gap-1.5 text-xs text-muted">
                     <Icon className="h-3.5 w-3.5" aria-hidden />
                     {t(COPY.answerKind[msg.answer.kind])}
+                    {writtenBy(msg.answer.by, lang)}
                   </p>
                 </div>
 

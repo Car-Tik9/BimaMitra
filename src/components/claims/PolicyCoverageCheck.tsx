@@ -1,3 +1,4 @@
+import { writtenBy } from '@/agent/writtenBy'
 import { useEffect, useState } from 'react'
 import { BookOpenCheck, CircleHelp, LoaderCircle, Sparkles, TriangleAlert } from 'lucide-react'
 import { checkPolicyForIncident, type CoverageFinding, type Incident } from '@/claims/claimCoverage'
@@ -55,6 +56,7 @@ export function PolicyCoverageCheck({
       <p className="flex items-center gap-1.5 text-xs font-bold text-muted">
         <Icon className="h-4 w-4" aria-hidden />
         {t(style.label.en, style.label.te)}
+        {finding.level === 'ai' ? writtenBy(finding.by, lang) : ''}
       </p>
       <p className="mt-1 whitespace-pre-line text-sm text-ink">{finding.text}</p>
       {finding.sources.length ? (

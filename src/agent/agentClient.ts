@@ -1,3 +1,4 @@
+import type { WrittenBy } from '@/agent/writtenBy'
 import type { Lang, Profile } from '@engine/contracts.ts'
 import { extractByRules, type ExtractedFact } from '@engine/extract.ts'
 import { isQuestion, offlineAnswer } from '@engine/questions.ts'
@@ -20,6 +21,7 @@ export type AgentAnswer = {
   sources: { n: number; title: string; section: string; url: string }[]
   /** 'model': written by the AI from retrieved context; 'summary': short verified scheme summary. */
   kind: 'model' | 'summary'
+  by?: WrittenBy
 }
 
 export type AgentReply = { facts: ExtractedFact[]; mode: 'llm' | 'rules' | 'offline'; answer: AgentAnswer | null }

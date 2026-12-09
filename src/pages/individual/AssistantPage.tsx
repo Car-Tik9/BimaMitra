@@ -1,3 +1,4 @@
+import { writtenBy, type WrittenBy } from '@/agent/writtenBy'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ExternalLink, BotMessageSquare, Phone, RotateCcw, Send } from 'lucide-react'
@@ -92,6 +93,8 @@ type PolicyAnswer = {
   byRules?: boolean
   /** Answered from the saved policy details, not the document. */
   fromDetails?: boolean
+  /** Which AI model wrote it (cloud or this laptop). */
+  by?: WrittenBy
 }
 
 type Msg =
@@ -404,7 +407,7 @@ function Assistant() {
               searchFailed = true
             }
           }
-          return { id: policy.id, label: policyLabel(policy, lang), direct, matches, searchFailed, written }
+          return { id: policy.id, label: policyLabel(policy, lang), direct, matches, searchFailed, written, by: written?.by }
         }),
       )
       // Show only the policies that answered. If none did, say so once instead of once per policy.
@@ -869,6 +872,7 @@ function PolicyAnswers({ answers, lang }: { answers: PolicyAnswer[]; lang: Lang 
                         'Written by an AI from your policy text. Please check the source, and ask the insurer if unsure.',
                         'మీ పాలసీ పాఠం నుండి AI రాసింది. మూలాన్ని చూడండి, సందేహం ఉంటే బీమా కంపెనీని అడగండి.',
                       )}
+                  {!answer.byRules ? writtenBy(answer.by, lang) : ''}
                 </p>
               </div>
             ) : null}

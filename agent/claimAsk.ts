@@ -3,7 +3,7 @@
  * details and passages from its policy. Called only when the fixed rules could not answer.
  */
 import { cleanCitations } from './answer.ts'
-import { generate } from './ollama.ts'
+import { answerWith } from './llm.ts'
 
 export const CLAIM_NOT_SURE = 'NOT_SURE'
 
@@ -28,8 +28,9 @@ export async function answerClaimQuestion(input: { question: string; claim: stri
     '',
     `QUESTION: ${question}`,
   ].join('\n')
-  const text = cleanCitations(await generate(SYSTEM, user, 300))
+  const written = await answerWith('personal', SYSTEM, user, 300)
+  const text = cleanCitations(written.text)
   const notSure = !text || text.includes(CLAIM_NOT_SURE)
   const cited = new Set([...text.matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1])))
-  return { notSure, text: notSure ? '' : text, sources: passages.map((p, i) => ({ n: i + 1, ...p })).filter((s) => cited.has(s.n)) }
+  return { by: written.by, notSure, text: notSure ? '' : text, sources: passages.map((p, i) => ({ n: i + 1, ...p })).filter((s) => cited.has(s.n)) }
 }

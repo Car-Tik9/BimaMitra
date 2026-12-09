@@ -1,7 +1,8 @@
 /** Asks the laptop agent to write an answer about one policy, from that policy's own text only. */
+import type { WrittenBy } from '@/agent/writtenBy'
 import type { Match } from '@/ai/rag'
 
-export type PolicyModelAnswer = { text: string; sources: { n: number; source: string; text: string }[] }
+export type PolicyModelAnswer = { text: string; sources: { n: number; source: string; text: string }[]; by?: WrittenBy }
 
 let reachableUntil = 0
 let unreachableUntil = 0

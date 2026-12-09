@@ -26,8 +26,8 @@ export async function askClaimHelper(question: string, ctx: ClaimContext, policy
       signal: AbortSignal.timeout(75_000),
     })
     if (!res.ok) return unsure
-    const data = (await res.json()) as { notSure: boolean; text: string; sources: HelperReply['sources'] }
-    return data.notSure ? unsure : { level: 'ai', text: data.text, sources: data.sources }
+    const data = (await res.json()) as { notSure: boolean; text: string; sources: HelperReply['sources']; by?: HelperReply['by'] }
+    return data.notSure ? unsure : { level: 'ai', text: data.text, sources: data.sources, by: data.by }
   } catch {
     return unsure
   }

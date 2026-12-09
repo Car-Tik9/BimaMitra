@@ -5,12 +5,12 @@
  * the family's known facts, the engine's result for the schemes asked about, saved policies
  * (if the family is signed in) and passages retrieved from agent/knowledge.ts (RAG).
  */
+import { answerWith, type WrittenBy } from './llm.ts'
 import { buildLifePlan } from '../shared/engine/buildLifePlan.ts'
 import type { FactKey, Lang, Profile, SchemeId } from '../shared/engine/contracts.ts'
 import { labelFor } from '../shared/engine/extract.ts'
 import { mentionedSchemes } from '../shared/engine/questions.ts'
 import { detectEvent } from '../src/ai/coverageCheck.ts'
-import { generate } from './ollama.ts'
 import { retrieve, type Found } from './rag.ts'
 
 /** What the app sends about each saved policy (only when the family is signed in). */
@@ -27,7 +27,7 @@ export type PolicySummary = {
   policyholder?: string | null
 }
 
-export type Answer = { text: string; lang: Lang; sources: { n: number; title: string; section: string; url: string }[] }
+export type Answer = { text: string; lang: Lang; sources: { n: number; title: string; section: string; url: string }[]; by?: WrittenBy }
 
 const POLICY_QUESTION = /my (insurance|policy|policies|cover)|expir|renew|nominee|premium due|నా (పాలసీ|బీమా)|గడువు|పునరుద్ధర|నామినీ/i
 
@@ -156,11 +156,13 @@ export async function answerQuestion(message: string, profile: Profile, policies
   const passages = await retrieve(message, schemes, 5)
   const context = buildContext(profile, schemes, passages, policies, askedAboutPolicy, happened)
   const today = new Date().toISOString().slice(0, 10)
-  const text = cleanCitations(await generate(SYSTEM(lang, today), `CONTEXT:\n${context}\n\nQUESTION: ${message}`))
+  // Saved policies carry names and nominees: those answers stay on this laptop unless AGENT_CLOUD=all.
+  const written = await answerWith(policies?.length ? 'personal' : 'schemes', SYSTEM(lang, today), `CONTEXT:\n${context}\n\nQUESTION: ${message}`)
+  const text = cleanCitations(written.text)
   // Only list the sources the answer actually cites.
   const cited = new Set([...text.matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1])))
   const sources = passages
     .map((p, i) => ({ n: i + 1, title: p.title, section: p.source.split(': ').slice(1).join(': '), url: p.url }))
     .filter((s) => cited.has(s.n))
-  return { text, lang, sources }
+  return { text, lang, sources, by: written.by }
 }

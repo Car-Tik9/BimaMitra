@@ -80,7 +80,7 @@ Points to say: the AI never decides eligibility; every fact is confirmed by the 
 
 ```bash
 npm run dev                   # development server (no offline support)
-npm run test:engine           # engine, extraction, agent and voice-digit tests (50)
+npm run test:engine           # engine, extraction, agent, Gemini fallback and voice-digit tests (57)
 npx vitest run src            # frontend tests: claims, coverage, offline sync, chat (105)
 cd server && npx vitest run   # server tests (Karthik's; use the shared Neon database, some delete demo-account rows)
 node shared/engine/demo.ts    # terminal demo of the engine (add "te" for Telugu)
@@ -116,6 +116,24 @@ node shared/engine/demo.ts    # terminal demo of the engine (add "te" for Telugu
 
 `shared/engine` has no dependencies, so the phone, the agent and any server use the same code. In the frontend, import it as `@engine/...`.
 
+## Cloud option: Gemini with fallback to Qwen
+
+Rules answer first, as before. When the AI is needed, Gemini (cloud) writes the answer if keys are set; if every key is
+rate-limited, a key is wrong, or there is no internet, **Qwen on the laptop answers instead**. Every AI answer in the app
+shows who wrote it: "· Gemini (cloud)" or "· Qwen (on this laptop)".
+
+1. Get a key at https://aistudio.google.com/apikey (each person from their own Google account).
+2. `cp agent/.env.example agent/.env` and set `GEMINI_API_KEYS=key1,key2` (the file is ignored by git).
+3. Restart the agent (`npm run agent`). `GET /agent/health` shows `cloud: { scope, model, keys, resting }`.
+
+| Setting `AGENT_CLOUD` | What goes to Gemini |
+|---|---|
+| `schemes` (default with keys) | Only questions with no family data, e.g. "explain PMFBY". Answers that include saved policies stay on Qwen |
+| `all` | Also policy answers, the claim chat and claim checks. Sends policy and claim text to Google: **sample data only** (presentation) |
+| `off` | Never |
+
+Keys take turns; a rate-limited key rests for the time Google asks (usually ~1 min) and the next is used. The same question within an hour reuses the answer. Code: `agent/gemini.ts`, `agent/llm.ts`; tests in `agent/gemini.test.ts`.
+
 ## Agent API (for Vrinda's service or any client)
 
 ```
@@ -124,7 +142,7 @@ POST /agent/plan  { "profile": {...} }                    →  LifePlan
 POST /agent/policy-ask { question, policyLabel, details, passages } →  { text, sources }   (Chandan: answers about one saved policy)
 POST /agent/claim-intake { text, today? }                 →  intake + mode   (C-1: the LLM fills only the parts the rules missed)
 POST /agent/claim-ask  { question, claim: [lines], passages } →  { text, notSure }   (C-5: questions about one claim)
-GET  /agent/health                                        →  { model, llm: true|false }
+GET  /agent/health                                        →  { model, llm: true|false, cloud: { scope, model, keys, resting } }
 ```
 
 `/agent/chat` only *proposes* facts. The client shows them for confirmation, then calls `applyFields` + `buildLifePlan`.
@@ -222,7 +240,8 @@ The app says "you can apply / you are likely covered", never "approved". Sources
 
 | Commit | What changed |
 |---|---|
-| *(this commit)* | **Ask Saathi and claim fixes from testing** ("my son has dengue" and "my father died… i need money" both asked "which one policy?"): (1) policies that have **ended or not started** are never offered for something happening now; if only ended ones fit, it says so ("This policy ended on 1 Jan 2026… renew it"). The claim check does the same against the **incident date** (`src/policies/policyDates.ts`); (2) new **death** event (a person, after animal deaths) → life and personal-accident policies, not health; (3) **death answer from saved details** when there is no document (`src/ai/deathAnswer.ts`): whose name the policy is in, amount, nominee, papers, and "if he or she was not insured under this policy, it does not pay". Also: vitest no longer picks up the `node:test` voice tests (they run in `npm run test:engine`). Browser-checked on the demo account. 105 frontend + 50 engine tests |
+| *(this commit)* | **Cloud option: Gemini with automatic fallback to Qwen** (`agent/gemini.ts`, `agent/llm.ts`, `agent/.env.example`). Several keys take turns; a rate-limited (429), wrong (400/401/403) or failing key rests and the next is used; all resting or no internet → Qwen on the laptop. `AGENT_CLOUD=schemes` (default with keys: only answers with no family data) / `all` (sample-data demos) / `off`. Same question within an hour reuses the cloud answer. Every AI answer in the app now says who wrote it (Life Plan chat, Ask Saathi, coverage check, decision banner, claim chat). Checked against Google's real API with fake keys: both refused, Qwen answered. 57 engine/agent tests (7 new) + 105 frontend |
+| `b101fa0` | **Ask Saathi and claim fixes from testing** ("my son has dengue" and "my father died… i need money" both asked "which one policy?"): (1) policies that have **ended or not started** are never offered for something happening now; if only ended ones fit, it says so ("This policy ended on 1 Jan 2026… renew it"). The claim check does the same against the **incident date** (`src/policies/policyDates.ts`); (2) new **death** event (a person, after animal deaths) → life and personal-accident policies, not health; (3) **death answer from saved details** when there is no document (`src/ai/deathAnswer.ts`): whose name the policy is in, amount, nominee, papers, and "if he or she was not insured under this policy, it does not pay". Also: vitest no longer picks up the `node:test` voice tests (they run in `npm run test:engine`). Browser-checked on the demo account. 105 frontend + 50 engine tests |
 | `44acdf3` | README brought up to date: how to run the full app (server, Whisper, demo login, hotspot tip), sample policies and a 5-minute claim and offline test, new files, claim agent API, status rows for claim assistance, coverage check, offline sync, voice and the merge, test counts |
 | `7656c8c` | **Merged into `main`** (approved by Shubham). Main's own commits were already on this branch (same changes, different ids), so this branch's files are kept; `server/.env` stays tracked on main so nobody's local setup breaks (rotate the Neon password and remove it later). Added `sample-policies/Health_Arogya_Raksha_Policy.pdf` (sample family health policy). Tested on 9 Dec: 95 frontend + 45 engine tests; 55 of 56 server tests in 9 suites against Neon (1 test expects INDIVIDUAL for a FAMILY policy, a test mistake); Edge with the real database: sign-in, policies, claims, and offline (still signed in, saved policies and claims shown). Known, fix next: bullet points merged in coverage quotes; "unless" exceptions answered as a flat No |
 | `43574aa` | **Voice sign-in** (`src/components/auth/VoiceDigits.tsx`, `src/voice/digits.ts`): on the mobile-number and OTP steps, **Listen** reads the step aloud ("Please say your 10 digit mobile number", "Please say the code"; the code step reads it on arrival) and **hold the mic** to say the number. Whisper hears it in the app language, the digits fill the box and are read back ("I heard 9 8 4 8 0... press Continue"); nothing is submitted by voice. Understands numerals, "double five", English/Hindi/Telugu number words and scripts, ordinals Whisper writes for Telugu, and a spoken +91 or 0. Hindi voice for read-back. Also: the API server no longer crashes when the Neon database is asleep (renewal scheduler errors are caught). Checked in Edge with a fake mic in English, Telugu and Hindi (number → code → Verify accepted); 50 engine tests (5 new), type check, build |

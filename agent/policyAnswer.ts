@@ -3,11 +3,11 @@
  * retrieved from the uploaded policy document; the model writes the answer only from those, cites
  * the passages it used, and says so when the answer is not there. The text never leaves the laptop.
  */
-import { generate } from './ollama.ts'
+import { answerWith, type WrittenBy } from './llm.ts'
 
 export type PolicyPassage = { source: string; text: string }
 export type PolicyAskInput = { question: string; policyLabel: string; details: string[]; passages: PolicyPassage[] }
-export type PolicyAskAnswer = { text: string; sources: { n: number; source: string; text: string }[] }
+export type PolicyAskAnswer = { text: string; sources: { n: number; source: string; text: string }[]; by: WrittenBy }
 
 const MAX_QUESTION = 500
 const MAX_PASSAGES = 8
@@ -63,7 +63,8 @@ export async function answerFromPolicy(raw: Partial<PolicyAskInput>): Promise<Po
   const input = cleanInput(raw)
   if (!input.question) throw new Error('empty-question')
   const { system, user } = buildPrompt(input)
-  const text = await generate(system, user, 350)
+  const written = await answerWith('personal', system, user, 350)
+  const text = written.text
   if (!text) throw new Error('empty-answer')
-  return { text, sources: citedSources(text, input.passages) }
+  return { text, sources: citedSources(text, input.passages), by: written.by }
 }

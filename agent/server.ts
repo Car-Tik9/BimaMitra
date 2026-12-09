@@ -25,6 +25,15 @@ import { answerClaimQuestion } from './claimAsk.ts'
 import { claimIntake } from './claimIntake.ts'
 import { answerFromPolicy } from './policyAnswer.ts'
 import { buildIndex, startDirectoryRefresh } from './rag.ts'
+import { cloudAllowed, cloudStatus, configureCloudFromEnv } from './gemini.ts'
+
+// Optional cloud keys live in agent/.env (ignored by git): GEMINI_API_KEYS=key1,key2  AGENT_CLOUD=schemes|all|off
+try {
+  process.loadEnvFile(new URL('./.env', import.meta.url))
+} catch {
+  // no agent/.env: local model only
+}
+configureCloudFromEnv()
 
 const PORT = Number(process.env.AGENT_PORT ?? 4100)
 const MAX_MESSAGE = 1000
@@ -52,7 +61,7 @@ const server = createServer(async (req, res) => {
   const started = performance.now()
   try {
     if (req.method === 'GET' && req.url === '/agent/health') {
-      return send(res, 200, { status: 'ok', model: MODEL, llm: await ollamaReady() })
+      return send(res, 200, { status: 'ok', model: MODEL, llm: await ollamaReady(), cloud: cloudStatus() })
     }
     if (req.method === 'POST' && req.url === '/agent/plan') {
       const body = await readJson(req)
@@ -78,7 +87,8 @@ const server = createServer(async (req, res) => {
       // verified Telugu scheme summary instead. Remove the language check once a Telugu option is chosen.
       const telugu = /[ఀ-౿]/.test(message)
       // "My husband broke his leg" or "flood destroyed my crop" asks for help even without a question mark.
-      if ((isQuestion(message) || whatHappened(message)) && mode === 'llm' && !telugu) {
+      // With cloud keys the answer can still be written when the local model is down.
+      if ((isQuestion(message) || whatHappened(message)) && (mode === 'llm' || cloudAllowed('schemes')) && !telugu) {
         const lang = 'en' as const
         const policies = Array.isArray(body.policies) ? (body.policies as PolicySummary[]) : null
         try {
@@ -102,7 +112,7 @@ const server = createServer(async (req, res) => {
     }
     if (req.method === 'POST' && req.url === '/agent/claim-ask') {
       const body = await readJson(req)
-      if (!(await ollamaReady())) return send(res, 503, { code: 'model-unavailable', message: 'The local model is not running.' })
+      if (!cloudAllowed('personal') && !(await ollamaReady())) return send(res, 503, { code: 'model-unavailable', message: 'The local model is not running.' })
       try {
         const answer = await answerClaimQuestion(body as Parameters<typeof answerClaimQuestion>[0])
         console.log(`claim-ask ${Math.round(performance.now() - started)}ms notSure=${answer.notSure}`)
@@ -113,7 +123,7 @@ const server = createServer(async (req, res) => {
     }
     if (req.method === 'POST' && req.url === '/agent/policy-ask') {
       const body = await readJson(req)
-      if (!(await ollamaReady())) return send(res, 503, { code: 'model-unavailable', message: 'The local model is not running.' })
+      if (!cloudAllowed('personal') && !(await ollamaReady())) return send(res, 503, { code: 'model-unavailable', message: 'The local model is not running.' })
       try {
         const answer = await answerFromPolicy(body)
         console.log(`policy-ask ${Math.round(performance.now() - started)}ms answer=${answer.text.length}ch sources=${answer.sources.length}`)
@@ -130,7 +140,8 @@ const server = createServer(async (req, res) => {
 })
 
 server.listen(PORT, () => {
-  console.log(`BimaMitra agent on http://localhost:${PORT} (model ${MODEL})`)
+  const cloud = cloudStatus()
+  console.log(`BimaMitra agent on http://localhost:${PORT} (model ${MODEL}${cloud.keys ? `; cloud: ${cloud.model} with ${cloud.keys} key(s), scope ${cloud.scope}` : '; cloud off'})`)
   void warmUp()
   void buildIndex()
     .then((i) => {
