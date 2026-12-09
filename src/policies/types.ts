@@ -49,6 +49,7 @@ export type PolicyErrorCode =
   | 'invalid-request'
   | 'validation-failed'
   | 'not-found'
+  | 'duplicate-policy'
   | 'network'
 
 export type PolicyResult<T> = { ok: true; value: T } | { ok: false; error: PolicyErrorCode; message?: string }
