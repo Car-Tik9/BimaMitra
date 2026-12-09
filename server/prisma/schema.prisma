@@ -155,39 +155,44 @@ enum FollowUpStatus {
   CANCELLED
 }
 
+enum DirectoryEntryType {
+  GOVERNMENT_SCHEME
+  NGO
+}
+
 model User {
-  id                       String                   @id @default(uuid())
-  mobile                   String                   @unique
-  fullName                 String
-  role                     Role
-  workerId                 String?                  @unique
-  authorised               Boolean                  @default(true)
-  stateName                String?
-  district                 String?
-  village                  String?
-  preferredLanguage        PreferredLanguage        @default(EN)
-  createdByFieldWorkerId   String?
-  registeredAt             DateTime                 @default(now())
-  createdAt                DateTime                 @default(now())
-  updatedAt                DateTime                 @updatedAt
-  createdByFieldWorker     User?                    @relation("AssistedFamilyRegistrations", fields: [createdByFieldWorkerId], references: [id])
-  familiesRegistered       User[]                   @relation("AssistedFamilyRegistrations")
-  policies                 PolicyDocument[]
-  assignmentsAsFamily      FamilyWorkerAssignment[] @relation("FamilyAssignments")
-  assignmentsAsWorker      FamilyWorkerAssignment[] @relation("WorkerAssignments")
-  consentsAsFamily         FamilyAccessConsent[]    @relation("FamilyConsents")
-  consentsAsWorker         FamilyAccessConsent[]    @relation("WorkerConsents")
-  assistanceAsFamily       AssistanceSession[]      @relation("FamilyAssistance")
-  assistanceAsWorker       AssistanceSession[]      @relation("WorkerAssistance")
-  claimPreparationsAsFamily ClaimPreparation[]      @relation("FamilyClaims")
-  claimPreparationsAsWorker ClaimPreparation[]      @relation("WorkerClaims")
-  followUpsAsFamily        FollowUp[]               @relation("FamilyFollowUps")
-  followUpsAsWorker        FollowUp[]               @relation("WorkerFollowUps")
-  auditLogsAsFamily        AssistedActionAuditLog[] @relation("FamilyAudit")
-  auditLogsAsWorker        AssistedActionAuditLog[] @relation("WorkerAudit")
-  assistedPolicies         PolicyDocument[]         @relation("AssistedPolicies")
-  remindersAsFamily        PolicyReminder[]         @relation("FamilyReminders")
-  notifications            Notification[]           @relation("UserNotifications")
+  id                        String                   @id @default(uuid())
+  mobile                    String                   @unique
+  fullName                  String
+  role                      Role
+  workerId                  String?                  @unique
+  authorised                Boolean                  @default(true)
+  stateName                 String?
+  district                  String?
+  village                   String?
+  preferredLanguage         PreferredLanguage        @default(EN)
+  createdByFieldWorkerId    String?
+  registeredAt              DateTime                 @default(now())
+  createdAt                 DateTime                 @default(now())
+  updatedAt                 DateTime                 @updatedAt
+  createdByFieldWorker      User?                    @relation("AssistedFamilyRegistrations", fields: [createdByFieldWorkerId], references: [id])
+  familiesRegistered        User[]                   @relation("AssistedFamilyRegistrations")
+  policies                  PolicyDocument[]
+  assignmentsAsFamily       FamilyWorkerAssignment[] @relation("FamilyAssignments")
+  assignmentsAsWorker       FamilyWorkerAssignment[] @relation("WorkerAssignments")
+  consentsAsFamily          FamilyAccessConsent[]    @relation("FamilyConsents")
+  consentsAsWorker          FamilyAccessConsent[]    @relation("WorkerConsents")
+  assistanceAsFamily        AssistanceSession[]      @relation("FamilyAssistance")
+  assistanceAsWorker        AssistanceSession[]      @relation("WorkerAssistance")
+  claimPreparationsAsFamily ClaimPreparation[]       @relation("FamilyClaims")
+  claimPreparationsAsWorker ClaimPreparation[]       @relation("WorkerClaims")
+  followUpsAsFamily         FollowUp[]               @relation("FamilyFollowUps")
+  followUpsAsWorker         FollowUp[]               @relation("WorkerFollowUps")
+  auditLogsAsFamily         AssistedActionAuditLog[] @relation("FamilyAudit")
+  auditLogsAsWorker         AssistedActionAuditLog[] @relation("WorkerAudit")
+  assistedPolicies          PolicyDocument[]         @relation("AssistedPolicies")
+  remindersAsFamily         PolicyReminder[]         @relation("FamilyReminders")
+  notifications             Notification[]           @relation("UserNotifications")
 
   @@index([createdByFieldWorkerId])
   @@map("users")
@@ -217,36 +222,36 @@ model RevokedToken {
 }
 
 model PolicyDocument {
-  id                   String                 @id @default(uuid())
+  id                   String                  @id @default(uuid())
   userId               String
   insuranceType        InsuranceType
-  status               PolicyStatus           @default(DRAFT)
-  lifecycleStatus      PolicyLifecycleStatus  @default(ACTIVE)
-  renewable            Boolean                @default(true)
-  inputMethod          PolicyInputMethod      @default(MANUAL)
+  status               PolicyStatus            @default(DRAFT)
+  lifecycleStatus      PolicyLifecycleStatus   @default(ACTIVE)
+  renewable            Boolean                 @default(true)
+  inputMethod          PolicyInputMethod       @default(MANUAL)
   insurerName          String?
   policyNumber         String?
   policyholderName     String?
-  startDate            DateTime?              @db.Date
-  expiryDate           DateTime?              @db.Date
-  sumInsured           Decimal?               @db.Decimal(14, 2)
-  premiumAmount        Decimal?               @db.Decimal(14, 2)
+  startDate            DateTime?               @db.Date
+  expiryDate           DateTime?               @db.Date
+  sumInsured           Decimal?                @db.Decimal(14, 2)
+  premiumAmount        Decimal?                @db.Decimal(14, 2)
   premiumFrequency     PremiumFrequency?
   nomineeName          String?
-  categoryDetails      Json                   @default("{}")
-  fieldSources         Json                   @default("{}")
+  categoryDetails      Json                    @default("{}")
+  fieldSources         Json                    @default("{}")
   originalFilename     String?
-  storageKey           String?                @unique
+  storageKey           String?                 @unique
   mimeType             String?
   fileSize             Int?
   processingStatus     PolicyProcessingStatus?
   assistedByWorkerId   String?
-  pendingFamilyConfirm Boolean                @default(false)
-  createdAt            DateTime               @default(now())
-  updatedAt            DateTime               @updatedAt
+  pendingFamilyConfirm Boolean                 @default(false)
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
   uploadedAt           DateTime?
-  user                 User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  assistedByWorker     User?                  @relation("AssistedPolicies", fields: [assistedByWorkerId], references: [id], onDelete: SetNull)
+  user                 User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assistedByWorker     User?                   @relation("AssistedPolicies", fields: [assistedByWorkerId], references: [id], onDelete: SetNull)
   claimPreparations    ClaimPreparation[]
   reminders            PolicyReminder[]
   notifications        Notification[]
@@ -331,18 +336,18 @@ model FamilyAccessConsent {
 }
 
 model AssistanceSession {
-  id            String           @id @default(uuid())
-  familyId      String
-  fieldWorkerId String
-  assistanceType AssistanceType
-  status        AssistanceStatus @default(ACTIVE)
-  startedAt     DateTime         @default(now())
-  completedAt   DateTime?
-  notes         String?
-  lastActivityAt DateTime        @default(now())
-  family        User             @relation("FamilyAssistance", fields: [familyId], references: [id], onDelete: Cascade)
-  fieldWorker   User             @relation("WorkerAssistance", fields: [fieldWorkerId], references: [id], onDelete: Cascade)
-  followUps     FollowUp[]
+  id                String             @id @default(uuid())
+  familyId          String
+  fieldWorkerId     String
+  assistanceType    AssistanceType
+  status            AssistanceStatus   @default(ACTIVE)
+  startedAt         DateTime           @default(now())
+  completedAt       DateTime?
+  notes             String?
+  lastActivityAt    DateTime           @default(now())
+  family            User               @relation("FamilyAssistance", fields: [familyId], references: [id], onDelete: Cascade)
+  fieldWorker       User               @relation("WorkerAssistance", fields: [fieldWorkerId], references: [id], onDelete: Cascade)
+  followUps         FollowUp[]
   claimPreparations ClaimPreparation[]
 
   @@index([fieldWorkerId, status, lastActivityAt])
@@ -351,27 +356,27 @@ model AssistanceSession {
 }
 
 model ClaimPreparation {
-  id                 String                 @id @default(uuid())
-  familyId           String
-  policyId           String?
-  fieldWorkerId      String?
-  assistanceSessionId String?
-  incidentType       IncidentType
-  incidentDate       DateTime?              @db.Date
-  incidentLocation   String?
+  id                       String                    @id @default(uuid())
+  familyId                 String
+  policyId                 String?
+  fieldWorkerId            String?
+  assistanceSessionId      String?
+  incidentType             IncidentType
+  incidentDate             DateTime?                 @db.Date
+  incidentLocation         String?
   affectedPersonOrProperty String?
-  incidentDescription String?
-  preparationStatus  ClaimPreparationStatus @default(DRAFT)
-  familyConfirmedAt  DateTime?
-  clientRequestId    String?                @unique
-  createdAt          DateTime               @default(now())
-  updatedAt          DateTime               @updatedAt
-  family             User                   @relation("FamilyClaims", fields: [familyId], references: [id], onDelete: Cascade)
-  policy             PolicyDocument?        @relation(fields: [policyId], references: [id], onDelete: SetNull)
-  fieldWorker        User?                  @relation("WorkerClaims", fields: [fieldWorkerId], references: [id], onDelete: SetNull)
-  assistanceSession  AssistanceSession?     @relation(fields: [assistanceSessionId], references: [id], onDelete: SetNull)
-  checklistItems     ClaimDocumentChecklist[]
-  documents          ClaimSupportingDocument[]
+  incidentDescription      String?
+  preparationStatus        ClaimPreparationStatus    @default(DRAFT)
+  familyConfirmedAt        DateTime?
+  clientRequestId          String?                   @unique
+  createdAt                DateTime                  @default(now())
+  updatedAt                DateTime                  @updatedAt
+  family                   User                      @relation("FamilyClaims", fields: [familyId], references: [id], onDelete: Cascade)
+  policy                   PolicyDocument?           @relation(fields: [policyId], references: [id], onDelete: SetNull)
+  fieldWorker              User?                     @relation("WorkerClaims", fields: [fieldWorkerId], references: [id], onDelete: SetNull)
+  assistanceSession        AssistanceSession?        @relation(fields: [assistanceSessionId], references: [id], onDelete: SetNull)
+  checklistItems           ClaimDocumentChecklist[]
+  documents                ClaimSupportingDocument[]
 
   @@index([familyId, updatedAt])
   @@index([fieldWorkerId, updatedAt])
@@ -379,15 +384,15 @@ model ClaimPreparation {
 }
 
 model ClaimDocumentChecklist {
-  id                 String              @id @default(uuid())
+  id                 String                    @id @default(uuid())
   claimPreparationId String
   documentType       String
-  requirementSource  String              @default("SCHEME")
-  status             ChecklistItemStatus @default(TO_BE_COLLECTED)
+  requirementSource  String                    @default("SCHEME")
+  status             ChecklistItemStatus       @default(TO_BE_COLLECTED)
   notes              String?
-  createdAt          DateTime            @default(now())
-  updatedAt          DateTime            @updatedAt
-  claimPreparation   ClaimPreparation    @relation(fields: [claimPreparationId], references: [id], onDelete: Cascade)
+  createdAt          DateTime                  @default(now())
+  updatedAt          DateTime                  @updatedAt
+  claimPreparation   ClaimPreparation          @relation(fields: [claimPreparationId], references: [id], onDelete: Cascade)
   uploadedDocuments  ClaimSupportingDocument[]
 
   @@index([claimPreparationId])
@@ -395,37 +400,37 @@ model ClaimDocumentChecklist {
 }
 
 model ClaimSupportingDocument {
-  id                 String                   @id @default(uuid())
+  id                 String                  @id @default(uuid())
   claimPreparationId String
   checklistItemId    String?
   originalFilename   String
-  storageKey         String                   @unique
+  storageKey         String                  @unique
   mimeType           String
   fileSize           Int
   uploadedByRole     Role
   uploadedByUserId   String
-  createdAt          DateTime                 @default(now())
-  claimPreparation   ClaimPreparation         @relation(fields: [claimPreparationId], references: [id], onDelete: Cascade)
-  checklistItem      ClaimDocumentChecklist?  @relation(fields: [checklistItemId], references: [id], onDelete: SetNull)
+  createdAt          DateTime                @default(now())
+  claimPreparation   ClaimPreparation        @relation(fields: [claimPreparationId], references: [id], onDelete: Cascade)
+  checklistItem      ClaimDocumentChecklist? @relation(fields: [checklistItemId], references: [id], onDelete: SetNull)
 
   @@index([claimPreparationId])
   @@map("claim_supporting_documents")
 }
 
 model FollowUp {
-  id                  String           @id @default(uuid())
+  id                  String             @id @default(uuid())
   familyId            String
   fieldWorkerId       String
   assistanceSessionId String?
   description         String
-  dueDate             DateTime         @db.Date
-  priority            FollowUpPriority @default(MEDIUM)
-  status              FollowUpStatus   @default(PENDING)
+  dueDate             DateTime           @db.Date
+  priority            FollowUpPriority   @default(MEDIUM)
+  status              FollowUpStatus     @default(PENDING)
   completedAt         DateTime?
-  createdAt           DateTime         @default(now())
-  updatedAt           DateTime         @updatedAt
-  family              User             @relation("FamilyFollowUps", fields: [familyId], references: [id], onDelete: Cascade)
-  fieldWorker         User             @relation("WorkerFollowUps", fields: [fieldWorkerId], references: [id], onDelete: Cascade)
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+  family              User               @relation("FamilyFollowUps", fields: [familyId], references: [id], onDelete: Cascade)
+  fieldWorker         User               @relation("WorkerFollowUps", fields: [fieldWorkerId], references: [id], onDelete: Cascade)
   assistanceSession   AssistanceSession? @relation(fields: [assistanceSessionId], references: [id], onDelete: SetNull)
 
   @@index([fieldWorkerId, status, dueDate])
@@ -448,4 +453,57 @@ model AssistedActionAuditLog {
   @@index([familyId, timestamp])
   @@index([fieldWorkerId, timestamp])
   @@map("assisted_action_audit_logs")
+}
+
+model SupportDirectoryEntry {
+  id                      String             @id @default(uuid())
+  slug                    String             @unique
+  type                    DirectoryEntryType
+  name                    String
+  description             String             @db.Text
+  whoCanUse               String             @db.Text
+  services                String[]
+  serviceAreas            String[]
+  category                String
+  contactPhone            String?
+  contactEmail            String?
+  website                 String?
+  applicationUrl          String?
+  sourceUrl               String
+  sourceCheckedAt         DateTime?          @db.Date
+  externalId              String?
+  externalIds             String[]           @default([])
+  registrationNumber      String?
+  address                 String?            @db.Text
+  addresses               String[]           @default([])
+  pincode                 String?
+  stateName               String?
+  district                String?
+  city                    String?
+  primaryPurpose          String?            @db.Text
+  mobileNumbers           Json?
+  categories              String[]           @default([])
+  activities              String[]           @default([])
+  beneficiaries           String[]           @default([])
+  supportServices         String[]           @default([])
+  operationalAreas        String[]           @default([])
+  sourceUrls              String[]           @default([])
+  farmerSupport           Boolean?
+  financialAssistance     Boolean?
+  governmentSchemeSupport Boolean?
+  insuranceSupport        Boolean?
+  verificationStatus      String?
+  serviceCoverageNote     String?            @db.Text
+  lastVerifiedDate        DateTime?          @db.Date
+  sourceProvider          String?
+  createdAt               DateTime           @default(now())
+  updatedAt               DateTime           @updatedAt
+
+  @@index([type, category])
+  @@index([name])
+  @@index([stateName, district])
+  @@index([pincode])
+  @@index([verificationStatus])
+  @@index([sourceProvider, externalId])
+  @@map("support_directory_entries")
 }
