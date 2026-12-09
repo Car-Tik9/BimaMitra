@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ExternalLink, MessageCircleQuestion, Phone, RotateCcw, Send } from 'lucide-react'
+import { ArrowLeft, ExternalLink, BotMessageSquare, Phone, RotateCcw, Send } from 'lucide-react'
 import { FAQ_SUGGESTIONS, keywordAnswer, unknownAnswer } from '@/ai/policyFaq'
 import { describePolicy, namedPolicies, pickPolicies, policyLabel } from '@/ai/policyChat'
 import { searchPolicy } from '@/ai/policySearch'
@@ -425,7 +425,7 @@ function Assistant() {
         </Link>
         <div className="mt-3 flex items-center justify-between gap-3">
           <h1 className="flex items-center gap-2 text-2xl font-bold text-ink sm:text-3xl">
-            <MessageCircleQuestion className="h-7 w-7 text-forest" aria-hidden />
+            <BotMessageSquare className="h-7 w-7 text-forest" aria-hidden />
             {t('Ask BIMA', 'Ask BIMA')}
           </h1>
           <button
