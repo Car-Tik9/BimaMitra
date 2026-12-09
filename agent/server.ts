@@ -17,7 +17,7 @@ import { extractByRules, mergeFacts, type LlmFact } from '../shared/engine/extra
 import { isQuestion } from '../shared/engine/questions.ts'
 import { answerQuestion, type Answer, type PolicySummary } from './answer.ts'
 import { extractWithLlm, ollamaReady, warmUp, MODEL } from './ollama.ts'
-import { buildIndex } from './rag.ts'
+import { buildIndex, startDirectoryRefresh } from './rag.ts'
 
 const PORT = Number(process.env.AGENT_PORT ?? 4100)
 const MAX_MESSAGE = 1000
@@ -93,6 +93,9 @@ server.listen(PORT, () => {
   console.log(`BimaMitra agent on http://localhost:${PORT} (model ${MODEL})`)
   void warmUp()
   void buildIndex()
-    .then((i) => console.log(`Knowledge index ready: ${i.passages.length} passages`))
+    .then((i) => {
+      console.log(`Knowledge index ready: ${i.passages.length} passages (${i.directoryRows} directory entries from Neon)`)
+      startDirectoryRefresh((n) => console.log(`Directory changed in Neon: index rebuilt, ${n.directoryRows} entries`))
+    })
     .catch((e: Error) => console.warn(`Knowledge index not built yet (${e.message}); answers need Ollama with bge-m3`))
 })

@@ -83,6 +83,7 @@ node shared/engine/demo.ts    # terminal demo of the engine (add "te" for Telugu
 | `shared/engine/reply.ts` | The bot's reply, built from what changed in the plan |
 | `agent/server.ts` · `agent/ollama.ts` | Agent service: `/agent/chat`, `/agent/plan`, `/agent/health`; Ollama client |
 | `agent/knowledge.ts` · `agent/rag.ts` · `agent/answer.ts` | Scheme Q&A: verified knowledge (59 passages), bge-m3 retrieval, context-only answers by Qwen |
+| `agent/directory.ts` | Reads the Neon `support_directory_entries` table (read-only) for the agent's search |
 | `shared/engine/questions.ts` | Is it a question, which scheme; offline summary on the phone |
 | `src/pages/plan/LifePlanPage.tsx` · `src/components/plan/ChatPanel.tsx` | The `/plan` screen and chat |
 | `public/sw.js` · `public/manifest.webmanifest` | Offline support and install-to-home-screen |
@@ -158,6 +159,7 @@ The app says "you can apply / you are likely covered", never "approved". Sources
 
 | Commit | What changed |
 |---|---|
+| *(this commit)* | Neon scheme & NGO directory (105 entries, read-only) added to the agent's search; re-checked every 10 min, rebuilt when it changes. Questions about our 8 schemes use verified facts only. Startup ~2 min while embedding |
 | `aed0c65` | Merged Chandan's `feature/ai-policy-assist`: corner chat button on family pages and `/family/assistant` (no-insurance scheme finder, 6 health/protection schemes in `src/schemes/governmentSchemes.ts`). All checks pass (36 engine + 18 frontend tests, build) |
 | `2bccd85` | Scheme Q&A with RAG: Qwen explains schemes in its own words from retrieved, verified context (`agent/knowledge.ts`, `agent/rag.ts` with bge-m3, `agent/answer.ts`); answers shown in chat with sources; Telugu on hold (verified Telugu summary shown instead) |
 | `41341f1` | Cut-off model answers keep their complete facts (`agent/parse.ts`); default model is the official `qwen2.5:3b` (see model comparison); 36 tests |
