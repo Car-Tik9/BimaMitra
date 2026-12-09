@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from 'react'
-import { ArrowLeft, HardHat, ShieldAlert, ShieldCheck, Users } from 'lucide-react'
+import { ArrowLeft, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import {
   authenticationService,
@@ -8,7 +8,7 @@ import {
 } from '@/auth/AuthenticationService'
 import { useAuth } from '@/auth/AuthProvider'
 import { authErrorMessage } from '@/auth/text'
-import type { FamilyRegistration, OtpChallenge, OtpPurpose, RegistrationPending } from '@/auth/types'
+import type { IndividualRegistration, OtpChallenge, OtpPurpose, RegistrationPending } from '@/auth/types'
 import { isIndianMobile, normalizeMobile } from '@/auth/validation'
 import { AuthButton, FormAlert } from '@/components/auth/Field'
 import { MobileNumberInput } from '@/components/auth/MobileNumberInput'
@@ -18,7 +18,6 @@ import { FamilyProtectionIllustration } from '@/components/FamilyProtectionIllus
 import { useLanguage } from '@/i18n/LanguageProvider'
 import { cn } from '@/lib/cn'
 
-type UiRole = 'family' | 'worker'
 type Stage = 'mobile' | 'otp' | 'register' | 'denied'
 
 export function HomeAuthCard() {
@@ -29,7 +28,6 @@ export function HomeAuthCard() {
   const auth = messages.auth
   const progressId = useId()
 
-  const [role, setRole] = useState<UiRole>('family')
   const [stage, setStage] = useState<Stage>('mobile')
   const [mobile, setMobile] = useState('')
   const [fieldError, setFieldError] = useState<string | null>(null)
@@ -41,9 +39,9 @@ export function HomeAuthCard() {
 
   if (session) return <Navigate to={homePath(session.role)} replace />
 
-  const purpose: OtpPurpose = role === 'family' ? 'family-login' : 'worker-login'
-  const label = role === 'family' ? home.familyLoginLabel : home.workerLoginLabel
-  const hint = role === 'family' ? home.familyLoginHint : home.workerLoginHint
+  const purpose: OtpPurpose = 'login'
+  const label = home.accountLoginLabel
+  const hint = home.accountLoginHint
   const showIllustration = stage === 'mobile' || stage === 'denied'
 
   function resetToMobile(nextMobile = '') {
@@ -58,12 +56,6 @@ export function HomeAuthCard() {
     setStage('mobile')
   }
 
-  function onRoleChange(next: UiRole) {
-    if (next === role && stage === 'mobile') return
-    setRole(next)
-    resetToMobile(mobile)
-  }
-
   async function onContinue(event: FormEvent) {
     event.preventDefault()
     const next = normalizeMobile(mobile)
@@ -75,10 +67,7 @@ export function HomeAuthCard() {
     setFormError(null)
     setSubmitting(true)
 
-    const result =
-      role === 'family'
-        ? await authenticationService.requestFamilyOtp(next)
-        : await authenticationService.requestWorkerOtp(next)
+    const result = await authenticationService.requestOtp(next)
 
     setSubmitting(false)
 
@@ -135,11 +124,11 @@ export function HomeAuthCard() {
     setChallenge(result.value)
   }
 
-  async function onRegister(value: FamilyRegistration) {
+  async function onRegister(value: IndividualRegistration) {
     if (!pending) return
     setSubmitting(true)
     setFormError(null)
-    const result = await authenticationService.completeFamilyRegistration(pending.registrationToken, {
+    const result = await authenticationService.completeIndividualRegistration(pending.registrationToken, {
       name: value.name,
       state: value.state,
       district: value.district,
@@ -206,36 +195,13 @@ export function HomeAuthCard() {
             <AuthProgress
               id={progressId}
               stage={stage}
-              includeRegister={role === 'family'}
+              includeRegister
               labels={{
                 mobile: home.stepMobile,
                 verify: home.stepVerify,
                 register: home.stepRegister,
               }}
             />
-          ) : null}
-
-          {stage === 'mobile' || stage === 'otp' ? (
-            <div
-              role="group"
-              aria-label={home.chooseContinue}
-              className="mt-5 grid grid-cols-2 gap-1.5 rounded-2xl bg-ivory p-1.5"
-            >
-              <RoleButton
-                active={role === 'family'}
-                icon={Users}
-                label={home.familyRole}
-                disabled={stage === 'otp' || submitting}
-                onClick={() => onRoleChange('family')}
-              />
-              <RoleButton
-                active={role === 'worker'}
-                icon={HardHat}
-                label={home.workerRole}
-                disabled={stage === 'otp' || submitting}
-                onClick={() => onRoleChange('worker')}
-              />
-            </div>
           ) : null}
 
           <div className="mt-5 flex-1">
@@ -255,16 +221,12 @@ export function HomeAuthCard() {
                 <AuthButton type="submit" disabled={submitting}>
                   {submitting ? auth.waiting : `${messages.continue} →`}
                 </AuthButton>
-                {role === 'family' ? (
-                  <>
-                    <div className="flex items-center gap-3" aria-hidden>
-                      <div className="h-px flex-1 bg-line" />
-                      <span className="text-base font-semibold text-muted">{home.or}</span>
-                      <div className="h-px flex-1 bg-line" />
-                    </div>
-                    <p className="text-base leading-snug text-muted">{home.newUserNote}</p>
-                  </>
-                ) : null}
+                <div className="flex items-center gap-3" aria-hidden>
+                  <div className="h-px flex-1 bg-line" />
+                  <span className="text-base font-semibold text-muted">{home.or}</span>
+                  <div className="h-px flex-1 bg-line" />
+                </div>
+                <p className="text-base leading-snug text-muted">{home.newUserNote}</p>
               </form>
             ) : null}
 
@@ -273,7 +235,7 @@ export function HomeAuthCard() {
                 mobile={challenge.mobile}
                 error={otpError}
                 submitting={submitting}
-                tone={role === 'worker' ? 'saffron' : 'forest'}
+                tone="forest"
                 onVerify={onVerify}
                 onResend={() => void onResend()}
                 onChangeNumber={() => resetToMobile(challenge.mobile)}
@@ -307,10 +269,7 @@ export function HomeAuthCard() {
                 </AuthButton>
                 <button
                   type="button"
-                  onClick={() => {
-                    setRole('family')
-                    resetToMobile('')
-                  }}
+                  onClick={() => resetToMobile('')}
                   className="min-h-11 text-left text-base font-semibold text-forest"
                 >
                   {auth.back}
@@ -377,35 +336,5 @@ function AuthProgress({
         )
       })}
     </ol>
-  )
-}
-
-function RoleButton({
-  active,
-  icon: Icon,
-  label,
-  disabled,
-  onClick,
-}: {
-  active: boolean
-  icon: typeof Users
-  label: string
-  disabled?: boolean
-  onClick: () => void
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      disabled={disabled}
-      onClick={onClick}
-      className={cn(
-        'inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl px-3 text-base font-bold transition sm:text-lg disabled:cursor-not-allowed disabled:opacity-70',
-        active ? 'bg-forest text-white shadow-soft' : 'bg-transparent text-ink hover:bg-white/80',
-      )}
-    >
-      <Icon className="h-5 w-5" aria-hidden strokeWidth={2.25} />
-      <span className="truncate">{label}</span>
-    </button>
   )
 }

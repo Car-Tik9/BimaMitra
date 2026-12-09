@@ -8,25 +8,25 @@ import { WorkerRenewalsPanel } from '@/components/renewals/WorkerRenewalsPanel'
 import { getInsuranceTypeVisual } from '@/policies/insuranceTypeVisuals'
 import { changePolicyType, createEmptyPolicyForm, validatePolicyForm, type PolicyFormErrors, type PolicyFormValues } from '@/policies/form'
 import { fieldWorkerService } from '@/fieldWorker/FieldWorkerService'
-import type { FamilyProfile } from '@/fieldWorker/types'
+import type { IndividualProfile } from '@/fieldWorker/types'
 import { useLanguage } from '@/i18n/LanguageProvider'
 import { cn } from '@/lib/cn'
 import type { InsuranceType } from '@/policies/types'
 
-export function FamilyAssistPage() {
+export function IndividualAssistPage() {
   return (
     <RoleGuard role="field-worker">
-      <FamilyAssist />
+      <IndividualAssist />
     </RoleGuard>
   )
 }
 
-function FamilyAssist() {
-  const { familyId = '' } = useParams()
+function IndividualAssist() {
+  const { individualId = '' } = useParams()
   const { messages } = useLanguage()
   const fw = messages.fieldWorker
   const navigate = useNavigate()
-  const [profile, setProfile] = useState<FamilyProfile | null>(null)
+  const [profile, setProfile] = useState<IndividualProfile | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [mode, setMode] = useState<'overview' | 'policy'>('overview')
   const [values, setValues] = useState<PolicyFormValues>(createEmptyPolicyForm('HEALTH'))
@@ -37,7 +37,7 @@ function FamilyAssist() {
 
   useEffect(() => {
     let active = true
-    void fieldWorkerService.getFamily(familyId).then((result) => {
+    void fieldWorkerService.getIndividual(individualId).then((result) => {
       if (!active) return
       if (!result.ok) {
         setError(result.message || fw.consentNeeded)
@@ -48,10 +48,10 @@ function FamilyAssist() {
     return () => {
       active = false
     }
-  }, [familyId, fw.consentNeeded])
+  }, [individualId, fw.consentNeeded])
 
   async function startSession(type: string) {
-    const result = await fieldWorkerService.startAssistance(familyId, type)
+    const result = await fieldWorkerService.startAssistance(individualId, type)
     if (!result.ok) {
       setError(result.message || fw.loadError)
       return null
@@ -65,14 +65,14 @@ function FamilyAssist() {
     if (Object.keys(nextErrors).length) return
     setBusy(true)
     await startSession('POLICY_MANAGEMENT')
-    const result = await fieldWorkerService.createAssistedPolicy(familyId, values, status)
+    const result = await fieldWorkerService.createAssistedPolicy(individualId, values, status)
     setBusy(false)
     if (!result.ok) {
       setError(result.message || fw.loadError)
       return
     }
     setMode('overview')
-    const refreshed = await fieldWorkerService.getFamily(familyId)
+    const refreshed = await fieldWorkerService.getIndividual(individualId)
     if (refreshed.ok) setProfile(refreshed.value)
   }
 
@@ -80,7 +80,7 @@ function FamilyAssist() {
     if (!followUpText.trim() || !followUpDate) return
     const session = await startSession('FOLLOW_UP')
     const result = await fieldWorkerService.createFollowUp({
-      familyId,
+      individualId,
       assistanceSessionId: session?.id,
       description: followUpText.trim(),
       dueDate: followUpDate,
@@ -91,7 +91,7 @@ function FamilyAssist() {
       return
     }
     setFollowUpText('')
-    const refreshed = await fieldWorkerService.getFamily(familyId)
+    const refreshed = await fieldWorkerService.getIndividual(individualId)
     if (refreshed.ok) setProfile(refreshed.value)
   }
 
@@ -110,15 +110,15 @@ function FamilyAssist() {
         {profile ? (
           <div className="mt-6 space-y-5">
             <div className="rounded-[1.25rem] border border-line bg-white p-5 shadow-soft">
-              <p className="text-2xl font-bold text-ink">{profile.family.fullName}</p>
-              <p className="mt-1 text-base text-muted">{profile.family.mobileMasked}</p>
+              <p className="text-2xl font-bold text-ink">{profile.individual.fullName}</p>
+              <p className="mt-1 text-base text-muted">{profile.individual.mobileMasked}</p>
               <p className="mt-1 text-base text-muted">
-                {[profile.family.village, profile.family.district, profile.family.stateName]
+                {[profile.individual.village, profile.individual.district, profile.individual.stateName]
                   .filter(Boolean)
                   .join(', ')}
               </p>
               <p className="mt-2 text-sm font-semibold text-forest">
-                {fw.language}: {profile.family.preferredLanguage}
+                {fw.language}: {profile.individual.preferredLanguage}
               </p>
             </div>
 
@@ -134,7 +134,7 @@ function FamilyAssist() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => navigate(`/field-worker/claims/new?familyId=${familyId}`)}
+                    onClick={() => navigate(`/field-worker/claims/new?individualId=${individualId}`)}
                     className="min-h-14 rounded-control border border-forest px-4 text-base font-bold text-forest"
                   >
                     {fw.prepareClaim}
@@ -144,7 +144,7 @@ function FamilyAssist() {
                 <section className="rounded-[1.25rem] border border-line bg-white p-5">
                   <h2 className="text-xl font-bold text-ink">{fw.renewalsTitle}</h2>
                   <div className="mt-3">
-                    <WorkerRenewalsPanel familyId={familyId} />
+                    <WorkerRenewalsPanel individualId={individualId} />
                   </div>
                 </section>
 
@@ -166,7 +166,7 @@ function FamilyAssist() {
                               </p>
                               <p className="text-sm text-muted">{policy.policyNumberMasked || '—'}</p>
                               <p className="text-sm font-semibold text-ink">{policy.status}</p>
-                              {policy.pendingFamilyConfirm ? (
+                              {policy.pendingIndividualConfirm ? (
                                 <p className="text-sm font-semibold text-saffron">{fw.pendingConfirm}</p>
                               ) : null}
                             </div>
@@ -190,7 +190,7 @@ function FamilyAssist() {
                             <p className="text-sm text-muted">{item.preparationStatus.replaceAll('_', ' ')}</p>
                           </div>
                           <Link
-                            to={`/field-worker/claims/${item.id}?familyId=${familyId}`}
+                            to={`/field-worker/claims/${item.id}?individualId=${individualId}`}
                             className="inline-flex min-h-10 items-center justify-center rounded-control border border-forest px-3 text-sm font-bold text-forest"
                           >
                             {fw.continue}
@@ -266,7 +266,7 @@ function FamilyAssist() {
         ) : null}
 
         <p className="mt-8">
-          <Link to="/field-worker/families" className="text-lg font-semibold text-forest underline">
+          <Link to="/field-worker/individuals" className="text-lg font-semibold text-forest underline">
             {fw.backFamilies}
           </Link>
         </p>

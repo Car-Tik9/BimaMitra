@@ -105,9 +105,9 @@ function FieldWorkerDashboard() {
   }
 
   const actions = [
-    { to: '/field-worker/families/new', label: fw.addNewFamily, icon: UserPlus },
-    { to: '/field-worker/families', label: fw.findFamily, icon: FolderSearch },
-    { to: '/field-worker/families', label: fw.assistFamily, icon: HandHelping },
+    { to: '/field-worker/individuals/new', label: fw.addNewFamily, icon: UserPlus },
+    { to: '/field-worker/individuals', label: fw.myAssignedFamilies, icon: FolderSearch },
+    { to: '/field-worker/individuals', label: fw.assistFamily, icon: HandHelping },
     { to: '/field-worker/claims/new', label: fw.prepareClaim, icon: ClipboardList },
     { to: '/field-worker/assistance', label: fw.continueAssistance, icon: RefreshCw },
   ]
@@ -189,7 +189,7 @@ function FieldWorkerDashboard() {
               data?.recentActivity.map((item) => (
                 <li key={item.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <p className="text-base font-bold text-ink">{item.family.fullName}</p>
+                    <p className="text-base font-bold text-ink">{item.individual.fullName}</p>
                     <p className="text-sm text-muted">
                       {item.assistanceType.replaceAll('_', ' ')} · {item.status.replaceAll('_', ' ')}
                     </p>
@@ -198,7 +198,7 @@ function FieldWorkerDashboard() {
                     </p>
                   </div>
                   <Link
-                    to={`/field-worker/families/${item.family.id}`}
+                    to={`/field-worker/individuals/${item.individual.id}`}
                     className="inline-flex min-h-10 items-center justify-center rounded-control bg-forest px-4 text-sm font-bold text-white"
                   >
                     {fw.continue}

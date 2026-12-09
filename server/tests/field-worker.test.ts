@@ -9,7 +9,7 @@ const app = createApp()
 async function familyToken(mobile: string, fullName: string) {
   const otpRequest = await request(app).post('/api/v1/auth/otp/request').send({
     mobile,
-    role: 'FAMILY',
+    role: 'INDIVIDUAL',
   })
   const verify = await request(app).post('/api/v1/auth/otp/verify').send({
     challengeId: otpRequest.body.challengeId,
@@ -43,7 +43,7 @@ async function workerToken(mobile: string) {
 }
 
 describe('field worker assist APIs', () => {
-  let familyId = ''
+  let individualId = ''
   let workerId = ''
   let familyAccess = ''
   let workerAccess = ''
@@ -52,11 +52,11 @@ describe('field worker assist APIs', () => {
   beforeAll(async () => {
     const family = await prisma.user.upsert({
       where: { mobile: '9988776655' },
-      update: { role: 'FAMILY', authorised: true, fullName: 'Anita Devi' },
+      update: { role: 'INDIVIDUAL', authorised: true, fullName: 'Anita Devi' },
       create: {
         mobile: '9988776655',
         fullName: 'Anita Devi',
-        role: 'FAMILY',
+        role: 'INDIVIDUAL',
         authorised: true,
         preferredLanguage: 'TE',
         stateName: 'Telangana',
@@ -96,23 +96,40 @@ describe('field worker assist APIs', () => {
         authorised: true,
       },
     })
-    familyId = family.id
+    individualId = family.id
     workerId = worker.id
 
-    await prisma.familyWorkerAssignment.upsert({
-      where: {
-        familyId_fieldWorkerId: { familyId: family.id, fieldWorkerId: worker.id },
-      },
-      update: { status: 'ACTIVE' },
-      create: { familyId: family.id, fieldWorkerId: worker.id, status: 'ACTIVE' },
+    await prisma.individualFieldWorkerAssignment.updateMany({
+      where: { individualId: family.id, status: 'ACTIVE' },
+      data: { status: 'INACTIVE', endedAt: new Date() },
     })
+    const existingAssignment = await prisma.individualFieldWorkerAssignment.findFirst({
+      where: { individualId: family.id, fieldWorkerId: worker.id },
+      orderBy: { assignedAt: 'desc' },
+    })
+    if (existingAssignment) {
+      await prisma.individualFieldWorkerAssignment.update({
+        where: { id: existingAssignment.id },
+        data: { status: 'ACTIVE', endedAt: null, assignedAt: new Date() },
+      })
+    } else {
+      await prisma.individualFieldWorkerAssignment.create({
+        data: {
+          individualId: family.id,
+          fieldWorkerId: worker.id,
+          assignedBy: worker.id,
+          assignmentType: 'ASSISTED_REGISTRATION',
+          status: 'ACTIVE',
+        },
+      })
+    }
 
     // Start from a clean consent state so ownership assertions are deterministic.
-    await prisma.familyWorkerAssignment.deleteMany({
-      where: { familyId: family.id, fieldWorkerId: otherWorker.id },
+    await prisma.individualFieldWorkerAssignment.deleteMany({
+      where: { individualId: family.id, fieldWorkerId: otherWorker.id },
     })
-    await prisma.familyAccessConsent.deleteMany({
-      where: { familyId: family.id },
+    await prisma.individualAccessConsent.deleteMany({
+      where: { individualId: family.id },
     })
 
     familyAccess = await familyToken('9988776655', 'Anita Devi')
@@ -127,19 +144,19 @@ describe('field worker assist APIs', () => {
       .expect(403)
 
     await request(app)
-      .get(`/api/v1/field-worker/families/${familyId}`)
+      .get(`/api/v1/field-worker/individuals/${individualId}`)
       .set('Authorization', `Bearer ${workerAccess}`)
       .expect(403)
 
     await request(app)
-      .get(`/api/v1/field-worker/families/${familyId}`)
+      .get(`/api/v1/field-worker/individuals/${individualId}`)
       .set('Authorization', `Bearer ${otherWorkerAccess}`)
       .expect(403)
   })
 
   it('supports consent, assisted policy, claim prep and follow-ups with ownership checks', async () => {
     const consent = await request(app)
-      .post(`/api/v1/families/${familyId}/access-consent`)
+      .post(`/api/v1/individuals/${individualId}/access-consent`)
       .set('Authorization', `Bearer ${familyAccess}`)
       .send({
         fieldWorkerId: workerId,
@@ -148,7 +165,7 @@ describe('field worker assist APIs', () => {
     expect(consent.status).toBe(201)
 
     const deniedGrant = await request(app)
-      .post(`/api/v1/families/${familyId}/access-consent`)
+      .post(`/api/v1/individuals/${individualId}/access-consent`)
       .set('Authorization', `Bearer ${workerAccess}`)
       .send({ fieldWorkerId: workerId, consentPurpose: 'GENERAL_ASSISTANCE' })
     expect(deniedGrant.status).toBe(403)
@@ -160,19 +177,19 @@ describe('field worker assist APIs', () => {
     expect(dashboard.body.stats.assignedFamilies).toBeGreaterThanOrEqual(1)
 
     const families = await request(app)
-      .get('/api/v1/field-worker/families')
+      .get('/api/v1/field-worker/individuals')
       .set('Authorization', `Bearer ${workerAccess}`)
     expect(families.status).toBe(200)
-    expect(families.body.items.some((item: { id: string }) => item.id === familyId)).toBe(true)
+    expect(families.body.items.some((item: { id: string }) => item.id === individualId)).toBe(true)
 
     const profile = await request(app)
-      .get(`/api/v1/field-worker/families/${familyId}`)
+      .get(`/api/v1/field-worker/individuals/${individualId}`)
       .set('Authorization', `Bearer ${workerAccess}`)
     expect(profile.status).toBe(200)
-    expect(profile.body.family.mobileMasked).toContain('6655')
+    expect(profile.body.individual.mobileMasked).toContain('6655')
 
     const assistedPolicy = await request(app)
-      .post(`/api/v1/field-worker/families/${familyId}/policies`)
+      .post(`/api/v1/field-worker/individuals/${individualId}/policies`)
       .set('Authorization', `Bearer ${workerAccess}`)
       .send({
         insuranceType: 'HEALTH',
@@ -190,18 +207,18 @@ describe('field worker assist APIs', () => {
     expect(assistedPolicy.status).toBe(201)
     expect(assistedPolicy.body.userId ?? null).toBeNull()
     expect(assistedPolicy.body.status).toBe('DRAFT')
-    expect(assistedPolicy.body.pendingFamilyConfirm).toBe(true)
+    expect(assistedPolicy.body.pendingIndividualConfirm).toBe(true)
     expect(assistedPolicy.body.fieldSources.insurerName).toBe('FIELD_WORKER')
 
     const owned = await prisma.policyDocument.findUnique({ where: { id: assistedPolicy.body.id } })
-    expect(owned?.userId).toBe(familyId)
+    expect(owned?.userId).toBe(individualId)
     expect(owned?.assistedByWorkerId).toBe(workerId)
 
     const session = await request(app)
       .post('/api/v1/field-worker/assistance-sessions')
       .set('Authorization', `Bearer ${workerAccess}`)
       .send({
-        familyId,
+        individualId,
         assistanceType: 'CLAIM_PREPARATION',
         notes: 'Helping with hospital claim prep',
       })
@@ -211,7 +228,7 @@ describe('field worker assist APIs', () => {
       .post('/api/v1/claim-preparations')
       .set('Authorization', `Bearer ${workerAccess}`)
       .send({
-        familyId,
+        individualId,
         assistanceSessionId: session.body.id,
         incidentType: 'ILLNESS_HOSPITALISATION',
         incidentDate: '2026-03-01',
@@ -235,7 +252,7 @@ describe('field worker assist APIs', () => {
       .post('/api/v1/field-worker/follow-ups')
       .set('Authorization', `Bearer ${workerAccess}`)
       .send({
-        familyId,
+        individualId,
         assistanceSessionId: session.body.id,
         description: 'Collect discharge summary',
         dueDate: '2026-03-10',
@@ -244,12 +261,12 @@ describe('field worker assist APIs', () => {
     expect(followUp.status).toBe(201)
 
     const revoked = await request(app)
-      .post(`/api/v1/families/${familyId}/access-consent/${consent.body.id}/revoke`)
+      .post(`/api/v1/individuals/${individualId}/access-consent/${consent.body.id}/revoke`)
       .set('Authorization', `Bearer ${familyAccess}`)
     expect(revoked.status).toBe(200)
 
     await request(app)
-      .get(`/api/v1/field-worker/families/${familyId}`)
+      .get(`/api/v1/field-worker/individuals/${individualId}`)
       .set('Authorization', `Bearer ${workerAccess}`)
       .expect(403)
   })

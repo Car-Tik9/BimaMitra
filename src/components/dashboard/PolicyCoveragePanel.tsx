@@ -147,7 +147,7 @@ export function PolicyCoveragePanel({
                     </div>
                     <div className="flex flex-wrap gap-2">
                       <Link
-                        to={`/family/policies/${policy.id}/edit`}
+                        to={`/individual/policies/${policy.id}/edit`}
                         className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-line bg-ivory px-3 text-sm font-bold text-forest"
                       >
                         <Pencil className="h-4 w-4" aria-hidden />

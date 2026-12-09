@@ -11,7 +11,7 @@ export function NotificationBell() {
   const [count, setCount] = useState(0)
 
   useEffect(() => {
-    if (session?.role !== 'family') return
+    if (session?.role !== 'individual') return
     let active = true
     void notificationService.unreadCount().then((result) => {
       if (!active || !result.ok) return
@@ -29,11 +29,11 @@ export function NotificationBell() {
     }
   }, [session?.role])
 
-  if (session?.role !== 'family') return null
+  if (session?.role !== 'individual') return null
 
   return (
     <Link
-      to="/family/notifications"
+      to="/individual/notifications"
       aria-label={messages.renewals.notifications}
       className="relative inline-flex h-11 w-11 items-center justify-center rounded-control border border-line bg-white text-ink"
     >

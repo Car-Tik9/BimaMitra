@@ -3,19 +3,29 @@ import { env } from '../../config/env.js'
 import { prisma } from '../../db/prisma.js'
 import { AppError } from '../../lib/errors.js'
 import { signAccessToken, signRegistrationToken, verifyToken, type RegistrationClaims } from '../../lib/jwt.js'
-import { isIndianMobile, isWorkerId, normalizeMobile, normalizeWorkerId } from '../../lib/mobile.js'
+import { isIndianMobile, normalizeMobile } from '../../lib/mobile.js'
 import { hashSecret, verifySecret } from '../../lib/password.js'
 import { createOtpProvider } from './otp/create-otp-provider.js'
-import type {
-  familyLoginSchema,
-  familyRegisterSchema,
-  fieldWorkerLoginSchema,
-  otpRequestSchema,
-  otpVerifySchema,
-} from './auth.schemas.js'
+import type { individualRegisterSchema, otpRequestSchema, otpVerifySchema } from './auth.schemas.js'
 import type { z } from 'zod'
 
 const otpProvider = createOtpProvider()
+
+function assertAccountActive(user: User) {
+  if (user.accountStatus === 'SUSPENDED' || user.accountStatus === 'DEACTIVATED') {
+    throw new AppError('account-inactive', 'This account is suspended or deactivated.', 403)
+  }
+  if (user.role === 'FIELD_WORKER' && !user.authorised) {
+    throw new AppError(
+      'worker-not-authorised',
+      'Field worker access is given by BimaMitra. Ask your supervisor to add your worker ID.',
+      403,
+    )
+  }
+  if (user.role === 'ADMIN' && !user.authorised) {
+    throw new AppError('worker-not-authorised', 'Admin access is given by BimaMitra.', 403)
+  }
+}
 
 function toUserResponse(user: User) {
   return {
@@ -26,10 +36,12 @@ function toUserResponse(user: User) {
     workerId: user.workerId,
     village: user.village,
     preferredLanguage: user.preferredLanguage,
+    accountStatus: user.accountStatus,
   }
 }
 
 function toAuthSuccess(user: User) {
+  assertAccountActive(user)
   const token = signAccessToken({ userId: user.id, mobile: user.mobile, role: user.role })
   return {
     accessToken: token.token,
@@ -40,8 +52,7 @@ function toAuthSuccess(user: User) {
 
 async function createChallenge(input: {
   mobile: string
-  purpose: 'FAMILY_LOGIN' | 'FAMILY_REGISTER' | 'WORKER_LOGIN' | 'ASSISTED_FAMILY_REGISTER' | 'ASSISTED_FAMILY_ACCESS'
-  workerId?: string
+  purpose: 'LOGIN' | 'INDIVIDUAL_REGISTER'
   registrationPayload?: string
 }) {
   const issued = await otpProvider.issue(input.mobile, input.purpose)
@@ -49,7 +60,6 @@ async function createChallenge(input: {
     data: {
       mobile: input.mobile,
       purpose: input.purpose,
-      workerId: input.workerId,
       registrationPayload: input.registrationPayload,
       otpHash: await hashSecret(issued.code),
       expiresAt: new Date(Date.now() + env.OTP_TTL_SECONDS * 1000),
@@ -69,33 +79,7 @@ export async function requestOtp(body: z.infer<typeof otpRequestSchema>) {
     throw new AppError('invalid-mobile', 'Enter a valid Indian mobile number.', 400)
   }
 
-  if (body.role === 'FIELD_WORKER') {
-    const providedWorkerId = body.workerId ? normalizeWorkerId(body.workerId) : ''
-    if (providedWorkerId && !isWorkerId(providedWorkerId)) {
-      throw new AppError('invalid-worker-id', 'Enter a worker ID like BM-1001.', 400)
-    }
-    const worker = await prisma.user.findFirst({
-      where: {
-        mobile,
-        role: 'FIELD_WORKER',
-        authorised: true,
-        ...(providedWorkerId ? { workerId: providedWorkerId } : {}),
-      },
-    })
-    if (!worker) {
-      throw new AppError(
-        'worker-not-authorised',
-        'Field worker access is given by BimaMitra. Ask your supervisor to add your worker ID.',
-        403,
-      )
-    }
-    return createChallenge({
-      mobile,
-      purpose: 'WORKER_LOGIN',
-      workerId: worker.workerId ?? (providedWorkerId || undefined),
-    })
-  }
-
+  // Public registration draft may only create INDIVIDUAL accounts after OTP.
   if (body.registration) {
     const existing = await prisma.user.findUnique({ where: { mobile } })
     if (existing) {
@@ -103,12 +87,13 @@ export async function requestOtp(body: z.infer<typeof otpRequestSchema>) {
     }
     return createChallenge({
       mobile,
-      purpose: 'FAMILY_REGISTER',
+      purpose: 'INDIVIDUAL_REGISTER',
       registrationPayload: JSON.stringify(body.registration),
     })
   }
 
-  return createChallenge({ mobile, purpose: 'FAMILY_LOGIN' })
+  // Unified login: do not accept role from the client.
+  return createChallenge({ mobile, purpose: 'LOGIN' })
 }
 
 export async function verifyOtp(body: z.infer<typeof otpVerifySchema>) {
@@ -129,21 +114,7 @@ export async function verifyOtp(body: z.infer<typeof otpVerifySchema>) {
     data: { consumed: true },
   })
 
-  if (challenge.purpose === 'FAMILY_LOGIN') {
-    const user = await prisma.user.findFirst({
-      where: { mobile: challenge.mobile, role: 'FAMILY' },
-    })
-    if (user) return toAuthSuccess(user)
-    const registration = signRegistrationToken(challenge.mobile)
-    return {
-      needsRegistration: true as const,
-      registrationToken: registration.token,
-      mobile: challenge.mobile,
-      message: 'This number is new. Complete family registration to create your account.',
-    }
-  }
-
-  if (challenge.purpose === 'FAMILY_REGISTER') {
+  if (challenge.purpose === 'INDIVIDUAL_REGISTER' || challenge.purpose === 'FAMILY_REGISTER') {
     const existing = await prisma.user.findUnique({ where: { mobile: challenge.mobile } })
     if (existing) {
       throw new AppError('already-registered', 'This number is already registered. Please log in.', 409)
@@ -162,7 +133,8 @@ export async function verifyOtp(body: z.infer<typeof otpVerifySchema>) {
       data: {
         mobile: challenge.mobile,
         fullName: draft.fullName.trim(),
-        role: 'FAMILY',
+        role: 'INDIVIDUAL',
+        accountStatus: 'ACTIVE',
         stateName: draft.state.trim(),
         district: draft.district.trim(),
         village: draft.village.trim(),
@@ -173,21 +145,20 @@ export async function verifyOtp(body: z.infer<typeof otpVerifySchema>) {
     return toAuthSuccess(user)
   }
 
-  const worker = await prisma.user.findFirst({
-    where: {
-      mobile: challenge.mobile,
-      role: 'FIELD_WORKER',
-      authorised: true,
-      ...(challenge.workerId ? { workerId: challenge.workerId } : {}),
-    },
-  })
-  if (!worker) {
-    throw new AppError('worker-not-authorised', 'Field worker access is given by BimaMitra.', 403)
+  // LOGIN (and legacy login purposes): resolve account by mobile only.
+  const user = await prisma.user.findUnique({ where: { mobile: challenge.mobile } })
+  if (user) return toAuthSuccess(user)
+
+  const registration = signRegistrationToken(challenge.mobile)
+  return {
+    needsRegistration: true as const,
+    registrationToken: registration.token,
+    mobile: challenge.mobile,
+    message: 'This number is new. Complete registration to create your account.',
   }
-  return toAuthSuccess(worker)
 }
 
-export async function registerFamily(body: z.infer<typeof familyRegisterSchema>) {
+export async function registerIndividual(body: z.infer<typeof individualRegisterSchema>) {
   let claims: RegistrationClaims
   try {
     claims = verifyToken<RegistrationClaims>(body.registrationToken)
@@ -209,7 +180,8 @@ export async function registerFamily(body: z.infer<typeof familyRegisterSchema>)
     data: {
       mobile,
       fullName: body.fullName.trim(),
-      role: 'FAMILY',
+      role: 'INDIVIDUAL',
+      accountStatus: 'ACTIVE',
       stateName: body.state.trim(),
       district: body.district.trim(),
       village: body.village.trim(),
@@ -218,31 +190,6 @@ export async function registerFamily(body: z.infer<typeof familyRegisterSchema>)
     },
   })
   return toAuthSuccess(user)
-}
-
-export async function familyLogin(body: z.infer<typeof familyLoginSchema>) {
-  const mobile = normalizeMobile(body.mobile)
-  const user = await prisma.user.findFirst({ where: { mobile, role: 'FAMILY' } })
-  if (!user) {
-    throw new AppError('unknown-family', 'This number is not registered. Register your family first.', 404)
-  }
-  return createChallenge({ mobile, purpose: 'FAMILY_LOGIN' })
-}
-
-export async function fieldWorkerLogin(body: z.infer<typeof fieldWorkerLoginSchema>) {
-  const mobile = normalizeMobile(body.mobile)
-  const workerId = normalizeWorkerId(body.workerId)
-  const worker = await prisma.user.findFirst({
-    where: { mobile, workerId, role: 'FIELD_WORKER', authorised: true },
-  })
-  if (!worker) {
-    throw new AppError(
-      'worker-not-authorised',
-      'Field worker access is given by BimaMitra. Ask your supervisor to add your worker ID.',
-      403,
-    )
-  }
-  return createChallenge({ mobile, purpose: 'WORKER_LOGIN', workerId })
 }
 
 export async function logout(user: { jti: string }) {
@@ -262,6 +209,7 @@ export async function getMe(userId: string) {
   if (!user) {
     throw new AppError('unauthorized', 'Please sign in again.', 401)
   }
+  assertAccountActive(user)
   return toUserResponse(user)
 }
 

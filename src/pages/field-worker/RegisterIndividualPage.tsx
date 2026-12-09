@@ -10,15 +10,15 @@ import { useLanguage } from '@/i18n/LanguageProvider'
 
 type Stage = 'form' | 'otp' | 'existing' | 'existing-otp'
 
-export function RegisterFamilyPage() {
+export function RegisterIndividualPage() {
   return (
     <RoleGuard role="field-worker">
-      <RegisterFamily />
+      <RegisterIndividual />
     </RoleGuard>
   )
 }
 
-function RegisterFamily() {
+function RegisterIndividual() {
   const { messages, locale } = useLanguage()
   const fw = messages.fieldWorker
   const auth = messages.auth
@@ -51,7 +51,7 @@ function RegisterFamily() {
       return
     }
     setBusy(true)
-    const check = await fieldWorkerService.checkFamilyMobile(mobile)
+    const check = await fieldWorkerService.checkIndividualMobile(mobile)
     if (!check.ok) {
       setBusy(false)
       setError(check.message || fw.loadError)
@@ -96,10 +96,10 @@ function RegisterFamily() {
       return
     }
     if (result.value.canOpenProfile) {
-      navigate(`/field-worker/families/${result.value.family.id}`, { replace: true })
+      navigate(`/field-worker/individuals/${result.value.individual.id}`, { replace: true })
       return
     }
-    navigate('/field-worker/families', { replace: true, state: { notice: result.value.message } })
+    navigate('/field-worker/individuals', { replace: true, state: { notice: result.value.message } })
   }
 
   async function onStartExistingAccess() {
@@ -128,7 +128,7 @@ function RegisterFamily() {
       setError(result.message || fw.loadError)
       return
     }
-    navigate(`/field-worker/families/${result.value.family.id}`, { replace: true })
+    navigate(`/field-worker/individuals/${result.value.individual.id}`, { replace: true })
   }
 
   return (

@@ -1,5 +1,5 @@
 import { authenticationService } from '@/auth/AuthenticationService'
-import type { FamilyProfile, FamilySummary, WorkerDashboard } from '@/fieldWorker/types'
+import type { IndividualProfile, IndividualSummary, WorkerDashboard } from '@/fieldWorker/types'
 import type { PolicyDocument, PolicyResult } from '@/policies/types'
 import { formValuesToPayload, type PolicyFormValues } from '@/policies/form'
 import type { PolicyStatus } from '@/policies/types'
@@ -47,22 +47,29 @@ export const fieldWorkerService = {
     return apiJson<WorkerDashboard>('/field-worker/dashboard')
   },
 
-  listFamilies(params?: { search?: string; mobile?: string }) {
+  listIndividuals(params?: {
+    search?: string
+    mobile?: string
+    village?: string
+    district?: string
+  }) {
     const query = new URLSearchParams()
     if (params?.search) query.set('search', params.search)
     if (params?.mobile) query.set('mobile', params.mobile)
+    if (params?.village) query.set('village', params.village)
+    if (params?.district) query.set('district', params.district)
     const suffix = query.toString() ? `?${query}` : ''
-    return apiJson<{ items: FamilySummary[] }>(`/field-worker/families${suffix}`)
+    return apiJson<{ items: IndividualSummary[] }>(`/field-worker/individuals${suffix}`)
   },
 
-  getFamily(familyId: string) {
-    return apiJson<FamilyProfile>(`/field-worker/families/${familyId}`)
+  getIndividual(individualId: string) {
+    return apiJson<IndividualProfile>(`/field-worker/individuals/${individualId}`)
   },
 
-  startAssistance(familyId: string, assistanceType: string, notes?: string) {
+  startAssistance(individualId: string, assistanceType: string, notes?: string) {
     return apiJson('/field-worker/assistance-sessions', {
       method: 'POST',
-      body: JSON.stringify({ familyId, assistanceType, notes }),
+      body: JSON.stringify({ individualId, assistanceType, notes }),
     })
   },
 
@@ -71,7 +78,7 @@ export const fieldWorkerService = {
   },
 
   createFollowUp(input: {
-    familyId: string
+    individualId: string
     assistanceSessionId?: string
     description: string
     dueDate: string
@@ -91,7 +98,7 @@ export const fieldWorkerService = {
         dueDate: string
         priority: string
         status: string
-        family: FamilySummary
+        individual: IndividualSummary
       }>
     }>('/field-worker/follow-ups')
   },
@@ -103,12 +110,12 @@ export const fieldWorkerService = {
     })
   },
 
-  checkFamilyMobile(mobile: string) {
+  checkIndividualMobile(mobile: string) {
     return apiJson<{
       status: 'available' | 'already_registered'
       mobileMasked: string
       nextStep?: 'request_consent'
-    }>('/field-worker/families/check-mobile', {
+    }>('/field-worker/individuals/check-mobile', {
       method: 'POST',
       body: JSON.stringify({ mobile }),
     })
@@ -129,7 +136,7 @@ export const fieldWorkerService = {
       mobileMasked: string
       expiresInSeconds: number
       message: string
-    }>('/field-worker/families/register/start', {
+    }>('/field-worker/individuals/register/start', {
       method: 'POST',
       body: JSON.stringify(input),
     })
@@ -137,11 +144,11 @@ export const fieldWorkerService = {
 
   verifyAssistedRegistration(challengeId: string, otp: string) {
     return apiJson<{
-      family: FamilySummary
+      individual: IndividualSummary
       assignmentCreated: boolean
       canOpenProfile: boolean
       message: string
-    }>('/field-worker/families/register/verify', {
+    }>('/field-worker/individuals/register/verify', {
       method: 'POST',
       body: JSON.stringify({ challengeId, otp }),
     })
@@ -153,7 +160,7 @@ export const fieldWorkerService = {
       mobileMasked: string
       expiresInSeconds: number
       message: string
-    }>('/field-worker/families/access-request/start', {
+    }>('/field-worker/individuals/access-request/start', {
       method: 'POST',
       body: JSON.stringify({ mobile, consentPurpose: 'GENERAL_ASSISTANCE' }),
     })
@@ -161,18 +168,18 @@ export const fieldWorkerService = {
 
   verifyAssistedAccess(challengeId: string, otp: string) {
     return apiJson<{
-      family: FamilySummary
+      individual: IndividualSummary
       assignmentCreated: boolean
       canOpenProfile: boolean
       message: string
-    }>('/field-worker/families/access-request/verify', {
+    }>('/field-worker/individuals/access-request/verify', {
       method: 'POST',
       body: JSON.stringify({ challengeId, otp }),
     })
   },
 
   async createAssistedPolicy(
-    familyId: string,
+    individualId: string,
     values: PolicyFormValues,
     status: PolicyStatus,
   ): Promise<PolicyResult<PolicyDocument>> {
@@ -190,7 +197,7 @@ export const fieldWorkerService = {
         form.append(key, String(value))
       }
       if (values.document) form.append('document', values.document)
-      const response = await fetch(`${API_BASE}/field-worker/families/${familyId}/policies`, {
+      const response = await fetch(`${API_BASE}/field-worker/individuals/${individualId}/policies`, {
         method: 'POST',
         headers: { Authorization: authorization },
         body: form,
@@ -207,8 +214,8 @@ export const fieldWorkerService = {
   },
 }
 
-export const familyConsentService = {
-  list(familyId: string) {
+export const individualConsentService = {
+  list(individualId: string) {
     return apiJson<{
       items: Array<{
         id: string
@@ -219,18 +226,18 @@ export const familyConsentService = {
         fieldWorker: { id: string; fullName: string; workerId: string | null }
       }>
       assignedWorkers: Array<{ id: string; fullName: string; workerId: string | null }>
-    }>(`/families/${familyId}/access-consent`)
+    }>(`/individuals/${individualId}/access-consent`)
   },
 
-  grant(familyId: string, fieldWorkerId: string, consentPurpose = 'GENERAL_ASSISTANCE') {
-    return apiJson(`/families/${familyId}/access-consent`, {
+  grant(individualId: string, fieldWorkerId: string, consentPurpose = 'GENERAL_ASSISTANCE') {
+    return apiJson(`/individuals/${individualId}/access-consent`, {
       method: 'POST',
       body: JSON.stringify({ fieldWorkerId, consentPurpose }),
     })
   },
 
-  revoke(familyId: string, consentId: string) {
-    return apiJson(`/families/${familyId}/access-consent/${consentId}/revoke`, {
+  revoke(individualId: string, consentId: string) {
+    return apiJson(`/individuals/${individualId}/access-consent/${consentId}/revoke`, {
       method: 'POST',
       body: JSON.stringify({}),
     })

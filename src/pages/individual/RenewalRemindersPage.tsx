@@ -9,7 +9,7 @@ import { useLanguage } from '@/i18n/LanguageProvider'
 
 export function RenewalRemindersPage() {
   return (
-    <RoleGuard role="family">
+    <RoleGuard role="individual">
       <RenewalReminders />
     </RoleGuard>
   )
@@ -94,7 +94,7 @@ function RenewalReminders() {
         ) : null}
 
         <p className="mt-8">
-          <Link to="/family?section=renewals" className="text-lg font-semibold text-forest underline">
+          <Link to="/individual/dashboard?section=renewals" className="text-lg font-semibold text-forest underline">
             {messages.dashboard.overview}
           </Link>
         </p>

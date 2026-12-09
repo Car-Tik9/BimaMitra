@@ -2,16 +2,16 @@ import type { AssistanceStatus, AssistanceType, ConsentPurpose, FollowUpPriority
 import { prisma } from '../../db/prisma.js'
 import { AppError } from '../../lib/errors.js'
 import {
-  assertWorkerCanAccessFamily,
+  assertWorkerCanAccessIndividual,
   getActiveConsent,
   isAssigned,
-  listAssignedFamilyIds,
-  toFamilySummary,
+  listAssignedIndividualIds,
+  toIndividualSummary,
   writeAudit,
 } from './access.service.js'
 
 export async function getDashboard(fieldWorkerId: string) {
-  const assignedFamilyIds = await listAssignedFamilyIds(fieldWorkerId)
+  const assignedFamilyIds = await listAssignedIndividualIds(fieldWorkerId)
   const now = new Date()
 
   const [activeAssistance, pendingFollowUps, recentSessions] = await Promise.all([
@@ -28,9 +28,7 @@ export async function getDashboard(fieldWorkerId: string) {
       where: { fieldWorkerId },
       orderBy: { lastActivityAt: 'desc' },
       take: 8,
-      include: {
-        family: {
-          select: {
+      include: { individual: { select: {
             id: true,
             fullName: true,
             mobile: true,
@@ -53,7 +51,7 @@ export async function getDashboard(fieldWorkerId: string) {
     },
     recentActivity: recentSessions.map((session) => ({
       id: session.id,
-      family: toFamilySummary(session.family),
+      individual: toIndividualSummary(session.individual),
       assistanceType: session.assistanceType,
       status: session.status,
       lastUpdatedAt: session.lastActivityAt.toISOString(),
@@ -62,81 +60,125 @@ export async function getDashboard(fieldWorkerId: string) {
   }
 }
 
-export async function listFamilies(
+export async function listIndividuals(
   fieldWorkerId: string,
-  query: { search?: string; mobile?: string; assistanceStatus?: AssistanceStatus },
+  query: {
+    search?: string
+    mobile?: string
+    village?: string
+    district?: string
+    assistanceStatus?: AssistanceStatus
+  },
 ) {
-  const assignedIds = await listAssignedFamilyIds(fieldWorkerId)
+  const assignedIds = await listAssignedIndividualIds(fieldWorkerId)
   if (!assignedIds.length) return []
 
   const families = await prisma.user.findMany({
     where: {
       id: { in: assignedIds },
-      role: 'FAMILY',
+      role: 'INDIVIDUAL',
       ...(query.mobile ? { mobile: query.mobile } : {}),
       ...(query.search
         ? { fullName: { contains: query.search, mode: 'insensitive' } }
+        : {}),
+      ...(query.village
+        ? { village: { equals: query.village, mode: 'insensitive' } }
+        : {}),
+      ...(query.district
+        ? { district: { equals: query.district, mode: 'insensitive' } }
         : {}),
     },
     orderBy: { fullName: 'asc' },
   })
 
-  const consents = await prisma.familyAccessConsent.findMany({
-    where: {
-      fieldWorkerId,
-      familyId: { in: families.map((f) => f.id) },
-      status: 'ACTIVE',
-      expiresAt: { gt: new Date() },
-    },
-  })
-  const consentByFamily = new Map(consents.map((c) => [c.familyId, c]))
+  const familyIds = families.map((f) => f.id)
 
-  const sessions = query.assistanceStatus
-    ? await prisma.assistanceSession.findMany({
-        where: {
-          fieldWorkerId,
-          familyId: { in: families.map((f) => f.id) },
-          status: query.assistanceStatus,
+  const [consents, claimCounts, followUpCounts, sessions] = await Promise.all([
+    prisma.individualAccessConsent.findMany({
+      where: {
+        fieldWorkerId,
+        individualId: { in: familyIds },
+        status: 'ACTIVE',
+        expiresAt: { gt: new Date() },
+        consentPurpose: { not: 'REGISTRATION' },
+      },
+    }),
+    prisma.claimPreparation.groupBy({
+      by: ['individualId'],
+      where: {
+        individualId: { in: familyIds },
+        preparationStatus: {
+          in: ['DRAFT', 'IN_PROGRESS', 'DOCUMENTS_PENDING', 'READY_FOR_INDIVIDUAL_REVIEW'],
         },
-        orderBy: { lastActivityAt: 'desc' },
-      })
-    : []
+      },
+      _count: { _all: true },
+    }),
+    prisma.followUp.groupBy({
+      by: ['individualId'],
+      where: {
+        individualId: { in: familyIds },
+        fieldWorkerId,
+        status: 'PENDING',
+      },
+      _count: { _all: true },
+    }),
+    query.assistanceStatus
+      ? prisma.assistanceSession.findMany({
+          where: {
+            fieldWorkerId,
+            individualId: { in: familyIds },
+            status: query.assistanceStatus,
+          },
+          orderBy: { lastActivityAt: 'desc' },
+        })
+      : Promise.resolve([]),
+  ])
 
-  const sessionFamilyIds = new Set(sessions.map((s) => s.familyId))
+  const consentByFamily = new Map(consents.map((c) => [c.individualId, c]))
+  const claimsByFamily = new Map(claimCounts.map((row) => [row.individualId, row._count._all]))
+  const followUpsByFamily = new Map(followUpCounts.map((row) => [row.individualId, row._count._all]))
+  const sessionFamilyIds = new Set(sessions.map((s) => s.individualId))
 
   return families
     .filter((family) => (query.assistanceStatus ? sessionFamilyIds.has(family.id) : true))
-    .map((family) => ({
-      ...toFamilySummary(family),
-      hasActiveConsent: consentByFamily.has(family.id),
-      consentExpiresAt: consentByFamily.get(family.id)?.expiresAt.toISOString() ?? null,
-    }))
+    .map((family) => {
+      const hasActiveConsent = consentByFamily.has(family.id)
+      const summary = toIndividualSummary(family)
+      return {
+        ...summary,
+        mobile: hasActiveConsent ? family.mobile : null,
+        hasActiveConsent,
+        consentExpiresAt: consentByFamily.get(family.id)?.expiresAt.toISOString() ?? null,
+        activeClaimPreparationCount: claimsByFamily.get(family.id) ?? 0,
+        pendingFollowUpCount: followUpsByFamily.get(family.id) ?? 0,
+      }
+    })
 }
 
-export async function getFamilyProfile(fieldWorkerId: string, familyId: string) {
-  await assertWorkerCanAccessFamily(fieldWorkerId, familyId)
+export async function getIndividualProfile(fieldWorkerId: string, individualId: string) {
+  await assertWorkerCanAccessIndividual(fieldWorkerId, individualId)
   const family = await prisma.user.findFirst({
-    where: { id: familyId, role: 'FAMILY' },
+    where: { id: individualId, role: 'INDIVIDUAL' },
   })
-  if (!family) throw new AppError('not-found', 'Family was not found.', 404)
+  if (!family) throw new AppError('not-found', 'Individual was not found.', 404)
 
   const [policies, sessions, claimPreparations, followUps] = await Promise.all([
     prisma.policyDocument.findMany({
-      where: { userId: familyId },
+      where: { userId: individualId },
       orderBy: { updatedAt: 'desc' },
     }),
     prisma.assistanceSession.findMany({
-      where: { familyId, fieldWorkerId },
+      where: { individualId, fieldWorkerId },
       orderBy: { lastActivityAt: 'desc' },
       take: 20,
     }),
     prisma.claimPreparation.findMany({
-      where: { familyId },
+      where: { individualId },
       orderBy: { updatedAt: 'desc' },
       take: 20,
     }),
     prisma.followUp.findMany({
-      where: { familyId, fieldWorkerId },
+      where: { individualId, fieldWorkerId },
       orderBy: [{ status: 'asc' }, { dueDate: 'asc' }],
     }),
   ])
@@ -145,7 +187,7 @@ export async function getFamilyProfile(fieldWorkerId: string, familyId: string) 
   today.setHours(0, 0, 0, 0)
 
   return {
-    family: toFamilySummary(family),
+    individual: toIndividualSummary(family),
     policies: policies.map((policy) => ({
       id: policy.id,
       insuranceType: policy.insuranceType,
@@ -158,7 +200,7 @@ export async function getFamilyProfile(fieldWorkerId: string, familyId: string) 
       startDate: policy.startDate?.toISOString().slice(0, 10) ?? null,
       expiryDate: policy.expiryDate?.toISOString().slice(0, 10) ?? null,
       sumInsured: policy.sumInsured ? Number(policy.sumInsured.toString()) : null,
-      pendingFamilyConfirm: policy.pendingFamilyConfirm,
+      pendingIndividualConfirm: policy.pendingIndividualConfirm,
     })),
     renewals: policies
       .filter((p) => p.status === 'CONFIRMED' && p.expiryDate && p.expiryDate >= today)
@@ -201,14 +243,14 @@ export async function getFamilyProfile(fieldWorkerId: string, familyId: string) 
 
 export async function createAssistanceSession(input: {
   fieldWorkerId: string
-  familyId: string
+  individualId: string
   assistanceType: AssistanceType
   notes?: string | null
 }) {
-  await assertWorkerCanAccessFamily(input.fieldWorkerId, input.familyId)
+  await assertWorkerCanAccessIndividual(input.fieldWorkerId, input.individualId)
   const session = await prisma.assistanceSession.create({
     data: {
-      familyId: input.familyId,
+      individualId: input.individualId,
       fieldWorkerId: input.fieldWorkerId,
       assistanceType: input.assistanceType,
       notes: input.notes ?? null,
@@ -216,7 +258,7 @@ export async function createAssistanceSession(input: {
     },
   })
   await writeAudit({
-    familyId: input.familyId,
+    individualId: input.individualId,
     fieldWorkerId: input.fieldWorkerId,
     actionType: 'ASSISTANCE_STARTED',
     entityType: 'AssistanceSession',
@@ -230,9 +272,7 @@ export async function listAssistanceSessions(fieldWorkerId: string) {
   const sessions = await prisma.assistanceSession.findMany({
     where: { fieldWorkerId },
     orderBy: { lastActivityAt: 'desc' },
-    include: {
-      family: {
-        select: {
+    include: { individual: { select: {
           id: true,
           fullName: true,
           mobile: true,
@@ -252,16 +292,14 @@ export async function listAssistanceSessions(fieldWorkerId: string) {
     startedAt: session.startedAt.toISOString(),
     completedAt: session.completedAt?.toISOString() ?? null,
     lastUpdatedAt: session.lastActivityAt.toISOString(),
-    family: toFamilySummary(session.family),
+    individual: toIndividualSummary(session.individual),
   }))
 }
 
 export async function getAssistanceSession(fieldWorkerId: string, sessionId: string) {
   const session = await prisma.assistanceSession.findFirst({
     where: { id: sessionId, fieldWorkerId },
-    include: {
-      family: {
-        select: {
+    include: { individual: { select: {
           id: true,
           fullName: true,
           mobile: true,
@@ -282,7 +320,7 @@ export async function getAssistanceSession(fieldWorkerId: string, sessionId: str
     startedAt: session.startedAt.toISOString(),
     completedAt: session.completedAt?.toISOString() ?? null,
     lastUpdatedAt: session.lastActivityAt.toISOString(),
-    family: toFamilySummary(session.family),
+    individual: toIndividualSummary(session.individual),
   }
 }
 
@@ -308,7 +346,7 @@ export async function updateAssistanceSession(input: {
     },
   })
   await writeAudit({
-    familyId: session.familyId,
+    individualId: session.individualId,
     fieldWorkerId: input.fieldWorkerId,
     actionType: 'ASSISTANCE_UPDATED',
     entityType: 'AssistanceSession',
@@ -320,19 +358,19 @@ export async function updateAssistanceSession(input: {
 
 export async function createFollowUp(input: {
   fieldWorkerId: string
-  familyId: string
+  individualId: string
   assistanceSessionId?: string | null
   description: string
   dueDate: string
   priority: FollowUpPriority
 }) {
-  await assertWorkerCanAccessFamily(input.fieldWorkerId, input.familyId)
+  await assertWorkerCanAccessIndividual(input.fieldWorkerId, input.individualId)
   if (input.assistanceSessionId) {
     const session = await prisma.assistanceSession.findFirst({
       where: {
         id: input.assistanceSessionId,
         fieldWorkerId: input.fieldWorkerId,
-        familyId: input.familyId,
+        individualId: input.individualId,
       },
     })
     if (!session) throw new AppError('not-found', 'Assistance session was not found.', 404)
@@ -340,7 +378,7 @@ export async function createFollowUp(input: {
 
   const followUp = await prisma.followUp.create({
     data: {
-      familyId: input.familyId,
+      individualId: input.individualId,
       fieldWorkerId: input.fieldWorkerId,
       assistanceSessionId: input.assistanceSessionId ?? null,
       description: input.description,
@@ -349,7 +387,7 @@ export async function createFollowUp(input: {
     },
   })
   await writeAudit({
-    familyId: input.familyId,
+    individualId: input.individualId,
     fieldWorkerId: input.fieldWorkerId,
     actionType: 'FOLLOW_UP_CREATED',
     entityType: 'FollowUp',
@@ -365,9 +403,7 @@ export async function listFollowUps(fieldWorkerId: string, status?: FollowUpStat
       ...(status ? { status } : {}),
     },
     orderBy: [{ status: 'asc' }, { dueDate: 'asc' }],
-    include: {
-      family: {
-        select: {
+    include: { individual: { select: {
           id: true,
           fullName: true,
           mobile: true,
@@ -386,7 +422,7 @@ export async function listFollowUps(fieldWorkerId: string, status?: FollowUpStat
     priority: item.priority,
     status: item.status,
     completedAt: item.completedAt?.toISOString() ?? null,
-    family: toFamilySummary(item.family),
+    individual: toIndividualSummary(item.individual),
     assistanceSessionId: item.assistanceSessionId,
   }))
 }
@@ -415,7 +451,7 @@ export async function updateFollowUp(input: {
     },
   })
   await writeAudit({
-    familyId: updated.familyId,
+    individualId: updated.individualId,
     fieldWorkerId: input.fieldWorkerId,
     actionType: 'FOLLOW_UP_UPDATED',
     entityType: 'FollowUp',
@@ -425,9 +461,9 @@ export async function updateFollowUp(input: {
   return updated
 }
 
-export async function listFamilyConsents(familyId: string) {
-  const consents = await prisma.familyAccessConsent.findMany({
-    where: { familyId },
+export async function listIndividualConsents(individualId: string) {
+  const consents = await prisma.individualAccessConsent.findMany({
+    where: { individualId },
     orderBy: { grantedAt: 'desc' },
     include: {
       fieldWorker: { select: { id: true, fullName: true, workerId: true } },
@@ -448,9 +484,9 @@ export async function listFamilyConsents(familyId: string) {
   }))
 }
 
-export async function listAssignedWorkersForFamily(familyId: string) {
-  const rows = await prisma.familyWorkerAssignment.findMany({
-    where: { familyId, status: 'ACTIVE' },
+export async function listAssignedWorkersForIndividual(individualId: string) {
+  const rows = await prisma.individualFieldWorkerAssignment.findMany({
+    where: { individualId, status: 'ACTIVE' },
     include: {
       fieldWorker: { select: { id: true, fullName: true, workerId: true } },
     },
@@ -463,14 +499,14 @@ export async function listAssignedWorkersForFamily(familyId: string) {
   }))
 }
 
-export async function ensureAssignedOrThrow(fieldWorkerId: string, familyId: string) {
-  if (!(await isAssigned(fieldWorkerId, familyId))) {
+export async function ensureAssignedOrThrow(fieldWorkerId: string, individualId: string) {
+  if (!(await isAssigned(fieldWorkerId, individualId))) {
     throw new AppError('forbidden', 'Family is not assigned to you.', 403)
   }
 }
 
-export async function requireConsentSnapshot(fieldWorkerId: string, familyId: string) {
-  const consent = await getActiveConsent(fieldWorkerId, familyId)
+export async function requireConsentSnapshot(fieldWorkerId: string, individualId: string) {
+  const consent = await getActiveConsent(fieldWorkerId, individualId)
   if (!consent) throw new AppError('forbidden', 'Active family consent is required.', 403)
   return consent
 }

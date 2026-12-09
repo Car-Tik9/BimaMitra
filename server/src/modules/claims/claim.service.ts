@@ -11,7 +11,12 @@ import { prisma } from '../../db/prisma.js'
 import { AppError } from '../../lib/errors.js'
 import { getObjectStorage } from '../../storage/object-storage.js'
 import { ALLOWED_POLICY_MIME_TYPES, type AllowedPolicyMimeType } from '../policies/policy.constants.js'
-import { assertWorkerCanAccessFamily, writeAudit } from '../field-worker/access.service.js'
+import {
+  assertWorkerCanAccessIndividual,
+  getActiveConsent,
+  listAssignedIndividualIds,
+  writeAudit,
+} from '../field-worker/access.service.js'
 import { getSchemeByInsuranceType } from '../schemes/scheme.catalog.js'
 import { REQUIREMENTS_FALLBACK, buildChecklistDocumentTypes } from './claim.checklist.js'
 import { evaluateClaimHealth } from './claim.health.js'
@@ -29,7 +34,7 @@ function toClaimResponse(claim: Awaited<ReturnType<typeof loadClaim>>) {
 
   return {
     id: claim.id,
-    familyId: claim.familyId,
+    individualId: claim.individualId,
     policyId: claim.policyId,
     fieldWorkerId: claim.fieldWorkerId,
     assistanceSessionId: claim.assistanceSessionId,
@@ -39,7 +44,7 @@ function toClaimResponse(claim: Awaited<ReturnType<typeof loadClaim>>) {
     affectedPersonOrProperty: claim.affectedPersonOrProperty,
     incidentDescription: claim.incidentDescription,
     preparationStatus: claim.preparationStatus,
-    familyConfirmedAt: claim.familyConfirmedAt?.toISOString() ?? null,
+    individualConfirmedAt: claim.individualConfirmedAt?.toISOString() ?? null,
     clientRequestId: claim.clientRequestId,
     createdAt: claim.createdAt.toISOString(),
     updatedAt: claim.updatedAt.toISOString(),
@@ -100,14 +105,14 @@ async function assertClaimAccess(input: {
 }) {
   const claim = await loadClaim(input.claimId)
   if (!claim) throw new AppError('not-found', 'Claim preparation was not found.', 404)
-  if (input.role === 'FAMILY') {
-    if (claim.familyId !== input.userId) {
+  if (input.role === 'INDIVIDUAL') {
+    if (claim.individualId !== input.userId) {
       throw new AppError('forbidden', 'You cannot access this claim preparation.', 403)
     }
     return claim
   }
   if (input.role === 'FIELD_WORKER') {
-    await assertWorkerCanAccessFamily(input.userId, claim.familyId)
+    await assertWorkerCanAccessIndividual(input.userId, claim.individualId)
     return claim
   }
   throw new AppError('forbidden', 'You cannot access this claim preparation.', 403)
@@ -125,7 +130,7 @@ function relevantPolicies(incidentType: IncidentType, insuranceType: string) {
 export async function createClaimPreparation(input: {
   actorUserId: string
   actorRole: Role
-  familyId: string
+  individualId: string
   fieldWorkerId?: string | null
   assistanceSessionId?: string | null
   incidentType: IncidentType
@@ -136,11 +141,11 @@ export async function createClaimPreparation(input: {
   policyId?: string | null
   clientRequestId?: string | null
 }) {
-  if (input.actorRole === 'FAMILY' && input.actorUserId !== input.familyId) {
+  if (input.actorRole === 'INDIVIDUAL' && input.actorUserId !== input.individualId) {
     throw new AppError('forbidden', 'Families can only create claim preparations for themselves.', 403)
   }
   if (input.actorRole === 'FIELD_WORKER') {
-    await assertWorkerCanAccessFamily(input.actorUserId, input.familyId)
+    await assertWorkerCanAccessIndividual(input.actorUserId, input.individualId)
   }
 
   if (input.clientRequestId) {
@@ -158,9 +163,9 @@ export async function createClaimPreparation(input: {
   let policy = null
   if (input.policyId) {
     policy = await prisma.policyDocument.findFirst({
-      where: { id: input.policyId, userId: input.familyId },
+      where: { id: input.policyId, userId: input.individualId },
     })
-    if (!policy) throw new AppError('not-found', 'Policy was not found for this family.', 404)
+    if (!policy) throw new AppError('not-found', 'Policy was not found for this individual.', 404)
   }
 
   const schemeDocs = policy
@@ -174,7 +179,7 @@ export async function createClaimPreparation(input: {
 
   const claim = await prisma.claimPreparation.create({
     data: {
-      familyId: input.familyId,
+      individualId: input.individualId,
       policyId: policy?.id ?? null,
       fieldWorkerId: input.actorRole === 'FIELD_WORKER' ? input.actorUserId : input.fieldWorkerId ?? null,
       assistanceSessionId: input.assistanceSessionId ?? null,
@@ -202,7 +207,7 @@ export async function createClaimPreparation(input: {
 
   if (input.actorRole === 'FIELD_WORKER') {
     await writeAudit({
-      familyId: input.familyId,
+      individualId: input.individualId,
       fieldWorkerId: input.actorUserId,
       actionType: 'CLAIM_PREP_CREATED',
       entityType: 'ClaimPreparation',
@@ -214,11 +219,35 @@ export async function createClaimPreparation(input: {
 }
 
 export async function listClaimPreparations(input: { userId: string; role: Role }) {
+  if (input.role === 'INDIVIDUAL') {
+    const claims = await prisma.claimPreparation.findMany({
+      where: { individualId: input.userId },
+      orderBy: { updatedAt: 'desc' },
+      include: {
+        policy: true,
+        checklistItems: true,
+        documents: true,
+      },
+    })
+    return claims.map((claim) => toClaimResponse(claim))
+  }
+
+  if (input.role !== 'FIELD_WORKER') {
+    throw new AppError('forbidden', 'You cannot list claim preparations.', 403)
+  }
+
+  const assignedFamilyIds = await listAssignedIndividualIds(input.userId)
+  if (!assignedFamilyIds.length) return []
+
+  const permittedFamilyIds: string[] = []
+  for (const individualId of assignedFamilyIds) {
+    const consent = await getActiveConsent(input.userId, individualId)
+    if (consent) permittedFamilyIds.push(individualId)
+  }
+  if (!permittedFamilyIds.length) return []
+
   const claims = await prisma.claimPreparation.findMany({
-    where:
-      input.role === 'FAMILY'
-        ? { familyId: input.userId }
-        : { fieldWorkerId: input.userId },
+    where: { individualId: { in: permittedFamilyIds } },
     orderBy: { updatedAt: 'desc' },
     include: {
       policy: true,
@@ -252,7 +281,7 @@ export async function getClaimHealthCheck(input: {
 }) {
   const claim = await assertClaimAccess(input)
   const family = await prisma.user.findUnique({
-    where: { id: claim.familyId },
+    where: { id: claim.individualId },
     select: { fullName: true },
   })
   const policy = claim.policy
@@ -290,7 +319,7 @@ export async function updateClaimPreparation(input: {
   affectedPersonOrProperty?: string | null
   incidentDescription?: string | null
   preparationStatus?: ClaimPreparationStatus
-  familyConfirmed?: boolean
+  individualConfirmed?: boolean
 }) {
   const existing = await assertClaimAccess(input)
 
@@ -298,9 +327,9 @@ export async function updateClaimPreparation(input: {
   if (input.policyId !== undefined) {
     if (input.policyId) {
       const policy = await prisma.policyDocument.findFirst({
-        where: { id: input.policyId, userId: existing.familyId },
+        where: { id: input.policyId, userId: existing.individualId },
       })
-      if (!policy) throw new AppError('not-found', 'Policy was not found for this family.', 404)
+      if (!policy) throw new AppError('not-found', 'Policy was not found for this individual.', 404)
       policyId = policy.id
     } else {
       policyId = null
@@ -328,10 +357,10 @@ export async function updateClaimPreparation(input: {
           ? existing.incidentDescription
           : input.incidentDescription,
       preparationStatus: input.preparationStatus ?? existing.preparationStatus,
-      familyConfirmedAt:
-        input.familyConfirmed && input.role === 'FAMILY'
+      individualConfirmedAt:
+        input.individualConfirmed && input.role === 'INDIVIDUAL'
           ? new Date()
-          : existing.familyConfirmedAt,
+          : existing.individualConfirmedAt,
     },
     include: {
       policy: true,
@@ -342,7 +371,7 @@ export async function updateClaimPreparation(input: {
 
   if (input.role === 'FIELD_WORKER') {
     await writeAudit({
-      familyId: claim.familyId,
+      individualId: claim.individualId,
       fieldWorkerId: input.userId,
       actionType: 'CLAIM_PREP_UPDATED',
       entityType: 'ClaimPreparation',
@@ -412,7 +441,7 @@ export async function uploadClaimDocument(input: {
       : input.file.mimetype === 'image/png'
         ? 'png'
         : 'jpg'
-  const storageKey = `claims/${claim.familyId}/${claim.id}/${docId}.${ext}`
+  const storageKey = `claims/${claim.individualId}/${claim.id}/${docId}.${ext}`
   await getObjectStorage().put({
     key: storageKey,
     body: input.file.buffer,
@@ -441,7 +470,7 @@ export async function uploadClaimDocument(input: {
     }
     if (input.role === 'FIELD_WORKER') {
       await writeAudit({
-        familyId: claim.familyId,
+        individualId: claim.individualId,
         fieldWorkerId: input.userId,
         actionType: 'CLAIM_DOCUMENT_UPLOADED',
         entityType: 'ClaimSupportingDocument',
@@ -456,24 +485,24 @@ export async function uploadClaimDocument(input: {
 }
 
 export async function suggestPoliciesForIncident(input: {
-  familyId: string
+  individualId: string
   userId: string
   role: Role
   incidentType: IncidentType
 }) {
-  if (input.role === 'FAMILY' && input.userId !== input.familyId) {
+  if (input.role === 'INDIVIDUAL' && input.userId !== input.individualId) {
     throw new AppError('forbidden', 'You cannot view these policies.', 403)
   }
   if (input.role === 'FIELD_WORKER') {
-    await assertWorkerCanAccessFamily(input.userId, input.familyId)
+    await assertWorkerCanAccessIndividual(input.userId, input.individualId)
   }
   const policies = await prisma.policyDocument.findMany({
-    where: { userId: input.familyId, status: 'CONFIRMED' },
+    where: { userId: input.individualId, status: 'CONFIRMED' },
     orderBy: { updatedAt: 'desc' },
   })
-  // Draft policies (e.g. added by a field worker) cannot be chosen until the family confirms them.
+  // Draft policies (e.g. added by a field worker) cannot be chosen until the individual confirms them.
   const pendingConfirmation = await prisma.policyDocument.count({
-    where: { userId: input.familyId, status: 'DRAFT' },
+    where: { userId: input.individualId, status: 'DRAFT' },
   })
   return {
     pendingConfirmation,
@@ -484,7 +513,7 @@ export async function suggestPoliciesForIncident(input: {
       policyNumberMasked: policy.policyNumber ? `****${policy.policyNumber.slice(-4)}` : null,
       possiblyRelevant: relevantPolicies(input.incidentType, policy.insuranceType),
       note: relevantPolicies(input.incidentType, policy.insuranceType)
-        ? 'May be relevant based on insurance category. Confirm with the family and insurer.'
+        ? 'May be relevant based on insurance category. Confirm with the individual and insurer.'
         : 'Not an automatic match. Further verification may be needed.',
     })),
     disclaimer:

@@ -3,7 +3,7 @@ import type {
   AuthErrorCode,
   AuthResult,
   AuthSession,
-  FamilyRegistration,
+  IndividualRegistration,
   OtpChallenge,
   OtpPurpose,
   RegistrationPending,
@@ -11,16 +11,14 @@ import type {
 } from '@/auth/types'
 import {
   isIndianMobile,
-  isWorkerId,
-  normalizeWorkerId,
-  validateFamilyRegistration,
+  validateIndividualRegistration,
 } from '@/auth/validation'
 
 /**
  * Frontend auth client for the Express API.
  * OTP verification always happens on the server. This module never checks OTP codes locally.
  */
-export const DEMO_FAMILY = {
+export const DEMO_INDIVIDUAL = {
   name: 'Anita Devi',
   mobile: '9988776655',
 } as const
@@ -34,7 +32,7 @@ const SESSION_KEY = 'bimamitra.session'
 const CHALLENGE_KEY = 'bimamitra.otp'
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined)?.replace(/\/$/, '') || '/api/v1'
 
-type ApiRole = 'FAMILY' | 'FIELD_WORKER'
+type ApiRole = 'INDIVIDUAL' | 'FIELD_WORKER' | 'ADMIN'
 type ApiLanguage = 'EN' | 'TE' | 'HI'
 
 type ApiErrorBody = { code?: string; message?: string }
@@ -70,17 +68,22 @@ type ApiOtpRequest = {
 }
 
 export interface AuthenticationService {
+  requestOtp(mobile: string): Promise<AuthResult<OtpChallenge>>
+  beginIndividualRegistration(input: IndividualRegistration): Promise<AuthResult<OtpChallenge>>
+  /** @deprecated Use requestOtp. */
   requestFamilyOtp(mobile: string): Promise<AuthResult<OtpChallenge>>
-  beginFamilyRegistration(input: FamilyRegistration): Promise<AuthResult<OtpChallenge>>
+  /** @deprecated Use requestOtp. */
   requestWorkerOtp(mobile: string, workerId?: string): Promise<AuthResult<OtpChallenge>>
+  /** @deprecated Use requestOtp. */
+  requestAdminOtp(mobile: string): Promise<AuthResult<OtpChallenge>>
   resendOtp(purpose: OtpPurpose): Promise<AuthResult<OtpChallenge>>
   verifyOtp(
     purpose: OtpPurpose,
     otp: string,
   ): Promise<AuthResult<AuthSession | RegistrationPending>>
-  completeFamilyRegistration(
+  completeIndividualRegistration(
     registrationToken: string,
-    input: Omit<FamilyRegistration, 'mobile'>,
+    input: Omit<IndividualRegistration, 'mobile'>,
   ): Promise<AuthResult<AuthSession>>
   logout(): Promise<void>
   readChallenge(purpose: OtpPurpose): OtpChallenge | null
@@ -117,14 +120,16 @@ function isSession(value: AuthSession | null): value is AuthSession {
   return Boolean(
     value &&
       value.accessToken &&
-      (value.role === 'family' || value.role === 'field-worker') &&
+      (value.role === 'individual' || value.role === 'field-worker' || value.role === 'admin') &&
       value.mobile &&
       value.name,
   )
 }
 
 function toRole(role: ApiRole): Role {
-  return role === 'FIELD_WORKER' ? 'field-worker' : 'family'
+  if (role === 'FIELD_WORKER') return 'field-worker'
+  if (role === 'ADMIN') return 'admin'
+  return 'individual'
 }
 
 function toLocale(language?: ApiLanguage | null): Locale | 'hi' | undefined {
@@ -145,7 +150,8 @@ function mapErrorCode(code?: string): AuthErrorCode {
     case 'invalid-mobile':
     case 'invalid-otp':
     case 'expired-otp':
-    case 'unknown-family':
+    case 'unknown-individual':
+    case 'account-inactive':
     case 'already-registered':
     case 'worker-not-authorised':
     case 'invalid-worker-id':
@@ -200,18 +206,18 @@ function persistSession(session: AuthSession) {
 }
 
 export const authenticationService: AuthenticationService = {
-  async requestFamilyOtp(mobile) {
+  async requestOtp(mobile) {
     if (!isIndianMobile(mobile)) return { ok: false, error: 'invalid-mobile' }
     const result = await api<ApiOtpRequest>('/auth/otp/request', {
       method: 'POST',
-      body: JSON.stringify({ mobile, role: 'FAMILY' }),
+      body: JSON.stringify({ mobile }),
     })
     if (!result.ok) return result
     return {
       ok: true,
       value: saveChallenge({
         challengeId: result.value.challengeId,
-        purpose: 'family-login',
+        purpose: 'login',
         mobile: result.value.mobile,
         expiresInSeconds: result.value.expiresInSeconds,
         message: result.value.message,
@@ -219,10 +225,10 @@ export const authenticationService: AuthenticationService = {
     }
   },
 
-  async beginFamilyRegistration(input) {
-    const invalid = validateFamilyRegistration(input)
+  async beginIndividualRegistration(input) {
+    const invalid = validateIndividualRegistration(input)
     if (invalid) return { ok: false, error: invalid }
-    const draft: FamilyRegistration = {
+    const draft: IndividualRegistration = {
       name: input.name.trim(),
       mobile: input.mobile,
       state: input.state,
@@ -234,7 +240,6 @@ export const authenticationService: AuthenticationService = {
       method: 'POST',
       body: JSON.stringify({
         mobile: draft.mobile,
-        role: 'FAMILY',
         registration: {
           fullName: draft.name,
           state: draft.state,
@@ -249,7 +254,7 @@ export const authenticationService: AuthenticationService = {
       ok: true,
       value: saveChallenge({
         challengeId: result.value.challengeId,
-        purpose: 'family-register',
+        purpose: 'individual-register',
         mobile: result.value.mobile,
         expiresInSeconds: result.value.expiresInSeconds,
         message: result.value.message,
@@ -258,45 +263,31 @@ export const authenticationService: AuthenticationService = {
     }
   },
 
-  async requestWorkerOtp(mobile, workerId) {
-    if (!isIndianMobile(mobile)) return { ok: false, error: 'invalid-mobile' }
-    const id = workerId ? normalizeWorkerId(workerId) : ''
-    if (workerId && !isWorkerId(id)) return { ok: false, error: 'invalid-worker-id' }
-    const result = await api<ApiOtpRequest>('/auth/otp/request', {
-      method: 'POST',
-      body: JSON.stringify({
-        mobile,
-        role: 'FIELD_WORKER',
-        ...(id ? { workerId: id } : {}),
-      }),
-    })
-    if (!result.ok) return result
-    return {
-      ok: true,
-      value: saveChallenge({
-        challengeId: result.value.challengeId,
-        purpose: 'worker-login',
-        mobile: result.value.mobile,
-        expiresInSeconds: result.value.expiresInSeconds,
-        message: result.value.message,
-        workerId: id || undefined,
-      }),
-    }
+  /** @deprecated Compatibility wrapper; login is unified. */
+  requestFamilyOtp(mobile) {
+    return this.requestOtp(mobile)
+  },
+
+  /** @deprecated Compatibility wrapper; login is unified (worker ID is ignored). */
+  requestWorkerOtp(mobile, workerId) {
+    void workerId
+    return this.requestOtp(mobile)
+  },
+
+  /** @deprecated Compatibility wrapper; login is unified. */
+  requestAdminOtp(mobile) {
+    return this.requestOtp(mobile)
   },
 
   async resendOtp(purpose) {
     const current = readAnyChallenge()
     if (!current || current.purpose !== purpose) return { ok: false, error: 'missing-challenge' }
-    if (purpose === 'family-login') return this.requestFamilyOtp(current.mobile)
-    if (purpose === 'worker-login') {
-      return this.requestWorkerOtp(current.mobile, current.workerId)
-    }
-    if (purpose === 'family-register' && current.draft) {
-      return this.beginFamilyRegistration(current.draft)
+    if (purpose === 'login') return this.requestOtp(current.mobile)
+    if (purpose === 'individual-register' && current.draft) {
+      return this.beginIndividualRegistration(current.draft)
     }
     return { ok: false, error: 'missing-challenge' }
   },
-
   async verifyOtp(purpose, otp) {
     const current = readAnyChallenge()
     if (!current || current.purpose !== purpose) return { ok: false, error: 'missing-challenge' }
@@ -326,8 +317,8 @@ export const authenticationService: AuthenticationService = {
     return { ok: true, value: session }
   },
 
-  async completeFamilyRegistration(registrationToken, input) {
-    const result = await api<ApiAuthSuccess>('/auth/family/register', {
+  async completeIndividualRegistration(registrationToken, input) {
+    const result = await api<ApiAuthSuccess>('/auth/individual/register', {
       method: 'POST',
       body: JSON.stringify({
         registrationToken,
@@ -401,14 +392,16 @@ export function loginPath(_role?: AuthSession['role']) {
 }
 
 export function homePath(role: AuthSession['role']) {
-  return role === 'family' ? '/family' : '/field-worker/dashboard'
+  if (role === 'individual') return '/individual/dashboard'
+  if (role === 'admin') return '/admin/dashboard'
+  return '/field-worker/dashboard'
 }
 
 export function formatMobile(mobile: string) {
   return `+91 ${mobile.slice(0, 5)} ${mobile.slice(5)}`
 }
 
-export function preferredLanguageOf(draft: FamilyRegistration | undefined): Locale | 'hi' | null {
+export function preferredLanguageOf(draft: IndividualRegistration | undefined): Locale | 'hi' | null {
   return draft?.preferredLanguage ?? null
 }
 

@@ -322,10 +322,10 @@ function PreviewChip({
 
 export function NgoRecommendationsPanel({
   claimType,
-  familyId,
+  individualId,
 }: {
   claimType: string
-  familyId?: string
+  individualId?: string
 }) {
   const { messages } = useLanguage()
   const copy = messages.ngos
@@ -338,7 +338,7 @@ export function NgoRecommendationsPanel({
     let active = true
     setLoading(true)
     setError(null)
-    void ngoService.recommendations(claimType, familyId).then((result) => {
+    void ngoService.recommendations(claimType, individualId).then((result) => {
       if (!active) return
       setLoading(false)
       if (!result.ok) {
@@ -351,7 +351,7 @@ export function NgoRecommendationsPanel({
     return () => {
       active = false
     }
-  }, [claimType, familyId, copy.loadError])
+  }, [claimType, individualId, copy.loadError])
 
   const ngos = data?.ngos ?? data?.recommendations ?? []
   const schemes = data?.governmentSchemes ?? []

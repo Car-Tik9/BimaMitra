@@ -13,7 +13,7 @@ import type { PolicyDocument } from '@/policies/types'
 
 export function PolicyDetailPage() {
   return (
-    <RoleGuard role="family">
+    <RoleGuard role="individual">
       <PolicyDetail />
     </RoleGuard>
   )
@@ -76,7 +76,7 @@ function PolicyDetail() {
       setError(dash.loadError)
       return
     }
-    navigate('/family', { replace: true, state: { policiesRefresh: Date.now() } })
+    navigate('/individual/dashboard', { replace: true, state: { policiesRefresh: Date.now() } })
   }
 
   function categoryLabel(key: string) {
@@ -165,7 +165,7 @@ function PolicyDetail() {
 
               <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                 <Link
-                  to={`/family/policies/${policy.id}/edit`}
+                  to={`/individual/policies/${policy.id}/edit`}
                   className="inline-flex min-h-12 items-center justify-center gap-2 rounded-control bg-forest px-4 text-base font-bold text-white"
                 >
                   <Pencil className="h-4 w-4" aria-hidden />
@@ -197,7 +197,7 @@ function PolicyDetail() {
 
           <p className="mt-8">
             <Link
-              to="/family"
+              to="/individual/dashboard"
               className="text-lg font-semibold text-forest underline decoration-2 underline-offset-4"
             >
               {copy.backDashboard}

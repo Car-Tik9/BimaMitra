@@ -21,7 +21,7 @@ const PREPARATION: Labels = {
   DRAFT: { en: 'Draft', te: 'డ్రాఫ్ట్' },
   IN_PROGRESS: { en: 'In progress', te: 'పురోగతిలో ఉంది' },
   DOCUMENTS_PENDING: { en: 'Documents pending', te: 'పత్రాలు పెండింగ్‌లో ఉన్నాయి' },
-  READY_FOR_FAMILY_REVIEW: { en: 'Ready for family review', te: 'కుటుంబ సమీక్షకు సిద్ధం' },
+  READY_FOR_INDIVIDUAL_REVIEW: { en: 'Ready for individual review', te: 'వ్యక్తి సమీక్షకు సిద్ధం' },
   READY_FOR_EXTERNAL_SUBMISSION: { en: 'Ready to submit to the insurer', te: 'బీమా కంపెనీకి సమర్పించడానికి సిద్ధం' },
   CLOSED: { en: 'Closed', te: 'ముగిసింది' },
 }
