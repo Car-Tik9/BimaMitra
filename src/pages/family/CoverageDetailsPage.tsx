@@ -1,5 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { loadDocumentCoverage } from '@/ai/policyCoverage'
+import type { DocumentCoverage } from '@/ai/policySections'
 import { RoleGuard } from '@/components/auth/RoleGuard'
 import { CoverageStatusBadge } from '@/components/coverage/CoverageStatusBadge'
 import { SomethingHappenedCta } from '@/components/coverage/SomethingHappenedCta'
@@ -39,6 +41,10 @@ function DetailRow({ label, value }: { label: string; value: string }) {
   )
 }
 
+function SourceNote({ text }: { text: string | null }) {
+  return text ? <p className="-mt-2 mb-3 text-sm font-semibold text-muted">{text}</p> : null
+}
+
 function BulletList({ items }: { items: string[] }) {
   if (!items.length) return <p className="text-base text-muted">—</p>
   return (
@@ -76,6 +82,8 @@ function CoverageDetails() {
   const [scheme, setScheme] = useState<Scheme | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
+  /** undefined = still reading the document, null = nothing usable, otherwise what the document says. */
+  const [fromDoc, setFromDoc] = useState<DocumentCoverage | null | undefined>(undefined)
 
   useEffect(() => {
     let active = true
@@ -105,6 +113,30 @@ function CoverageDetails() {
       active = false
     }
   }, [policyId, copy.loadError, copy.notConfirmed])
+
+  useEffect(() => {
+    if (!policy) return
+    let active = true
+    setFromDoc(undefined)
+    void loadDocumentCoverage(policy).then((result) => {
+      if (active) setFromDoc(result)
+    })
+    return () => {
+      active = false
+    }
+  }, [policy])
+
+  const reading = Boolean(policy?.hasDocument) && fromDoc === undefined
+  const docSummary = fromDoc?.summary ?? null
+  const docCovered = fromDoc && fromDoc.covered.length ? fromDoc.covered : null
+  const docNotCovered = fromDoc && fromDoc.notCovered.length ? fromDoc.notCovered : null
+  const te = locale === 'te'
+  const fromDocNote = te ? 'మీ పాలసీ పత్రం నుండి' : 'From your policy document'
+  const generalNote = te
+    ? 'సాధారణ సమాచారం. మీ పత్రంలో ఈ భాగం కనబడలేదు.'
+    : 'General guidance. We could not find this part in your document.'
+  const readingNote = te ? 'మీ పాలసీ పత్రం చదువుతున్నాము…' : 'Reading your policy document…'
+  const noteFor = (found: boolean) => (reading ? readingNote : policy?.hasDocument ? (found ? fromDocNote : generalNote) : null)
 
   const visual = getInsuranceTypeVisual(policy?.insuranceType)
   const Icon = visual.icon
@@ -185,15 +217,22 @@ function CoverageDetails() {
             {scheme ? (
               <>
                 <Section title={copy.summaryTitle}>
+                  <SourceNote text={noteFor(Boolean(docSummary))} />
                   <p className="text-base leading-relaxed text-ink">
-                    {pickLocalized(scheme.summary, locale)}
+                    {docSummary ?? pickLocalized(scheme.summary, locale)}
                   </p>
                 </Section>
                 <Section title={copy.coveredTitle}>
-                  <BulletList items={scheme.covered.map((item) => pickLocalized(item, locale))} />
+                  <SourceNote text={noteFor(Boolean(docCovered))} />
+                  <BulletList
+                    items={docCovered ?? scheme.covered.map((item) => pickLocalized(item, locale))}
+                  />
                 </Section>
                 <Section title={copy.notCoveredTitle}>
-                  <BulletList items={scheme.notCovered.map((item) => pickLocalized(item, locale))} />
+                  <SourceNote text={noteFor(Boolean(docNotCovered))} />
+                  <BulletList
+                    items={docNotCovered ?? scheme.notCovered.map((item) => pickLocalized(item, locale))}
+                  />
                 </Section>
                 <Section title={copy.claimStepsTitle}>
                   <NumberedList items={scheme.claimSteps.map((item) => pickLocalized(item, locale))} />
