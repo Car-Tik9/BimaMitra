@@ -62,7 +62,7 @@ function parseDirectoryDate(value: string | null, label: string) {
 }
 
 async function seedDemoAccounts() {
-  const family = await prisma.user.upsert({
+  const individual = await prisma.user.upsert({
     where: { mobile: '9988776655' },
     update: {
       fullName: 'Anita Devi',
