@@ -1,21 +1,23 @@
 import { z } from 'zod'
 
-export const familiesQuerySchema = z.object({
+export const individualsQuerySchema = z.object({
   search: z.string().trim().optional(),
   mobile: z
     .string()
     .trim()
     .regex(/^[6-9]\d{9}$/)
     .optional(),
+  village: z.string().trim().min(1).max(80).optional(),
+  district: z.string().trim().min(1).max(80).optional(),
   assistanceStatus: z
     .enum(['ACTIVE', 'PENDING_FOLLOW_UP', 'COMPLETED', 'CANCELLED'])
     .optional(),
 })
 
 export const assistanceCreateSchema = z.object({
-  familyId: z.string().uuid(),
+  individualId: z.string().uuid(),
   assistanceType: z.enum([
-    'FIND_FAMILY',
+    'FIND_INDIVIDUAL',
     'POLICY_MANAGEMENT',
     'CLAIM_PREPARATION',
     'FOLLOW_UP',
@@ -30,7 +32,7 @@ export const assistanceUpdateSchema = z.object({
 })
 
 export const followUpCreateSchema = z.object({
-  familyId: z.string().uuid(),
+  individualId: z.string().uuid(),
   assistanceSessionId: z.string().uuid().optional().nullable(),
   description: z.string().trim().min(3).max(500),
   dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -51,7 +53,7 @@ export const consentGrantSchema = z.object({
     .default('GENERAL_ASSISTANCE'),
 })
 
-export const checkFamilyMobileSchema = z.object({
+export const checkIndividualMobileSchema = z.object({
   mobile: z
     .string()
     .trim()

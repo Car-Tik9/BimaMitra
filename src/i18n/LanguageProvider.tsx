@@ -25,7 +25,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(readLocale)
 
   function setLocale(next: Locale | 'hi') {
-    // App chrome supports English/Telugu; Hindi is a family preferred-language option.
+    // App chrome supports English/Telugu; Hindi is an individual preferred-language option.
     setLocaleState(next === 'hi' ? 'en' : next)
   }
 

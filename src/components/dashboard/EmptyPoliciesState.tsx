@@ -29,7 +29,7 @@ export function EmptyPoliciesState({ title, body, actionLabel, onAdd, notice }: 
       </button>
       <div className="mt-3">
         <Link
-          to="/family/assistant?start=schemes"
+          to="/individual/assistant?start=schemes"
           className="inline-flex min-h-12 items-center justify-center gap-2 rounded-control border border-forest/40 bg-white px-5 text-base font-bold text-forest"
         >
           <MessageCircle className="h-5 w-5" aria-hidden />

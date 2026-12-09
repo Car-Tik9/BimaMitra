@@ -13,7 +13,7 @@ export type AccessClaims = {
 export type RegistrationClaims = {
   sub: string
   mobile: string
-  role: 'FAMILY'
+  role: 'INDIVIDUAL'
   typ: 'registration'
   jti: string
 }
@@ -44,7 +44,7 @@ export function signRegistrationToken(mobile: string) {
   const token = jwt.sign(
     {
       mobile,
-      role: 'FAMILY',
+      role: 'INDIVIDUAL',
       typ: 'registration',
       jti,
     },

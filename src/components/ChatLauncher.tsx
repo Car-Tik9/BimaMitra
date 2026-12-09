@@ -30,24 +30,24 @@ export function ChatLauncher() {
     }
   }, [open])
 
-  const onFamilyPage = pathname.startsWith('/family') && !pathname.startsWith('/family/assistant')
-  if (session?.role !== 'family' || !onFamilyPage) return null
+  const onFamilyPage = pathname.startsWith('/individual') && !pathname.startsWith('/individual/assistant')
+  if (session?.role !== 'individual' || !onFamilyPage) return null
 
   const options = [
     {
       icon: Landmark,
       label: t('I have no insurance. Show me schemes', 'నాకు బీమా లేదు. పథకాలు చూపించండి'),
-      to: '/family/assistant?start=schemes',
+      to: '/individual/assistant?start=schemes',
     },
     {
       icon: ShieldCheck,
       label: t('Ask about my policy', 'నా పాలసీ గురించి అడగండి'),
-      to: '/family/assistant?start=policy',
+      to: '/individual/assistant?start=policy',
     },
     {
       icon: HandHelping,
       label: t('Talk to someone', 'ఎవరితోనైనా మాట్లాడాలి'),
-      to: '/family/assistant?start=help',
+      to: '/individual/assistant?start=help',
     },
   ]
 
@@ -74,7 +74,7 @@ export function ChatLauncher() {
             ))}
             <button
               type="button"
-              onClick={() => navigate('/family/assistant')}
+              onClick={() => navigate('/individual/assistant')}
               className="min-h-11 cursor-pointer text-base font-bold text-forest underline"
             >
               {t('Open full Ask BIMA', 'పూర్తి Ask BIMA తెరువు')}

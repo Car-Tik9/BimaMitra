@@ -1,7 +1,7 @@
 /**
  * Claim Health Check: a rule-based readiness check run BEFORE a claim is filed.
  *
- * It only looks at facts the family has already entered (policy details, incident date,
+ * It only looks at facts the individual has already entered (policy details, incident date,
  * documents). It never decides whether the insurer will pay, and it never recommends
  * or sells any insurance. Every rule returns plain, localized text.
  */
@@ -183,10 +183,10 @@ export function evaluateClaimHealth(input: HealthCheckInput): HealthReport {
       level: 'AMBER',
       title: { en: 'Policy details not confirmed yet', te: 'పాలసీ వివరాలు ఇంకా నిర్ధారించలేదు' },
       detail: {
-        en: 'The family has not confirmed the policy details, so they may contain mistakes.',
+        en: 'the individual has not confirmed the policy details, so they may contain mistakes.',
         te: 'కుటుంబం పాలసీ వివరాలను నిర్ధారించలేదు, కాబట్టి తప్పులు ఉండవచ్చు.',
       },
-      action: { en: 'Ask the family to check and confirm the policy.', te: 'పాలసీని చూసి నిర్ధారించమని కుటుంబాన్ని అడగండి.' },
+      action: { en: 'Ask the individual to check and confirm the policy.', te: 'పాలసీని చూసి నిర్ధారించమని కుటుంబాన్ని అడగండి.' },
     })
   }
 
@@ -503,7 +503,7 @@ function nameResult(r: 'same' | 'close' | 'different', mine: string, onPolicy: s
       en:
         role === 'nominee'
           ? 'Only the nominee or legal heir can claim. Bring proof of relationship, such as a legal heir certificate.'
-          : 'The policy is in another person\'s name. If that is a family member, keep proof of relationship ready. The policyholder or a legal heir normally files the claim.',
+          : 'The policy is in another person\'s name. If that is an individual member, keep proof of relationship ready. The policyholder or a legal heir normally files the claim.',
       te:
         role === 'nominee'
           ? 'నామినీ లేదా చట్టబద్ధ వారసుడు మాత్రమే క్లెయిమ్ చేయగలరు. వారసత్వ ధృవపత్రం వంటి సంబంధ రుజువు తీసుకురండి.'

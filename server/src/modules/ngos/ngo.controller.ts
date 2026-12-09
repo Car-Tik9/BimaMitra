@@ -11,9 +11,9 @@ export async function recommendations(req: Request, res: Response, next: NextFun
   try {
     const user = requireUser(req)
     const claimType = String(req.query.claimType || '')
-    const familyId =
-      typeof req.query.familyId === 'string' && req.query.familyId.trim()
-        ? req.query.familyId.trim()
+    const individualId =
+      typeof req.query.individualId === 'string' && req.query.individualId.trim()
+        ? req.query.individualId.trim()
         : undefined
     const limit = req.query.limit ? Number(req.query.limit) : undefined
     const offset = req.query.offset ? Number(req.query.offset) : undefined
@@ -26,7 +26,7 @@ export async function recommendations(req: Request, res: Response, next: NextFun
       actorUserId: user.id,
       actorRole: user.role,
       claimType,
-      familyId,
+      individualId,
       limit: Number.isFinite(limit) ? limit : undefined,
       offset: Number.isFinite(offset) ? offset : undefined,
     })

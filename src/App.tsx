@@ -1,31 +1,43 @@
-import { lazy, Suspense, type ReactNode } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { AuthProvider } from '@/auth/AuthProvider'
 import { AppShell } from '@/components/AppShell'
 import { LanguageProvider } from '@/i18n/LanguageProvider'
+import { AssistantPage } from '@/pages/individual/AssistantPage'
+import { CoverageDetailsPage } from '@/pages/individual/CoverageDetailsPage'
+import { IndividualHomePage } from '@/pages/individual/IndividualDashboardPage'
+import { NotificationsPage } from '@/pages/individual/NotificationsPage'
+import { RenewalRemindersPage } from '@/pages/individual/RenewalRemindersPage'
+import { PolicyDetailPage } from '@/pages/individual/PolicyDetailPage'
+import { PolicyEditPage } from '@/pages/individual/PolicyEditPage'
+import { PolicyEntryPage } from '@/pages/individual/PolicyEntryPage'
+import { AdminDashboardPage } from '@/pages/admin/AdminDashboardPage'
+import { AssistanceListPage } from '@/pages/field-worker/AssistanceListPage'
+import { IndividualAssistPage } from '@/pages/field-worker/IndividualAssistPage'
+import { FieldWorkerDashboardPage } from '@/pages/field-worker/FieldWorkerDashboardPage'
+import { FindIndividualPage } from '@/pages/field-worker/FindIndividualPage'
+import { RegisterIndividualPage } from '@/pages/field-worker/RegisterIndividualPage'
 import { HomePage } from '@/pages/HomePage'
-import { LifePlanPage } from '@/pages/plan/LifePlanPage'
+import { InfoPage } from '@/pages/InfoPage'
+import {
+  IndividualClaimPreparationPage,
+  WorkerClaimPreparationPage,
+} from '@/pages/shared/ClaimPreparationPage'
 import { VoiceProvider } from '@/voice/VoiceProvider'
 
-// Pages other than Home and Life Plan load on demand, so low-cost phones download less up front.
-const AssistantPage = lazy(() => import('@/pages/family/AssistantPage').then((m) => ({ default: m.AssistantPage })))
-const CoverageDetailsPage = lazy(() => import('@/pages/family/CoverageDetailsPage').then((m) => ({ default: m.CoverageDetailsPage })))
-const FamilyHomePage = lazy(() => import('@/pages/family/FamilyDashboardPage').then((m) => ({ default: m.FamilyHomePage })))
-const NotificationsPage = lazy(() => import('@/pages/family/NotificationsPage').then((m) => ({ default: m.NotificationsPage })))
-const RenewalRemindersPage = lazy(() => import('@/pages/family/RenewalRemindersPage').then((m) => ({ default: m.RenewalRemindersPage })))
-const PolicyDetailPage = lazy(() => import('@/pages/family/PolicyDetailPage').then((m) => ({ default: m.PolicyDetailPage })))
-const PolicyEditPage = lazy(() => import('@/pages/family/PolicyEditPage').then((m) => ({ default: m.PolicyEditPage })))
-const PolicyEntryPage = lazy(() => import('@/pages/family/PolicyEntryPage').then((m) => ({ default: m.PolicyEntryPage })))
-const AssistanceListPage = lazy(() => import('@/pages/field-worker/AssistanceListPage').then((m) => ({ default: m.AssistanceListPage })))
-const FamilyAssistPage = lazy(() => import('@/pages/field-worker/FamilyAssistPage').then((m) => ({ default: m.FamilyAssistPage })))
-const FieldWorkerDashboardPage = lazy(() => import('@/pages/field-worker/FieldWorkerDashboardPage').then((m) => ({ default: m.FieldWorkerDashboardPage })))
-const FindFamilyPage = lazy(() => import('@/pages/field-worker/FindFamilyPage').then((m) => ({ default: m.FindFamilyPage })))
-const RegisterFamilyPage = lazy(() => import('@/pages/field-worker/RegisterFamilyPage').then((m) => ({ default: m.RegisterFamilyPage })))
-const InfoPage = lazy(() => import('@/pages/InfoPage').then((m) => ({ default: m.InfoPage })))
-const FamilyClaimPreparationPage = lazy(() => import('@/pages/shared/ClaimPreparationPage').then((m) => ({ default: m.FamilyClaimPreparationPage })))
-const WorkerClaimPreparationPage = lazy(() => import('@/pages/shared/ClaimPreparationPage').then((m) => ({ default: m.WorkerClaimPreparationPage })))
+/** Redirects legacy /family/... URLs to /individual/... keeping the rest of the path and query. */
+function LegacyFamilyRedirect() {
+  const params = useParams()
+  const { search } = useLocation()
+  const rest = params['*'] ? `/${params['*']}` : '/dashboard'
+  return <Navigate to={`/individual${rest}${search}`} replace />
+}
 
-const page = (element: ReactNode) => <Suspense fallback={<div className="min-h-[50vh]" aria-busy="true" />}>{element}</Suspense>
+function LegacyFieldWorkerFamiliesRedirect() {
+  const params = useParams()
+  const { search } = useLocation()
+  const rest = params['*'] ? `/${params['*']}` : ''
+  return <Navigate to={`/field-worker/individuals${rest}${search}`} replace />
+}
 
 export default function App() {
   return (
@@ -36,33 +48,49 @@ export default function App() {
             <Routes>
               <Route element={<AppShell />}>
                 <Route index element={<HomePage />} />
-                <Route path="plan" element={<LifePlanPage />} />
-                <Route path="about" element={page(<InfoPage page="about" />)} />
-                <Route path="privacy" element={page(<InfoPage page="privacy" />)} />
-                <Route path="contact" element={page(<InfoPage page="contact" />)} />
+                <Route path="about" element={<InfoPage page="about" />} />
+                <Route path="privacy" element={<InfoPage page="privacy" />} />
+                <Route path="contact" element={<InfoPage page="contact" />} />
+
+                <Route path="individual/login" element={<Navigate to="/" replace />} />
+                <Route path="individual/register" element={<Navigate to="/" replace />} />
+                <Route path="individual" element={<Navigate to="/individual/dashboard" replace />} />
+                <Route path="individual/dashboard" element={<IndividualHomePage />} />
+                <Route
+                  path="individual/coverage"
+                  element={<Navigate to="/individual/dashboard?section=policies" replace />}
+                />
+                <Route path="individual/coverage/:policyId" element={<CoverageDetailsPage />} />
+                <Route path="individual/policies/new" element={<PolicyEntryPage />} />
+                <Route path="individual/policies/:id/edit" element={<PolicyEditPage />} />
+                <Route path="individual/policies/:id" element={<PolicyDetailPage />} />
+                <Route path="individual/claims/new" element={<IndividualClaimPreparationPage />} />
+                <Route path="individual/claims/:id" element={<IndividualClaimPreparationPage />} />
+                <Route path="individual/assistant" element={<AssistantPage />} />
+                <Route path="individual/renewal-reminders" element={<RenewalRemindersPage />} />
+                <Route path="individual/notifications" element={<NotificationsPage />} />
+
+                {/* Legacy family URLs */}
                 <Route path="family/login" element={<Navigate to="/" replace />} />
                 <Route path="family/register" element={<Navigate to="/" replace />} />
-                <Route path="family" element={page(<FamilyHomePage />)} />
-                <Route path="family/coverage" element={<Navigate to="/family?section=policies" replace />} />
-                <Route path="family/coverage/:policyId" element={page(<CoverageDetailsPage />)} />
-                <Route path="family/policies/new" element={page(<PolicyEntryPage />)} />
-                <Route path="family/policies/:id/edit" element={page(<PolicyEditPage />)} />
-                <Route path="family/policies/:id" element={page(<PolicyDetailPage />)} />
-                <Route path="family/claims/new" element={page(<FamilyClaimPreparationPage />)} />
-                <Route path="family/claims/:id" element={page(<FamilyClaimPreparationPage />)} />
-                <Route path="family/assistant" element={page(<AssistantPage />)} />
-                <Route path="family/renewal-reminders" element={page(<RenewalRemindersPage />)} />
-                <Route path="family/notifications" element={page(<NotificationsPage />)} />
+                <Route path="family/*" element={<LegacyFamilyRedirect />} />
+                <Route path="family" element={<Navigate to="/individual/dashboard" replace />} />
+
                 <Route path="field-worker/login" element={<Navigate to="/" replace />} />
                 <Route path="field-worker/register" element={<Navigate to="/" replace />} />
                 <Route path="field-worker" element={<Navigate to="/field-worker/dashboard" replace />} />
-                <Route path="field-worker/dashboard" element={page(<FieldWorkerDashboardPage />)} />
-                <Route path="field-worker/families" element={page(<FindFamilyPage />)} />
-                <Route path="field-worker/families/new" element={page(<RegisterFamilyPage />)} />
-                <Route path="field-worker/families/:familyId" element={page(<FamilyAssistPage />)} />
-                <Route path="field-worker/assistance" element={page(<AssistanceListPage />)} />
-                <Route path="field-worker/claims/new" element={page(<WorkerClaimPreparationPage />)} />
-                <Route path="field-worker/claims/:id" element={page(<WorkerClaimPreparationPage />)} />
+                <Route path="field-worker/dashboard" element={<FieldWorkerDashboardPage />} />
+                <Route path="field-worker/individuals" element={<FindIndividualPage />} />
+                <Route path="field-worker/individuals/new" element={<RegisterIndividualPage />} />
+                <Route path="field-worker/individuals/:individualId" element={<IndividualAssistPage />} />
+                <Route path="field-worker/families/*" element={<LegacyFieldWorkerFamiliesRedirect />} />
+                <Route path="field-worker/assistance" element={<AssistanceListPage />} />
+                <Route path="field-worker/claims/new" element={<WorkerClaimPreparationPage />} />
+                <Route path="field-worker/claims/:id" element={<WorkerClaimPreparationPage />} />
+
+                <Route path="admin/login" element={<Navigate to="/" replace />} />
+                <Route path="admin" element={<Navigate to="/admin/dashboard" replace />} />
+                <Route path="admin/dashboard" element={<AdminDashboardPage />} />
               </Route>
             </Routes>
           </AuthProvider>

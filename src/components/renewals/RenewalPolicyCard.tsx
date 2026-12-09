@@ -9,7 +9,7 @@ import { fill } from '@/auth/text'
 
 export function RenewalPolicyCard({
   item,
-  policyLinkPrefix = '/family/policies',
+  policyLinkPrefix = '/individual/policies',
   showPolicyLink = true,
 }: {
   item: RenewalCard

@@ -24,7 +24,7 @@ const envSchema = z
     R2_ENDPOINT: z.string().url().optional(),
     POLICY_MAX_BYTES: z.coerce.number().int().positive().default(10 * 1024 * 1024),
     COVERAGE_ENDING_SOON_DAYS: z.coerce.number().int().positive().default(30),
-    FAMILY_CONSENT_DAYS: z.coerce.number().int().positive().default(7),
+    INDIVIDUAL_CONSENT_DAYS: z.coerce.number().int().positive().default(7),
   })
   .superRefine((value, ctx) => {
     const provider = value.OTP_PROVIDER ?? (value.NODE_ENV === 'production' ? 'external' : 'mock')

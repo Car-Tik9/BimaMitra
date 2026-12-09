@@ -56,13 +56,13 @@ function AssistanceList() {
           ) : (
             items.map((item) => (
               <li key={item.id} className="rounded-[1.25rem] border border-line bg-white p-4 shadow-soft">
-                <p className="text-lg font-bold text-ink">{item.family.fullName}</p>
+                <p className="text-lg font-bold text-ink">{item.individual.fullName}</p>
                 <p className="text-sm text-muted">
                   {item.assistanceType.replaceAll('_', ' ')} · {item.status.replaceAll('_', ' ')}
                 </p>
                 <p className="text-sm text-muted">{formatUploadDate(item.lastUpdatedAt, 'en')}</p>
                 <Link
-                  to={`/field-worker/families/${item.family.id}`}
+                  to={`/field-worker/individuals/${item.individual.id}`}
                   className="mt-3 inline-flex min-h-11 items-center justify-center rounded-control bg-forest px-4 text-sm font-bold text-white"
                 >
                   {fw.continue}

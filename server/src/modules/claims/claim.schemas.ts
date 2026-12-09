@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 export const claimCreateSchema = z.object({
-  familyId: z.string().uuid().optional(),
+  individualId: z.string().uuid().optional(),
   assistanceSessionId: z.string().uuid().optional().nullable(),
   incidentType: z.enum([
     'ILLNESS_HOSPITALISATION',
@@ -29,12 +29,12 @@ export const claimUpdateSchema = z.object({
       'DRAFT',
       'IN_PROGRESS',
       'DOCUMENTS_PENDING',
-      'READY_FOR_FAMILY_REVIEW',
+      'READY_FOR_INDIVIDUAL_REVIEW',
       'READY_FOR_EXTERNAL_SUBMISSION',
       'CLOSED',
     ])
     .optional(),
-  familyConfirmed: z.boolean().optional(),
+  individualConfirmed: z.boolean().optional(),
 })
 
 export const checklistUpdateSchema = z.object({
@@ -43,7 +43,7 @@ export const checklistUpdateSchema = z.object({
 })
 
 export const suggestPoliciesSchema = z.object({
-  familyId: z.string().uuid().optional(),
+  individualId: z.string().uuid().optional(),
   incidentType: z.enum([
     'ILLNESS_HOSPITALISATION',
     'ACCIDENT',
