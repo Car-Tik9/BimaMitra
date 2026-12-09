@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkCoverage, detectEvent } from './coverageCheck'
+import { checkCoverage, detectEvent, eventPolicyTypes } from './coverageCheck'
 import { chunkDocument } from './rag'
 
 // The sample health and livestock policies used in the demo data (9 Dec 2026).
@@ -69,5 +69,32 @@ describe('coverage check from the policy text', () => {
     expect(detectEvent('who is the nominee?')).toBeNull()
     expect(checkCoverage('when does it expire?', health, 'en')).toBeNull()
     expect(checkCoverage('leg fracture', chunkDocument('no sections here at all', 'doc'), 'en')).toBeNull()
+  })
+})
+
+describe('mistakes seen on 9 Dec', () => {
+  it('dengue is a health question, not a livestock one, and shows only the general waiting period', () => {
+    expect(eventPolicyTypes('my son has dengue')).toEqual(['HEALTH'])
+    const a = checkCoverage('my son has dengue', health, 'en')!
+    expect(a.text).toMatch(/^Yes/)
+    expect(a.text).toContain('30 days')
+    expect(a.text).not.toContain('cataract')
+    expect(a.text).not.toContain('Cosmetic')
+    expect(a.text).not.toContain('Spectacles')
+  })
+  it('spectacles quotes only the spectacles sentence, not dental', () => {
+    const a = checkCoverage('will it pay for my spectacles?', health, 'en')!
+    expect(a.verdict).toBe('excluded')
+    expect(a.text).toContain('Spectacles, contact lenses and hearing aids')
+    expect(a.text).not.toContain('Dental')
+  })
+  it('leg fracture quotes single sentences', () => {
+    const a = checkCoverage('leg fracture', health, 'en')!
+    expect(a.text).not.toContain('Room rent')
+    expect(a.text).toContain('Accidents are covered from day one')
+    expect(a.text).not.toContain('Cosmetic')
+  })
+  it('animal death is a livestock question', () => {
+    expect(eventPolicyTypes('my cow died')).toEqual(['LIVESTOCK'])
   })
 })

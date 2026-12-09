@@ -5,6 +5,7 @@
  * are covered from day one"). For these events we look up the policy's covered / waiting-period /
  * exclusion lines ourselves and quote them. Pure and testable; runs on the phone, offline.
  */
+import type { InsuranceType } from '@/policies/types'
 import type { Chunk } from './rag'
 
 type Lang = 'en' | 'te'
@@ -13,6 +14,8 @@ export type CoverageAnswer = { verdict: CoverageVerdict; text: string; sources: 
 
 type Event = {
   id: string
+  /** Which kinds of policy can pay for this. Other policies are not asked. */
+  types: InsuranceType[]
   /** What the family says. */
   asked: RegExp
   /** Plain name for the reply. */
@@ -27,12 +30,13 @@ type Event = {
 
 const EVENTS: Event[] = [
   // Usually-excluded things first, so "cosmetic surgery" is not read as a normal operation.
-  { id: 'cosmetic', asked: /cosmetic|beauty|plastic surgery/i, name: { en: 'cosmetic treatment', te: 'సౌందర్య చికిత్స' }, covers: /cosmetic/i, excludes: /cosmetic|beauty/i },
-  { id: 'eyes', asked: /spectacle|glasses|specs|contact lens|కళ్లద్దా/i, name: { en: 'spectacles', te: 'కళ్లద్దాలు' }, covers: /spectacle/i, excludes: /spectacle|contact lens/i },
-  { id: 'dental', asked: /dental|teeth|tooth|dentist|పళ్ళు|దంత/i, name: { en: 'dental treatment', te: 'దంత చికిత్స' }, covers: /dental/i, excludes: /dental/i },
-  { id: 'hearing', asked: /hearing aid|hearing machine/i, name: { en: 'hearing aids', te: 'వినికిడి యంత్రం' }, covers: /hearing/i, excludes: /hearing/i },
+  { id: 'cosmetic', types: ['HEALTH'], asked: /cosmetic|beauty|plastic surgery/i, name: { en: 'cosmetic treatment', te: 'సౌందర్య చికిత్స' }, covers: /cosmetic/i, excludes: /cosmetic|beauty/i },
+  { id: 'eyes', types: ['HEALTH'], asked: /spectacle|glasses|specs|contact lens|కళ్లద్దా/i, name: { en: 'spectacles', te: 'కళ్లద్దాలు' }, covers: /spectacle/i, excludes: /spectacle|contact lens/i },
+  { id: 'dental', types: ['HEALTH'], asked: /dental|teeth|tooth|dentist|పళ్ళు|దంత/i, name: { en: 'dental treatment', te: 'దంత చికిత్స' }, covers: /dental/i, excludes: /dental/i },
+  { id: 'hearing', types: ['HEALTH'], asked: /hearing aid|hearing machine/i, name: { en: 'hearing aids', te: 'వినికిడి యంత్రం' }, covers: /hearing/i, excludes: /hearing/i },
   {
     id: 'injury',
+    types: ['HEALTH', 'OTHER'],
     asked: /fractur|broken (leg|arm|hand|bone)|injur|accident|fell|fall|wound|burn|snake ?bite|dog ?bite|గాయం|ప్రమాదం|ఎముక/i,
     name: { en: 'an injury or accident', te: 'గాయం లేదా ప్రమాదం' },
     covers: /hospitali[sz]ation|in-patient|accident|injur|day.?care|ambulance/i,
@@ -41,14 +45,16 @@ const EVENTS: Event[] = [
   },
   {
     id: 'illness',
-    asked: /\b(fever|sick|ill|illness|disease|infection|dengue|malaria|typhoid|jaundice|covid|tb|tuberculosis|heart|stroke|kidney|cancer)\b|జ్వరం|జబ్బు|అనారోగ్య/i,
+    types: ['HEALTH'],
+    asked: /\b(fever|sick|ill|illness|disease|infection|dengue|malaria|typhoid|jaundice|cholera|diarrh(o)?ea|pneumonia|covid|tb|tuberculosis|heart attack|stroke|kidney|cancer|diabetes|bp|blood pressure|asthma|chikungunya)\b|జ్వరం|జబ్బు|అనారోగ్య|డెంగ్యూ|మలేరియా/i,
     name: { en: 'an illness', te: 'అనారోగ్యం' },
     covers: /hospitali[sz]ation|in-patient|illness|disease|day.?care/i,
-    waits: /illness|initial waiting|pre-existing|specific disease/i,
-    excludes: /cosmetic|outside india|abroad/i,
+    waits: /initial waiting|any illness/i,
+    excludes: /outside india|abroad/i,
   },
   {
     id: 'surgery',
+    types: ['HEALTH'],
     asked: /surgery|operation|cataract|hernia|stone|knee|joint replacement|ఆపరేషన్|శస్త్ర/i,
     name: { en: 'an operation', te: 'ఆపరేషన్' },
     covers: /hospitali[sz]ation|in-patient|day.?care|surgery|procedure/i,
@@ -57,6 +63,7 @@ const EVENTS: Event[] = [
   },
   {
     id: 'animal-death',
+    types: ['LIVESTOCK'],
     asked: /(cow|buffalo|goat|sheep|bull|ox|animal|cattle|ఆవు|గేదె|మేక|పశువు).*(died|dead|death|dies|die|చనిపో|మరణ)|(died|death|dead).*(cow|buffalo|goat|animal|cattle)/i,
     name: { en: 'the death of an insured animal', te: 'బీమా చేసిన పశువు మరణం' },
     covers: /death of (the )?(insured )?animal|death.*(disease|accident|flood|lightning|snake)/i,
@@ -69,6 +76,22 @@ const isCovered = (c: Chunk) => /what is covered|cover(age|ed)|benefit|scope/i.t
 const isExcluded = (c: Chunk) => /not covered|exclu/i.test(section(c))
 const isWaiting = (c: Chunk) => /waiting/i.test(section(c)) || /waiting period/i.test(c.text)
 
+/** Policy passages often hold several list items; split them so only the matching sentence is quoted. */
+function sentences(chunks: Chunk[]): Chunk[] {
+  return chunks.flatMap((c) =>
+    c.text
+      .split(/(?<=[.!?])\s+(?=[A-Z0-9"(])|\n+|(?:^|\s)\d{1,2}[.)]\s+/)
+      .map((t) => t.trim().replace(/^\d{1,2}[.)]\s*/, ''))
+      .filter((t) => t.length >= 12 && /[a-z]/i.test(t))
+      .map((text) => ({ source: c.source, text })),
+  )
+}
+
+/** The kinds of policy that can pay for what the question is about, or null if it isn't a common event. */
+export function eventPolicyTypes(question: string): InsuranceType[] | null {
+  return detectEvent(question)?.types ?? null
+}
+
 export function detectEvent(question: string): Event | null {
   return EVENTS.find((e) => e.asked.test(question)) ?? null
 }
@@ -80,7 +103,7 @@ export function detectEvent(question: string): Event | null {
 export function checkCoverage(question: string, documentChunks: Chunk[], lang: Lang): CoverageAnswer | null {
   const event = detectEvent(question)
   if (!event) return null
-  const sectioned = documentChunks.filter((c) => section(c))
+  const sectioned = sentences(documentChunks.filter((c) => section(c)))
   if (!sectioned.length) return null
   const t = (en: string, te: string) => (lang === 'te' ? te : en)
 

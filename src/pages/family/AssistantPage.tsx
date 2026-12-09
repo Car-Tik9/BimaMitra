@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ExternalLink, MessageCircle, Phone, RotateCcw, Send } from 'lucide-react'
 import { FAQ_SUGGESTIONS, keywordAnswer, unknownAnswer } from '@/ai/policyFaq'
 import { answeredNothing, describePolicy, expandForSearch, pickPolicies, policyLabel } from '@/ai/policyChat'
-import { checkCoverage, detectEvent } from '@/ai/coverageCheck'
+import { checkCoverage, detectEvent, eventPolicyTypes } from '@/ai/coverageCheck'
 import { policyDocumentChunks, searchPolicy } from '@/ai/policySearch'
 import { askPolicyModel, type PolicyModelAnswer } from '@/agent/policyAskClient'
 import type { Match } from '@/ai/rag'
@@ -254,7 +254,8 @@ function Assistant() {
 
   async function askPolicies(text: string) {
     setMessages((m) => [...m, say('user', text)])
-    if (DECISION.test(text)) {
+    // "My cow died, what will I get?" is a coverage question; the answer still says only the insurer decides.
+    if (DECISION.test(text) && !detectEvent(text)) {
       setMessages((m) => [...m, say('bot', t('Only the insurer can decide a claim. I can help you get your papers ready.', 'క్లెయిమ్‌పై నిర్ణయం బీమా కంపెనీదే. మీ పత్రాలు సిద్ధం చేసుకోవడంలో సహాయం చేయగలను.'))])
       return
     }
@@ -266,11 +267,28 @@ function Assistant() {
     setBusy(true)
     try {
       const list = policies.current.length ? policies.current : ((await loadConfirmedPolicies()) ?? [])
-      const targets = pickPolicies(text, list)
+      // "my son has dengue", "spectacles", "my cow died": only the kinds of policy that can pay for it.
+      const eventTypes = eventPolicyTypes(text)
+      const targets = eventTypes ? list.filter((policy) => eventTypes.includes(policy.insuranceType)) : pickPolicies(text, list)
+      if (eventTypes && !targets.length) {
+        const have = [...new Set(list.map((policy) => policyLabel(policy, lang).split(' · ')[0]))].join(', ') || t('none', 'ఏవీ లేవు')
+        const need = eventTypes.includes('LIVESTOCK') ? t('livestock insurance', 'పశు బీమా') : t('health insurance', 'ఆరోగ్య బీమా')
+        setMessages((m) => [
+          ...m,
+          say(
+            'bot',
+            t(
+              `None of your saved policies is ${need}, so they don't pay for this. Your policies: ${have}. To see government schemes that could help, tap "I have no insurance".`,
+              `మీ సేవ్ చేసిన పాలసీలలో ${need} లేదు, కాబట్టి ఇవి దీనికి చెల్లించవు. మీ పాలసీలు: ${have}. సహాయం చేసే ప్రభుత్వ పథకాల కోసం "నాకు బీమా లేదు" నొక్కండి.`,
+            ),
+          ),
+        ])
+        return
+      }
       const answers = await Promise.all(
         targets.map(async (policy): Promise<PolicyAnswer> => {
           const scheme = await schemeFor(policy.insuranceType)
-          const direct = keywordAnswer(text, policy, scheme, lang)
+          const direct = eventTypes ? null : keywordAnswer(text, policy, scheme, lang)
           let matches: Match[] = []
           let searchFailed = false
           let written: PolicyModelAnswer | null = null
