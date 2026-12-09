@@ -341,6 +341,8 @@ export const authenticationService: AuthenticationService = {
     if (session?.accessToken) {
       await api('/auth/logout', { method: 'POST', token: session.accessToken })
     }
+    // Remove the offline copy on this phone, unless some changes were never sent (those are kept).
+    await import('@/offline/sync').then((m) => m.clearOnSignOut()).catch(() => undefined)
     this.clearSession()
   },
 
@@ -369,6 +371,9 @@ export const authenticationService: AuthenticationService = {
     if (!session) return null
     const result = await api<ApiUser>('/users/me', { method: 'GET', token: session.accessToken })
     if (!result.ok) {
+      // No connection: stay signed in so the policies and claims saved on this phone still open.
+      // Only a refused sign-in (expired or revoked) signs the person out.
+      if (result.error === 'network') return session
       this.clearSession()
       return null
     }

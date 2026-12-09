@@ -1,6 +1,8 @@
 import { authenticationService } from '@/auth/AuthenticationService'
 import type { PolicyDocument, PolicyErrorCode, PolicyResult, PolicyStatus } from '@/policies/types'
 import { formValuesToPayload, type PolicyFormValues } from '@/policies/form'
+import { isLocalId, newLocalId } from '@/offline/outbox'
+import { readCached, readThrough, resolveId, writeCached, writeOrQueue } from '@/offline/sync'
 
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined)?.replace(/\/$/, '') || '/api/v1'
 
@@ -111,7 +113,7 @@ function saveWithFormData(
   })
 }
 
-export const policyService = {
+const livePolicyService = {
   async list(): Promise<PolicyResult<PolicyDocument[]>> {
     const result = await apiJson<{ items: PolicyDocument[] }>('/policies')
     if (!result.ok) return result
@@ -166,6 +168,135 @@ export const policyService = {
     } catch {
       return { ok: false, error: 'network', message: 'The policy service is unavailable.' }
     }
+  },
+}
+
+/** Policy fields as multipart form fields (for uploads waiting in the offline outbox). */
+function payloadFields(values: PolicyFormValues, status: PolicyStatus): Record<string, string> {
+  const fields: Record<string, string> = {}
+  for (const [key, value] of Object.entries(formValuesToPayload(values, status))) {
+    if (key === 'categoryDetails') fields[key] = JSON.stringify(value)
+    else if (value != null) fields[key] = String(value)
+  }
+  return fields
+}
+
+const LIST = '/policies'
+
+/** What the device shows for a policy saved offline, until the server's copy arrives. */
+function localPolicy(id: string, values: PolicyFormValues, status: PolicyStatus, before?: PolicyDocument): PolicyDocument {
+  const now = new Date().toISOString()
+  const payload = formValuesToPayload(values, status)
+  return {
+    inputMethod: 'MANUAL',
+    fieldSources: {},
+    hasDocument: false,
+    originalFilename: null,
+    mimeType: null,
+    fileSize: null,
+    processingStatus: null,
+    uploadedAt: null,
+    createdAt: now,
+    ...before,
+    ...payload,
+    ...(values.document
+      ? { hasDocument: true, originalFilename: values.document.name, mimeType: values.document.type, fileSize: values.document.size, uploadedAt: now }
+      : {}),
+    categoryDetails: payload.categoryDetails,
+    id,
+    updatedAt: now,
+  }
+}
+
+async function keepLocally(policy: PolicyDocument, replaceId = policy.id) {
+  const list = (await readCached<PolicyDocument[]>(LIST)) ?? []
+  const others = list.filter((p) => p.id !== replaceId)
+  await writeCached(LIST, [policy, ...others])
+  await writeCached(`/policies/${policy.id}`, policy)
+}
+
+/**
+ * Policies with offline backup: reads fall back to the copy on the device, and changes made with
+ * no connection are saved and sent later (src/offline/sync.ts). Same functions as before.
+ */
+export const policyService = {
+  list(): Promise<PolicyResult<PolicyDocument[]>> {
+    return readThrough(LIST, () => livePolicyService.list())
+  },
+
+  async get(id: string): Promise<PolicyResult<PolicyDocument>> {
+    const realId = await resolveId(id)
+    if (isLocalId(realId)) {
+      const saved = await readCached<PolicyDocument>(`/policies/${realId}`)
+      return saved ? { ok: true, value: saved } : { ok: false, error: 'not-found' }
+    }
+    const result = await readThrough(`/policies/${realId}`, () => livePolicyService.get(realId))
+    if (!result.ok && result.error === 'network') {
+      const fromList = (await readCached<PolicyDocument[]>(LIST))?.find((p) => p.id === realId)
+      if (fromList) return { ok: true, value: fromList }
+    }
+    return result
+  },
+
+  create(values: PolicyFormValues, status: PolicyStatus, onProgress?: (percent: number) => void): Promise<PolicyResult<PolicyDocument>> {
+    const localId = newLocalId()
+    return writeOrQueue({
+      live: () => livePolicyService.create(values, status, onProgress),
+      op: values.document
+        ? {
+            summary: 'New policy',
+            method: 'POST',
+            path: '/policies',
+            localId,
+            form: { fields: payloadFields(values, status), fileField: 'document', fileKey: localId, fileName: values.document.name },
+          }
+        : { summary: 'New policy', method: 'POST', path: '/policies', localId, body: formValuesToPayload(values, status) },
+      file: values.document ?? undefined,
+      local: async () => {
+        const policy = localPolicy(localId, values, status)
+        await keepLocally(policy)
+        return policy
+      },
+    })
+  },
+
+  async update(id: string, values: PolicyFormValues, status: PolicyStatus, onProgress?: (percent: number) => void): Promise<PolicyResult<PolicyDocument>> {
+    const realId = await resolveId(id)
+    return writeOrQueue({
+      live: () => livePolicyService.update(realId, values, status, onProgress),
+      op: values.document
+        ? {
+            summary: 'Policy changed',
+            method: 'PUT',
+            path: `/policies/${realId}`,
+            form: { fields: payloadFields(values, status), fileField: 'document', fileKey: `${realId}-${Date.now()}`, fileName: values.document.name },
+          }
+        : { summary: 'Policy changed', method: 'PUT', path: `/policies/${realId}`, body: formValuesToPayload(values, status) },
+      file: values.document ?? undefined,
+      local: async () => {
+        const before = await readCached<PolicyDocument>(`/policies/${realId}`)
+        const policy = localPolicy(realId, values, status, before)
+        await keepLocally(policy)
+        return policy
+      },
+    })
+  },
+
+  async remove(id: string): Promise<PolicyResult<{ status: 'deleted' }>> {
+    const realId = await resolveId(id)
+    return writeOrQueue({
+      live: () => livePolicyService.remove(realId),
+      op: { summary: 'Policy removed', method: 'DELETE', path: `/policies/${realId}` },
+      local: async () => {
+        const list = (await readCached<PolicyDocument[]>(LIST)) ?? []
+        await writeCached(LIST, list.filter((p) => p.id !== realId))
+        return { status: 'deleted' as const }
+      },
+    })
+  },
+
+  async fetchFileBlob(id: string): Promise<PolicyResult<Blob>> {
+    return livePolicyService.fetchFileBlob(await resolveId(id))
   },
 }
 

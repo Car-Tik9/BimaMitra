@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { ChatLauncher } from '@/components/ChatLauncher'
+import { SyncStatusBar } from '@/components/SyncStatusBar'
 import { useAuth } from '@/auth/AuthProvider'
 import { Footer } from '@/components/Footer'
 import { Header } from '@/components/Header'
@@ -33,6 +34,7 @@ export function AppShell() {
         {messages.skip}
       </a>
       <Header />
+      <SyncStatusBar />
       <div className={cn('flex flex-1', withSidebar && 'lg:gap-0')}>
         {withSidebar ? <AppSidebar /> : null}
         <div className="flex min-w-0 flex-1 flex-col">
