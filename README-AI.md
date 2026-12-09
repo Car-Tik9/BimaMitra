@@ -121,6 +121,10 @@ GET  /agent/health                                        →  { model, llm: tru
 
 The agent now uses the official build by default (`npm run agent`). Known misses: "pink card" without the word "ration", and Telugu number words ("యాభై").
 
+## Overlap to resolve with Chandan
+
+His assistant (`/family/assistant`) has its own question flow and rules for 6 schemes, separate from the engine and agent used by `/plan`. Both work. Before the demo, agree on one path, e.g. his corner button opens `/plan`'s chat, or his finder uses `shared/engine` rules, so families don't get two different answers.
+
 ## Status
 
 | Area | Status | Notes |
@@ -154,7 +158,8 @@ The app says "you can apply / you are likely covered", never "approved". Sources
 
 | Commit | What changed |
 |---|---|
-| *(this commit)* | Scheme Q&A with RAG: Qwen explains schemes in its own words from retrieved, verified context (`agent/knowledge.ts`, `agent/rag.ts` with bge-m3, `agent/answer.ts`); answers shown in chat with sources; Telugu on hold (verified Telugu summary shown instead) |
+| `aed0c65` | Merged Chandan's `feature/ai-policy-assist`: corner chat button on family pages and `/family/assistant` (no-insurance scheme finder, 6 health/protection schemes in `src/schemes/governmentSchemes.ts`). All checks pass (36 engine + 18 frontend tests, build) |
+| `2bccd85` | Scheme Q&A with RAG: Qwen explains schemes in its own words from retrieved, verified context (`agent/knowledge.ts`, `agent/rag.ts` with bge-m3, `agent/answer.ts`); answers shown in chat with sources; Telugu on hold (verified Telugu summary shown instead) |
 | `41341f1` | Cut-off model answers keep their complete facts (`agent/parse.ts`); default model is the official `qwen2.5:3b` (see model comparison); 36 tests |
 | `a0f7fe8` | "We also have 2 goats" adds to the known animal count (English and Telugu); 32 tests |
 | `f4a4431` | Saved policies count as existing cover (`shared/engine/existingCover.ts`); risks use real cover, new accident-cover risk; 31 tests |
