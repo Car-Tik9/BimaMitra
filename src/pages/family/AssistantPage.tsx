@@ -230,7 +230,10 @@ function Assistant() {
     if (mounted.current) return
     mounted.current = true
     greet()
-    if (params.get('start') === 'schemes') startSchemes()
+    const start = params.get('start')
+    if (start === 'schemes') startSchemes()
+    else if (start === 'policy') showPolicyHelp()
+    else if (start === 'help') showHumanHelp()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only
   }, [])
 
