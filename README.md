@@ -62,6 +62,12 @@ Vite proxies `/api` to `http://localhost:4000`.
 
 Roles come from the JWT/database. The API never trusts a role sent by the client for authorization.
 
+## Support directory
+
+The directory is maintained in [`server/data/support-directory.json`](./server/data/support-directory.json) and can be loaded into the single PostgreSQL table `support_directory_entries` with `npm run prisma:seed` after applying migrations. It currently contains 64 government scheme entries and 384 NGO records, including 334 additional unique Telangana organizations imported from the supplied directory file. The current VB-G RAM G mission is included with its official portal, and the MGNREGA entry is marked as a predecessor cross-reference. Entries retain service/eligibility, public contacts, registration/location details, source URLs, and verification metadata where available. Categories, activities, and service areas are stored as arrays; the primary category is kept separate. Multiple source addresses are held in `addresses`, with coverage caveats separated into `serviceCoverageNote`. Address, district, state, and PIN code are left null when the source does not provide them; PIN codes are extracted only when explicitly present in an address.
+
+This is a sourced starter directory, not a complete registry of every Indian scheme or NGO. The imported Telangana source marked 286 input records unverified and 54 partially verified; treat those contacts and service details accordingly and confirm them with the organization. Phone numbers, email addresses, eligibility, and service areas can change.
+
 ### Seed accounts
 
 - Family: `9988776655`

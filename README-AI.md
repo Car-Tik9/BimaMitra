@@ -1,0 +1,166 @@
+# BimaMitra AI: Reasoning Engine, Chat Agent & Life Plan
+
+Branch: `ai/rag-bayesian-plan` · Owner: Shubham (reasoning + agent) · Chatbot / RAG: Vrinda
+
+This file tracks progress on this branch. It is updated with every commit.
+
+## What this branch adds
+
+A family tells us **only what they know**, by tapping answers or by typing in English or Telugu. The app works out which government schemes they can get, how likely the uncertain ones are, and asks **one question at a time**: the question that helps the most.
+
+```
+"I am 45, grow paddy, 3 cows"
+        │
+        ▼
+ Agent (laptop / Trust server)          Phone (₹6,000–20,000 Android)
+ local LLM proposes facts ──► quote check + "no" guard + keyword rules
+                                        │
+                                        ▼
+                         "Did I understand correctly?" ✓ / ✗
+                                        │
+                                        ▼
+               Rules ──► Bayesian network ──► next best question
+                                        │
+                                        ▼
+               Reply built from the engine (never invented by the LLM)
+```
+
+**Design rules**
+- Rules decide what's certain, the Bayesian network handles what's uncertain, and the LLM only *reads* what people say. It never decides eligibility or writes facts about schemes.
+- A missed fact is cheap (the engine just asks about it). A wrong fact is not, so every fact is grounded in the user's own words and confirmed by the user.
+- **The phone does no heavy work.** The LLM runs on a laptop or Trust server. The phone runs the engine and keyword rules (a few KB, milliseconds), and chat falls back to them with no network.
+
+## Run the demo
+
+You need Node 24+ and, for the AI model, [Ollama](https://ollama.com).
+
+```bash
+npm install
+ollama pull qwen2.5:3b        # once, ~1.9 GB: reads facts and writes explanations
+ollama pull bge-m3            # once, ~1.2 GB: multilingual search for scheme Q&A (RAG)
+ollama serve                  # if it isn't already running
+
+npm run agent                 # terminal 1: AI agent on :4100
+npm run demo                  # terminal 2: production build with offline support on :5173
+```
+
+Open `http://localhost:5173/plan`. Without Ollama or the agent, chat still works using the keyword rules.
+
+**Using the model drive instead of downloading:** create a file `Modelfile` containing
+`FROM /Volumes/PENTAGON128/1_llamacpp_gguf/q4_0/Qwen2.5-3B-Instruct-Q4_0-pure-embq8.gguf`, then run
+`ollama create qwen2.5-3b-drive -f Modelfile` and start the agent with `AGENT_MODEL=qwen2.5-3b-drive npm run agent`.
+
+### 3-minute demo script
+
+1. **Start again.** Type: *I am 45, I grow paddy on 2 acres and I have 3 cows. We have a bank account.*
+   The bot shows each fact with the words it came from. Tap **Yes, use these**. Five schemes turn green.
+2. The bot asks the **one most useful question**: *Which ration card?* Tap **White card**. PM-JAY becomes eligible.
+3. Type in Telugu: *మట్టి ఇంట్లో ఉంటాం, మాకు ఎవరూ ఆదాయపు పన్ను కట్టరు* ("we live in a mud house, nobody pays income tax").
+   The "no" is read correctly, PMAY-G becomes eligible, and all 8 schemes are now checked.
+4. **Turn off Wi-Fi and reload.** The app still opens, the answers are still there, and chat still understands *We have 2 goats* on the phone itself.
+
+Points to say: the AI never decides eligibility; every fact is confirmed by the user; nothing heavy runs on the phone.
+
+### Other commands
+
+```bash
+npm run dev                   # development server (no offline support)
+npm run test:engine           # engine, extraction and agent tests (36)
+node shared/engine/demo.ts    # terminal demo of the engine (add "te" for Telugu)
+```
+
+## Where things are
+
+| Path | What it is |
+|---|---|
+| `shared/engine/contracts.ts` | Shared types: `Profile`, `LifePlan`, `SchemeResult`, `Question` |
+| `shared/engine/schemes.ts` | 8 scheme rules (PM-JAY, PMAY-G, PMFBY, KCC, PMSBY, PMJJBY, livestock, APY) |
+| `shared/engine/network.ts` | Bayesian network: 9 nodes incl. a hidden "economic situation" node, probability tables |
+| `shared/engine/rules.ts` · `infer.ts` · `nextQuestion.ts` | Three-way rule check · exact inference · best next question |
+| `shared/engine/buildLifePlan.ts` | One call → ranked schemes, reasons (en/te), risks, next question |
+| `shared/engine/extract.ts` | Facts from text: keyword rules (en/te), quote check, "no" guard, merge with LLM facts |
+| `shared/engine/existingCover.ts` | Saved policies → schemes already held + kinds of cover |
+| `shared/engine/reply.ts` | The bot's reply, built from what changed in the plan |
+| `agent/server.ts` · `agent/ollama.ts` | Agent service: `/agent/chat`, `/agent/plan`, `/agent/health`; Ollama client |
+| `agent/knowledge.ts` · `agent/rag.ts` · `agent/answer.ts` | Scheme Q&A: verified knowledge (59 passages), bge-m3 retrieval, context-only answers by Qwen |
+| `shared/engine/questions.ts` | Is it a question, which scheme; offline summary on the phone |
+| `src/pages/plan/LifePlanPage.tsx` · `src/components/plan/ChatPanel.tsx` | The `/plan` screen and chat |
+| `public/sw.js` · `public/manifest.webmanifest` | Offline support and install-to-home-screen |
+
+`shared/engine` has no dependencies, so the phone, the agent and any server use the same code. In the frontend, import it as `@engine/...`.
+
+## Agent API (for Vrinda's service or any client)
+
+```
+POST /agent/chat  { "message": "...", "profile": {...}, "lang": "en", "policies": [...] }  →  { facts: [...], mode, ms, answer: { text, sources } | null }
+POST /agent/plan  { "profile": {...} }                    →  LifePlan
+GET  /agent/health                                        →  { model, llm: true|false }
+```
+
+`/agent/chat` only *proposes* facts. The client shows them for confirmation, then calls `applyFields` + `buildLifePlan`.
+
+## Test results (9 Dec, MacBook with 8 GB RAM)
+
+| What | Result |
+|---|---|
+| Fact extraction, plain LLM (qwen2.5:1.5b) | 11/14 facts found, **14 invented** |
+| With quote check (1.5B) | 10/14, 2 wrong (Telugu "no bank account" read as yes) |
+| With quote check (3B) | 7/14, **0 wrong** |
+| Final pipeline (3B + rules + guards), 10 test sentences | All correct in automated tests; English 2.4 s, Telugu 1.9 s end to end |
+| Engine speed | Typical <5 ms, empty profile ~150 ms |
+| App bundle on first load | 126 KB compressed (was 152 KB). OCR and AI-search libraries load only when used |
+
+## Model comparison (9 Dec, 14 test sentences, en + te)
+
+| | Pen-drive `Qwen2.5-3B` pure Q4_0 | **Official `qwen2.5:3b`** (Q4_K_M) |
+|---|---|---|
+| Model alone: right / wrong facts | 18/24 · 14 wrong | **20/24 · 4 wrong** |
+| Final (model + guards + rules) | 20/24 · 3 wrong | **22/24 · 2 wrong** |
+| Runaway answers (model never closes a quote) | 1 of 14 | **0 of 14** |
+| Average time | 2.3 s | **1.9 s** |
+
+The agent now uses the official build by default (`npm run agent`). Known misses: "pink card" without the word "ration", and Telugu number words ("యాభై").
+
+## Status
+
+| Area | Status | Notes |
+|---|---|---|
+| Rules engine, Bayesian network, next question | ✅ Done | 8 schemes, reasons in English and Telugu |
+| Life Plan screen `/plan` | ✅ Done | Likelihood bars, remove facts, read aloud |
+| Chat agent with confirmations | ✅ Done | LLM + rules, quote check, "no" guard, number guard |
+| Works offline | ✅ Done | After one visit; chat falls back to on-phone rules |
+| Lighter first load for cheap phones | ✅ Done | Pages other than Home and Life Plan load on demand |
+| Scheme rules verified | ✅ Done (9 Dec) | All 8 checked against official sources; each card shows what the family must still confirm |
+| Saved policies → existing cover | ✅ Done | Signed-in families: confirmed, unexpired policies mark schemes "Already have it" and remove matching risks. Tested with unit tests; needs the team's DB server for a live check |
+| Probabilities | 🟡 Estimates | Expert guesses; to be checked with Trust staff |
+| Scheme Q&A with RAG | 🟡 English done | "explain PMFBY", "what is a waiting period?", "I have 3 cows, what is livestock insurance?" answered by Qwen from verified context, with sources. **Telugu on hold**: qwen2.5:3b writes unreadable Telugu, so Telugu questions get the verified Telugu summary. **Known bug:** "when does my insurance expire" while not signed in can make up a date |
+
+**How the scheme rules were checked (9 Dec 2026)**
+
+| Scheme | Official rule | In the app |
+|---|---|---|
+| PMSBY | Age 18–70, bank or post office account, ₹20/yr | Same |
+| PMJJBY | Join at 18–50 (cover to 55), ₹436/yr | Same |
+| APY | Age 18–40, savings account, not an income-tax payer (since 1 Oct 2022) | Same |
+| PM-JAY | Family on SECC 2011 / state list, **or anyone aged 70+** | White ration card used as the AP/Telangana list; 70+ always eligible. Note: confirm on the PM-JAY list |
+| PMAY-G | Kutcha / no house, not a taxpayer, plus exclusions (govt job, income >₹15k/month, >2.5 acres irrigated) | Main conditions; the exclusions are shown as a note |
+| PMFBY | Farmers incl. tenants and sharecroppers, notified crops and areas | Any farmer; note covers notified crops and tenancy proof |
+| KCC | Owner cultivators, tenants, oral lessees, sharecroppers, animal husbandry | Farmer or has livestock |
+| Livestock insurance | Owners of cattle, buffalo, sheep, goats etc.; ear tag required | Has livestock; note covers ear tag and state subsidy |
+
+The app says "you can apply / you are likely covered", never "approved". Sources are linked on every scheme card.
+
+## Changelog
+
+| Commit | What changed |
+|---|---|
+| *(this commit)* | Scheme Q&A with RAG: Qwen explains schemes in its own words from retrieved, verified context (`agent/knowledge.ts`, `agent/rag.ts` with bge-m3, `agent/answer.ts`); answers shown in chat with sources; Telugu on hold (verified Telugu summary shown instead) |
+| `41341f1` | Cut-off model answers keep their complete facts (`agent/parse.ts`); default model is the official `qwen2.5:3b` (see model comparison); 36 tests |
+| `a0f7fe8` | "We also have 2 goats" adds to the known animal count (English and Telugu); 32 tests |
+| `f4a4431` | Saved policies count as existing cover (`shared/engine/existingCover.ts`); risks use real cover, new accident-cover risk; 31 tests |
+| `646603b` | Scheme rules checked against official sources; age 70 handled exactly (PMSBY to 70, PM-JAY from 70); "what to confirm" note on every scheme card; 29 tests |
+| `2b382f7` | Chat agent (`agent/`), grounded fact extraction (en/te), chat with confirmations on `/plan`, offline support, lazy-loaded pages, demo script |
+| `cd3db33` | This README |
+| `ef6a380` | Life Plan screen at `/plan`, linked from header and home page |
+| `44d512a` | Reasoning engine: rules, Bayesian network, next-best-question, tests, terminal demo |
+| `784d2f9` | `docs/AI_WORK_SPLIT.md`: how the AI work is split between Shubham and Vrinda |

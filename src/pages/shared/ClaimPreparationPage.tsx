@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { ArrowRight, CheckCircle2, FileText, Upload } from 'lucide-react'
 import { RoleGuard } from '@/components/auth/RoleGuard'
 import { PageContainer } from '@/components/PageContainer'
 import { claimService, type ClaimHealthReport } from '@/claims/ClaimService'
 import { ClaimHealthCheck } from '@/components/claims/ClaimHealthCheck'
+import { NgoRecommendationsPanel } from '@/components/claims/NgoRecommendationsPanel'
 import { saveOfflineDraft } from '@/fieldWorker/offlineDrafts'
 import type { ClaimPreparation } from '@/fieldWorker/types'
 import { useAuth } from '@/auth/AuthProvider'
 import { claimLabels } from '@/claims/labels'
 import { useLanguage } from '@/i18n/LanguageProvider'
+import { cn } from '@/lib/cn'
 
 const INCIDENTS = [
   'ILLNESS_HOSPITALISATION',
@@ -181,12 +184,18 @@ function ClaimPreparationWizard() {
     if (result.ok) setClaim(result.value)
   }
 
+  const claimReady = step >= 4 && Boolean(claim)
+
   return (
     <section className="py-10 sm:py-14">
-      <PageContainer width="narrow">
-        <p className="text-lg font-semibold text-forest">{messages.appName}</p>
-        <h1 className="mt-2 text-3xl font-bold text-ink">{fw.prepareClaim}</h1>
-        <p className="mt-3 text-base text-muted">{fw.claimHelp}</p>
+      <PageContainer width={claimReady ? 'default' : 'narrow'}>
+        {!claimReady ? (
+          <>
+            <p className="text-lg font-semibold text-forest">{messages.appName}</p>
+            <h1 className="mt-2 text-3xl font-bold text-ink">{fw.prepareClaim}</h1>
+            <p className="mt-3 text-base text-muted">{fw.claimHelp}</p>
+          </>
+        ) : null}
 
         {error ? (
           <p role="alert" className="mt-4 text-base font-semibold text-saffron">
@@ -275,68 +284,140 @@ function ClaimPreparationWizard() {
           </div>
         ) : null}
 
-        {step >= 4 && claim ? (
-          <div className="mt-6 space-y-5">
-            <ClaimHealthCheck report={health} lang={lang} loading={healthStamp !== claimStamp} />
+        {claimReady && claim ? (
+          <div className="mt-6 grid grid-cols-1 gap-6 min-[900px]:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] min-[900px]:items-start min-[900px]:gap-7">
+            <div className="min-w-0 space-y-4">
+              <div className="rounded-[1.25rem] border border-[#B7E4C7] bg-[#E8F7EF] p-5 shadow-soft sm:p-6">
+                <p className="text-sm font-semibold text-[#075C43]">{messages.appName}</p>
+                <h1 className="mt-1 text-3xl font-bold text-ink">{fw.prepareClaim}</h1>
+                <p className="mt-2 max-w-2xl text-base text-muted">{fw.claimHelp}</p>
+              </div>
 
-            <div className="rounded-control border border-line bg-white p-4">
-              <p className="font-bold text-ink">{fw.requirements}</p>
-              {(claim.requirements.documentsNeeded.length
-                ? claim.requirements.documentsNeeded
-                : [claim.requirements.fallbackNotice || '']
-              ).map((item) => (
-                <p key={item} className="mt-2 text-base text-muted">
-                  • {item}
+              <ClaimHealthCheck report={health} lang={lang} loading={healthStamp !== claimStamp} />
+
+              <div className="rounded-[1.25rem] border border-line bg-white p-4 shadow-soft sm:p-5">
+                <p className="text-lg font-bold text-ink">{fw.requirements}</p>
+                <ul className="mt-3 flex flex-wrap gap-2">
+                  {(claim.requirements.documentsNeeded.length
+                    ? claim.requirements.documentsNeeded
+                    : [claim.requirements.fallbackNotice || (lang === 'te' ? 'అవసరాలు ఇంకా లేవు.' : 'No requirements listed yet.')]
+                  )
+                    .filter(Boolean)
+                    .map((item) => (
+                      <li
+                        key={item}
+                        className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#B7E4C7] bg-[#E8F7EF] px-3 text-sm font-semibold text-[#075C43]"
+                      >
+                        <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden />
+                        {item}
+                      </li>
+                    ))}
+                </ul>
+              </div>
+
+              <div className="rounded-[1.25rem] border border-line bg-white p-4 shadow-soft sm:p-5">
+                <p className="text-lg font-bold text-ink">{fw.checklist}</p>
+                <ul className="mt-3 space-y-3">
+                  {claim.checklist.map((item) => {
+                    const uploaded = claim.documents.filter((doc) => doc.checklistItemId === item.id)
+                    return (
+                      <li key={item.id} className="rounded-[1.1rem] border border-line bg-[#FFFCF7] p-3 sm:p-4">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="flex min-w-0 items-start gap-2">
+                            <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#075C43]/10 text-[#075C43]">
+                              <FileText className="h-4 w-4" aria-hidden />
+                            </span>
+                            <div className="min-w-0">
+                              <p className="font-bold text-ink">{item.documentType}</p>
+                              <p className="mt-0.5 text-sm font-semibold text-muted">
+                                {claimLabels.checklist(item.status, lang)}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          {['AVAILABLE', 'MISSING', 'TO_BE_COLLECTED', 'NOT_APPLICABLE'].map((status) => (
+                            <button
+                              key={status}
+                              type="button"
+                              onClick={() => void updateChecklist(item.id, status)}
+                              aria-pressed={item.status === status}
+                              className={cn(
+                                'min-h-9 rounded-full border px-3 text-xs font-bold',
+                                item.status === status
+                                  ? 'border-[#075C43] bg-[#075C43] text-white'
+                                  : 'border-line bg-white text-ink',
+                              )}
+                            >
+                              {claimLabels.checklist(status, lang)}
+                            </button>
+                          ))}
+                        </div>
+
+                        <label className="mt-3 flex min-h-16 cursor-pointer flex-col items-center justify-center rounded-[1rem] border border-dashed border-[#075C43]/35 bg-white px-3 py-3 text-center">
+                          <Upload className="h-5 w-5 text-[#075C43]" aria-hidden />
+                          <span className="mt-1 text-sm font-semibold text-ink">
+                            {lang === 'te' ? 'పత్రం అప్‌లోడ్ చేయండి' : 'Upload document'}
+                          </span>
+                          <span className="mt-0.5 text-xs text-muted">PDF, JPG, PNG · max 10 MB</span>
+                          <input
+                            type="file"
+                            accept=".pdf,.jpg,.jpeg,.png"
+                            className="sr-only"
+                            onChange={(event) => void upload(item.id, event.target.files?.[0] ?? null)}
+                          />
+                        </label>
+
+                        {uploaded.length > 0 ? (
+                          <ul className="mt-2 space-y-1">
+                            {uploaded.map((doc) => (
+                              <li
+                                key={doc.id}
+                                className="inline-flex max-w-full items-center gap-2 rounded-full border border-[#B7E4C7] bg-[#E8F7EF] px-3 py-1 text-xs font-semibold text-[#075C43]"
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                                <span className="truncate">{doc.originalFilename}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : null}
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+
+              <div className="flex flex-col gap-3 rounded-[1.25rem] border border-[#B7E4C7] bg-[#E8F7EF] p-4 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-base font-semibold text-ink">
+                  {fw.status}:{' '}
+                  <span className="text-[#075C43]">{claimLabels.preparation(claim.preparationStatus, lang)}</span>
                 </p>
-              ))}
+                {session?.role === 'field-worker' ? (
+                  <button
+                    type="button"
+                    onClick={() => void markReady()}
+                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-control bg-[#075C43] px-5 text-sm font-bold text-white"
+                  >
+                    {fw.readyForFamily}
+                    <ArrowRight className="h-4 w-4" aria-hidden />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void familyConfirm()}
+                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-control bg-[#075C43] px-5 text-sm font-bold text-white"
+                  >
+                    {fw.familyConfirm}
+                    <ArrowRight className="h-4 w-4" aria-hidden />
+                  </button>
+                )}
+              </div>
             </div>
 
-            <div className="rounded-control border border-line bg-white p-4">
-              <p className="font-bold text-ink">{fw.checklist}</p>
-              <ul className="mt-3 space-y-3">
-                {claim.checklist.map((item) => (
-                  <li key={item.id} className="rounded-control border border-line p-3">
-                    <p className="font-semibold text-ink">{item.documentType}</p>
-                    <p className="text-sm font-semibold text-muted">{claimLabels.checklist(item.status, lang)}</p>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {['AVAILABLE', 'MISSING', 'TO_BE_COLLECTED', 'NOT_APPLICABLE'].map((status) => (
-                        <button
-                          key={status}
-                          type="button"
-                          onClick={() => void updateChecklist(item.id, status)}
-                          aria-pressed={item.status === status}
-                          className={`rounded-control border px-2 py-1 text-xs font-bold ${
-                            item.status === status ? 'border-forest bg-forest text-white' : 'border-line'
-                          }`}
-                        >
-                          {claimLabels.checklist(status, lang)}
-                        </button>
-                      ))}
-                    </div>
-                    <input
-                      type="file"
-                      accept=".pdf,.jpg,.jpeg,.png"
-                      className="mt-2 block w-full text-sm"
-                      onChange={(event) => void upload(item.id, event.target.files?.[0] ?? null)}
-                    />
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <p className="text-base font-semibold text-forest">
-              {fw.status}: {claimLabels.preparation(claim.preparationStatus, lang)}
-            </p>
-
-            {session?.role === 'field-worker' ? (
-              <button type="button" onClick={() => void markReady()} className="min-h-12 w-full rounded-control bg-forest font-bold text-white">
-                {fw.readyForFamily}
-              </button>
-            ) : (
-              <button type="button" onClick={() => void familyConfirm()} className="min-h-12 w-full rounded-control bg-forest font-bold text-white">
-                {fw.familyConfirm}
-              </button>
-            )}
+            <aside className="min-w-0 min-[900px]:sticky min-[900px]:top-6">
+              <NgoRecommendationsPanel claimType={claim.incidentType} familyId={familyId} />
+            </aside>
           </div>
         ) : null}
 
