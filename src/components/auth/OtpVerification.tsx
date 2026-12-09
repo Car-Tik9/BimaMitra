@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { formatMobile } from '@/auth/AuthenticationService'
 import { AuthButton, FieldError, fieldBorder, fieldInputClass } from '@/components/auth/Field'
+import { VoiceDigits } from '@/components/auth/VoiceDigits'
 import { fill } from '@/auth/text'
 import { useLanguage } from '@/i18n/LanguageProvider'
 import { cn } from '@/lib/cn'
@@ -84,6 +85,17 @@ export function OtpVerification({
         />
         {shownError ? <FieldError id={errorId}>{shownError}</FieldError> : null}
       </div>
+      {/* The code screen opens after a tap on Continue, so the browser allows reading the prompt aloud. */}
+      <VoiceDigits
+        kind="otp"
+        length={6}
+        autoSpeak
+        disabled={submitting}
+        onDigits={(digits) => {
+          setOtp(digits)
+          setLocalError(null)
+        }}
+      />
       <AuthButton type="submit" tone={tone} disabled={submitting}>
         {submitting ? auth.waiting : auth.verify}
       </AuthButton>

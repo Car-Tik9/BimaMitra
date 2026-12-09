@@ -57,6 +57,19 @@ export type Messages = {
   backHome: string
   pages: Record<InfoPageId, { title: string; body: string }>
   auth: {
+    /** Login by voice: read the step aloud, and hold the mic to say the number. */
+    voice: {
+      listen: string
+      sayMobile: string
+      sayOtp: string
+      holdMobile: string
+      holdOtp: string
+      /** {digits} = the digits heard, spaced; {button} = Continue / Verify */
+      heard: string
+      /** {count} digits heard of {needed} */
+      heardShort: string
+      noDigits: string
+    }
     familyLoginTitle: string
     familyLoginHelp: string
     workerLoginTitle: string
@@ -553,6 +566,16 @@ const baseMessages: Record<'en' | 'te', Messages> = {
       },
     },
     auth: {
+      voice: {
+        listen: 'Listen',
+        sayMobile: 'Please say your 10 digit mobile number. Hold the microphone button while you speak.',
+        sayOtp: 'We sent a 6 digit code to your phone. Please say the code. Hold the microphone button while you speak.',
+        holdMobile: 'Hold the mic and say your number',
+        holdOtp: 'Hold the mic and say the code',
+        heard: 'I heard {digits}. If this is correct, press {button}. If not, try again or type it.',
+        heardShort: 'I heard only {count} of {needed} digits. Please try again, slowly.',
+        noDigits: 'I did not hear any numbers. Please try again.',
+      },
       familyLoginTitle: 'My Account',
       familyLoginHelp: 'Enter your mobile number.',
       workerLoginTitle: 'Field Worker Login',
@@ -1127,6 +1150,16 @@ const baseMessages: Record<'en' | 'te', Messages> = {
       },
     },
     auth: {
+      voice: {
+        listen: 'వినండి',
+        sayMobile: 'దయచేసి మీ 10 అంకెల మొబైల్ నంబర్ చెప్పండి. మాట్లాడుతున్నంత సేపు మైక్ బటన్ నొక్కి పట్టుకోండి.',
+        sayOtp: 'మీ ఫోన్‌కు 6 అంకెల కోడ్ పంపాము. దయచేసి ఆ కోడ్ చెప్పండి. మాట్లాడుతున్నంత సేపు మైక్ బటన్ నొక్కి పట్టుకోండి.',
+        holdMobile: 'మైక్ నొక్కి పట్టి నంబర్ చెప్పండి',
+        holdOtp: 'మైక్ నొక్కి పట్టి కోడ్ చెప్పండి',
+        heard: 'నేను విన్నది {digits}. ఇది సరైనదైతే “{button}” నొక్కండి. కాకపోతే మళ్లీ ప్రయత్నించండి లేదా టైప్ చేయండి.',
+        heardShort: '{needed} అంకెలలో {count} మాత్రమే విన్నాను. దయచేసి నెమ్మదిగా మళ్లీ చెప్పండి.',
+        noDigits: 'నాకు అంకెలు వినిపించలేదు. దయచేసి మళ్లీ ప్రయత్నించండి.',
+      },
       familyLoginTitle: 'నా ఖాతా',
       familyLoginHelp: 'మీ మొబైల్ నంబర్ ఇవ్వండి.',
       workerLoginTitle: 'ఫీల్డ్ వర్కర్ లాగిన్',
@@ -1652,6 +1685,16 @@ export const messages: Record<Locale, Messages> = {
     },
     auth: {
       ...baseMessages.en.auth,
+      voice: {
+        listen: 'सुनें',
+        sayMobile: 'कृपया अपना 10 अंकों का मोबाइल नंबर बोलें। बोलते समय माइक बटन दबाकर रखें।',
+        sayOtp: 'हमने आपके फ़ोन पर 6 अंकों का कोड भेजा है। कृपया वह कोड बोलें। बोलते समय माइक बटन दबाकर रखें।',
+        holdMobile: 'माइक दबाकर अपना नंबर बोलें',
+        holdOtp: 'माइक दबाकर कोड बोलें',
+        heard: 'मैंने सुना {digits}। अगर यह सही है तो “{button}” दबाएँ। नहीं तो फिर से बोलें या टाइप करें।',
+        heardShort: '{needed} में से केवल {count} अंक सुने। कृपया धीरे-धीरे फिर से बोलें।',
+        noDigits: 'मुझे कोई अंक सुनाई नहीं दिया। कृपया फिर से कोशिश करें।',
+      },
       accessBody:
         'फील्ड वर्कर पहुँच Suraksha Saathi देता है। अपने सुपरवाइज़र से अपना मोबाइल नंबर अधिकृत करवाएँ। सार्वजनिक पंजीकरण नहीं है।',
     },

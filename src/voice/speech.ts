@@ -26,8 +26,8 @@ export type VoiceSupport = {
   secure: boolean
 }
 
-export function recognitionLanguage(locale: Locale): 'en-IN' | 'te-IN' {
-  return locale === 'te' ? 'te-IN' : 'en-IN'
+export function recognitionLanguage(locale: Locale): 'en-IN' | 'te-IN' | 'hi-IN' {
+  return locale === 'te' ? 'te-IN' : locale === 'hi' ? 'hi-IN' : 'en-IN'
 }
 
 export function getVoiceSupport(): VoiceSupport {
@@ -96,6 +96,11 @@ export function scoreVoiceLang(lang: string, locale: Locale) {
   if (locale === 'te') {
     if (code === 'te-in') return 0
     if (code.startsWith('te')) return 2
+    return 100
+  }
+  if (locale === 'hi') {
+    if (code === 'hi-in') return 0
+    if (code.startsWith('hi')) return 2
     return 100
   }
   if (code === 'en-in') return 0

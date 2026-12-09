@@ -24,16 +24,24 @@ export async function runRenewalSchedulerTick() {
   }
 }
 
+/**
+ * A failed tick (e.g. the Neon database still waking up) is logged and retried next hour.
+ * Without the catch it is an unhandled rejection, and Node stops the whole API server.
+ */
+function safeTick() {
+  runRenewalSchedulerTick().catch((error: unknown) => {
+    console.error('[renewals] reminder run failed; will retry next hour:', (error as Error).message?.split('\n').pop())
+  })
+}
+
 /** Starts a safe interval scheduler. Disabled in automated tests. */
 export function startRenewalScheduler() {
   if (env.isTest) return
   if (timer) return
 
-  void runRenewalSchedulerTick()
+  safeTick()
   // Hourly tick catches delayed runs; idempotent processing prevents duplicates.
-  timer = setInterval(() => {
-    void runRenewalSchedulerTick()
-  }, HOUR_MS)
+  timer = setInterval(safeTick, HOUR_MS)
   timer.unref?.()
 
   console.info('[renewals] scheduler started (hourly catch-up, Asia/Kolkata dates)')

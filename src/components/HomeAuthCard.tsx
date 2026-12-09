@@ -14,6 +14,7 @@ import { AuthButton, FormAlert } from '@/components/auth/Field'
 import { MobileNumberInput } from '@/components/auth/MobileNumberInput'
 import { OtpVerification } from '@/components/auth/OtpVerification'
 import { RegistrationForm } from '@/components/auth/RegistrationForm'
+import { VoiceDigits } from '@/components/auth/VoiceDigits'
 import { FamilyProtectionIllustration } from '@/components/FamilyProtectionIllustration'
 import { useLanguage } from '@/i18n/LanguageProvider'
 import { cn } from '@/lib/cn'
@@ -218,6 +219,15 @@ export function HomeAuthCard() {
                   error={fieldError}
                 />
                 <p className="-mt-2 text-base leading-snug text-muted">{hint}</p>
+                <VoiceDigits
+                  kind="mobile"
+                  length={10}
+                  disabled={submitting}
+                  onDigits={(digits) => {
+                    setMobile(digits)
+                    setFieldError(null)
+                  }}
+                />
                 <AuthButton type="submit" disabled={submitting}>
                   {submitting ? auth.waiting : `${messages.continue} →`}
                 </AuthButton>

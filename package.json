@@ -11,7 +11,7 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "agent": "node agent/server.ts",
-    "test:engine": "node --test shared/engine/*.test.ts agent/*.test.ts",
+    "test:engine": "node --test shared/engine/*.test.ts agent/*.test.ts src/voice/*.test.ts",
     "demo": "vite build && vite preview --port 5173"
   },
   "dependencies": {

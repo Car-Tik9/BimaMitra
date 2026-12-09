@@ -44,7 +44,15 @@ export type HoldToSpeak = {
   stop: () => void
 }
 
-export function useHoldToSpeak(onHeard: (text: string) => void, disabled = false): HoldToSpeak {
+/**
+ * @param fixedLanguage listen for this language instead of the saved chat choice (the login screen
+ *   follows the app language, and has no language dropdown).
+ */
+export function useHoldToSpeak(
+  onHeard: (text: string) => void,
+  disabled = false,
+  fixedLanguage?: SpeechLanguage,
+): HoldToSpeak {
   const [recording, setRecording] = useState(false)
   const [transcribing, setTranscribing] = useState(false)
   const [error, setError] = useState('')
@@ -69,6 +77,10 @@ export function useHoldToSpeak(onHeard: (text: string) => void, disabled = false
   useEffect(() => {
     onHeardRef.current = onHeard
   }, [onHeard])
+  const fixedRef = useRef(fixedLanguage)
+  useEffect(() => {
+    fixedRef.current = fixedLanguage
+  }, [fixedLanguage])
 
   // Release the microphone if the chat closes while recording.
   useEffect(
@@ -121,7 +133,7 @@ export function useHoldToSpeak(onHeard: (text: string) => void, disabled = false
           if (!audio.size) throw new Error('No audio was recorded.')
           const form = new FormData()
           form.append('audio', audio, 'recording.webm')
-          form.append('language', languageRef.current)
+          form.append('language', fixedRef.current ?? languageRef.current)
           const response = await fetch('/voice/transcribe', { method: 'POST', body: form })
           if (!response.ok) throw new Error('Whisper transcription failed.')
           const data = (await response.json()) as { text?: string }
