@@ -40,6 +40,8 @@ export function keywordAnswer(
   if (/document|paper|proof|పత్ర/.test(q)) return list(scheme?.documentsNeeded)
   if (/how.*claim|claim.*(step|process)|file a claim|క్లెయిమ్ ఎలా/.test(q)) return list(scheme?.claimSteps)
   if (/nominee|నామినీ/.test(q)) return field(t('Nominee', 'నామినీ'), policy.nomineeName)
+  if (/policy ?holder|insured (person|name)|who is (the )?insured|whose policy|పాలసీదారు|పాలసీ హోల్డర్/.test(q))
+    return field(t('Policyholder', 'పాలసీదారు'), policy.policyholderName)
   if (/expir|valid|renew|end date|గడువు/.test(q)) return field(t('Expiry date', 'గడువు తేదీ'), policy.expiryDate)
   if (/start|begin|ప్రారంభ/.test(q)) return field(t('Start date', 'ప్రారంభ తేదీ'), policy.startDate)
   // Paying questions ("how much do I pay") are about the premium, not the sum insured.
