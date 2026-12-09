@@ -1,7 +1,7 @@
 // Run: node --test shared/engine/
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { extractByRules, isGrounded, mergeFacts } from './extract.ts'
+import { extractByRules, factsToPatch, isGrounded, mergeFacts } from './extract.ts'
 
 const asObject = (facts: { field: string; value: unknown }[]) => Object.fromEntries(facts.map((f) => [f.field, f.value]))
 
@@ -70,4 +70,12 @@ test('a number fact needs a number in its quote ("we keep buffaloes" is not "2 b
 test('grounding allows small paraphrases only', () => {
   assert.ok(isGrounded('a white ration card', 'We have a white ration card.'))
   assert.ok(!isGrounded('we own a pucca house', 'We have a white ration card.'))
+})
+
+test('"also have 2 goats" adds to the animals already known; a plain count replaces it', () => {
+  const known = { livestockCount: { value: 3 } }
+  assert.deepEqual(factsToPatch(extractByRules('We also have 2 goats'), known), { livestockCount: 5 })
+  assert.deepEqual(factsToPatch(extractByRules('మాకు ఇంకా 2 మేకలు ఉన్నాయి'), known), { livestockCount: 5 })
+  assert.deepEqual(factsToPatch(extractByRules('We have 2 goats'), known), { livestockCount: 2 })
+  assert.deepEqual(factsToPatch(extractByRules('We also have 2 goats'), {}), { livestockCount: 2 })
 })
