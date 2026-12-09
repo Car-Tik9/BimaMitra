@@ -25,3 +25,19 @@ server/dist
 *.njsproj
 *.sln
 *.sw?
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+venv/
+.venv/
+
+# BimaMitra AI service
+ai-service/.env
+ai-service/.env.*
+!ai-service/.env.example
+ai-service/venv/
+ai-service/__pycache__/
+ai-service/uploads/*
+ai-service/data/*
