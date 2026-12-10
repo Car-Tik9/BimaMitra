@@ -1,16 +1,38 @@
-import { useEffect, useMemo, useState } from 'react'
-import { CircleCheck, CircleHelp, CircleX, FileCheck, Info, RotateCcw, Sparkles, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { ChevronDown, CircleCheck, CircleHelp, CircleX, FileCheck, Info, RotateCcw, Sparkles, X } from 'lucide-react'
 import { applyFields, buildLifePlan, coverFromPolicies, NODES } from '@engine/index.ts'
 import type { CoverType, FactKey, Facts, Lang, Profile, SchemeId, SchemeResult, Text } from '@engine/contracts.ts'
 import type { PolicySummary } from '@/agent/agentClient'
 import { useAuth } from '@/auth/AuthProvider'
 import { ChatPanel } from '@/components/plan/ChatPanel'
+import { AmbitionPlanner } from '@/components/plan/AmbitionPlanner'
+import { extractByRules, factsToPatch } from '@engine/extract.ts'
+import { newGoal, type Goal } from '@/plan/goals'
 import { PageContainer } from '@/components/PageContainer'
 import { useLanguage } from '@/i18n/LanguageProvider'
 import { cn } from '@/lib/cn'
 import { policyService } from '@/policies/PolicyService'
 
 const STORAGE_KEY = 'bimamitra.lifePlanProfile'
+const GOALS_KEY = 'bimamitra.lifeGoals'
+
+/** The family's goals stay on this phone, like their answers. */
+function loadGoals(): Goal[] {
+  try {
+    const raw = localStorage.getItem(GOALS_KEY)
+    return raw ? (JSON.parse(raw) as Goal[]) : []
+  } catch {
+    return []
+  }
+}
+
+function saveGoals(goals: Goal[]) {
+  try {
+    localStorage.setItem(GOALS_KEY, JSON.stringify(goals))
+  } catch {
+    // Private mode or storage blocked: goals still work for this visit.
+  }
+}
 const EMPTY: Profile = { householdId: 'local', facts: {}, enrolled: [] }
 
 /** Example family for the demo: 4 facts only, the rest is asked one question at a time. */
@@ -133,10 +155,29 @@ export function LifePlanPage() {
     [profile, saved],
   )
   const plan = useMemo(() => buildLifePlan(planProfile), [planProfile])
+  const [goals, setGoalsState] = useState<Goal[]>(loadGoals)
+  function setGoals(next: Goal[]) {
+    setGoalsState(next)
+    saveGoals(next)
+  }
+  /** Values only ("3 acres", "farmer"), for the goal planner. */
+  const factValues = useMemo(
+    () => Object.fromEntries(Object.entries(profile.facts).map(([k, f]) => [k, f?.value ?? undefined])) as Partial<Facts>,
+    [profile.facts],
+  )
 
   function setProfile(next: Profile) {
     setProfileState(next)
     saveProfile(next)
+  }
+
+  const [chatOpen, setChatOpen] = useState(false)
+  const tt = (en: string, te: string, hi: string) => (locale === 'te' ? te : locale === 'hi' ? hi : en)
+
+  /** Facts from the ambition sentence ("I have 3 acres") or the land question, read offline by the rules. */
+  function readFacts(patch: Partial<Facts>, sentence?: string) {
+    const merged = { ...(sentence ? factsToPatch(extractByRules(sentence), profile.facts) : {}), ...patch }
+    if (Object.keys(merged).length) setProfile(applyFields(profile, merged, 'CHAT'))
   }
 
   function removeFact(key: FactKey) {
@@ -151,88 +192,127 @@ export function LifePlanPage() {
   return (
     <PageContainer width="reading" className="py-8 sm:py-10">
       <div className="flex flex-col gap-6">
-        <header className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h1 className="text-3xl font-bold text-ink sm:text-4xl">{t(COPY.title)}</h1>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setProfile(applyFields(EMPTY, SAMPLE_FACTS, 'FIELD_WORKER'))
-                  setIsSample(true)
-                  setChatKey((k) => k + 1)
-                }}
-                className="inline-flex min-h-11 items-center gap-2 rounded-control border border-line bg-white px-3 text-base font-semibold text-ink"
-              >
-                <Sparkles className="h-4 w-4 text-saffron" aria-hidden />
-                {t(COPY.sample)}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setProfile(EMPTY)
-                  setIsSample(false)
-                  setChatKey((k) => k + 1)
-                }}
-                className="inline-flex min-h-11 items-center gap-2 rounded-control border border-line bg-white px-3 text-base font-semibold text-ink"
-              >
-                <RotateCcw className="h-4 w-4" aria-hidden />
-                {t(COPY.reset)}
-              </button>
-            </div>
-          </div>
-          <p className="text-lg text-muted">{t(COPY.intro)}</p>
-          {saved.count ? (
-            <p className="flex w-fit items-center gap-2 rounded-full bg-forest/10 px-3 py-1 text-sm font-semibold text-forest">
-              <FileCheck className="h-4 w-4" aria-hidden />
-              {t(COPY.usingPolicies).replace('{n}', String(saved.count))}
-            </p>
-          ) : null}
-          {isSample ? (
-            <p className="w-fit rounded-full bg-saffron/15 px-3 py-1 text-sm font-semibold text-[#8a4f00]">{t(COPY.sampleNote)}</p>
-          ) : null}
-          <div className="flex flex-col gap-1.5" aria-label={`${decided} / ${plan.schemes.length} ${t(COPY.decided)}`}>
-            <div className="h-2.5 overflow-hidden rounded-full bg-line">
-              <div className="h-full rounded-full bg-leaf transition-all duration-500" style={{ width: `${(decided / plan.schemes.length) * 100}%` }} />
-            </div>
-            <span className="text-sm font-semibold text-muted tabular-nums">
-              {decided} / {plan.schemes.length} {t(COPY.decided)}
+        <AmbitionPlanner
+          goals={goals}
+          onGoals={setGoals}
+          facts={factValues}
+          onFacts={readFacts}
+          lifePlan={plan}
+          policies={saved.policies?.map((p) => ({ type: p.type, insurer: p.insurer, expiryDate: p.expiryDate })) ?? null}
+          locale={locale}
+          onOpenChat={() => setChatOpen(true)}
+        />
+
+        {/* The scheme check with Saathi opens as a window; it stays mounted so the conversation is kept. */}
+        <ChatDialog open={chatOpen} onClose={() => setChatOpen(false)} closeLabel={tt('Close', 'మూసివేయండి', 'बंद करें')}>
+            <header className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 id="chat-title" className="text-2xl font-bold text-ink">{tt('Check schemes for my family', 'నా కుటుంబానికి పథకాలు చూడండి', 'मेरे परिवार की योजनाएँ देखें')}</h2>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfile(applyFields(EMPTY, SAMPLE_FACTS, 'FIELD_WORKER'))
+                      setIsSample(true)
+                      setChatKey((k) => k + 1)
+                    }}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-control border border-line bg-white px-3 text-base font-semibold text-ink"
+                  >
+                    <Sparkles className="h-4 w-4 text-saffron" aria-hidden />
+                    {t(COPY.sample)}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfile(EMPTY)
+                      setIsSample(false)
+                      setChatKey((k) => k + 1)
+                    }}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-control border border-line bg-white px-3 text-base font-semibold text-ink"
+                  >
+                    <RotateCcw className="h-4 w-4" aria-hidden />
+                    {t(COPY.reset)}
+                  </button>
+                </div>
+              </div>
+              <p className="text-lg text-muted">{t(COPY.intro)}</p>
+              {saved.count ? (
+                <p className="flex w-fit items-center gap-2 rounded-full bg-forest/10 px-3 py-1 text-sm font-semibold text-forest">
+                  <FileCheck className="h-4 w-4" aria-hidden />
+                  {t(COPY.usingPolicies).replace('{n}', String(saved.count))}
+                </p>
+              ) : null}
+              {isSample ? (
+                <p className="w-fit rounded-full bg-saffron/15 px-3 py-1 text-sm font-semibold text-[#8a4f00]">{t(COPY.sampleNote)}</p>
+              ) : null}
+              <div className="flex flex-col gap-1.5" aria-label={`${decided} / ${plan.schemes.length} ${t(COPY.decided)}`}>
+                <div className="h-2.5 overflow-hidden rounded-full bg-line">
+                  <div className="h-full rounded-full bg-leaf transition-all duration-500" style={{ width: `${(decided / plan.schemes.length) * 100}%` }} />
+                </div>
+                <span className="text-sm font-semibold text-muted tabular-nums">
+                  {decided} / {plan.schemes.length} {t(COPY.decided)}
+                </span>
+              </div>
+            </header>
+
+            <ChatPanel
+              key={chatKey}
+              profile={planProfile}
+              plan={plan}
+              lang={lang}
+              policies={saved.policies}
+              onProfile={(next) => setProfile({ ...next, enrolled: profile.enrolled, existingCover: undefined })}
+              onGoal={(kind) => {
+                if (kind === 'custom' || !goals.some((g) => g.kind === kind)) setGoals([...goals, newGoal(kind, new Date())])
+                setChatOpen(false)
+                requestAnimationFrame(() => document.getElementById('ambition-plan')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+              }}
+            />
+
+            <section className="flex flex-col gap-3">
+              <h2 className="text-xl font-bold text-ink">{t(COPY.known)}</h2>
+              {known.length ? (
+                <ul className="flex flex-wrap gap-2">
+                  {known.map(([key, field]) => {
+                    const node = NODES.find((n) => n.fact === key)
+                    return (
+                      <li key={key} className="inline-flex items-center gap-2 rounded-full border border-line bg-white py-1.5 pr-1.5 pl-3.5 text-base">
+                        <span className="text-muted">{node ? t(node.label) : key}:</span>
+                        <span className="font-semibold text-ink">{factValue(key, field.value, lang)}</span>
+                        <button
+                          type="button"
+                          onClick={() => removeFact(key)}
+                          aria-label={`${t(COPY.remove)} ${node ? t(node.label) : key}`}
+                          className="grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-line hover:text-ink"
+                        >
+                          <X className="h-4 w-4" aria-hidden />
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              ) : (
+                <p className="text-base text-muted">{t(COPY.nothingKnown)}</p>
+              )}
+            </section>
+
+        </ChatDialog>
+
+        <details className="group rounded-card border border-line bg-white p-4 shadow-soft">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
+            <span>
+              <span className="block text-xl font-bold text-ink">{t(COPY.schemes)}</span>
+              <span className="block text-sm text-muted">
+                {tt(
+                  `${plan.schemes.filter((x) => x.status === 'ELIGIBLE').length} you can get · ${decided} of ${plan.schemes.length} checked`,
+                  `${plan.schemes.filter((x) => x.status === 'ELIGIBLE').length} మీకు వస్తాయి · ${plan.schemes.length}లో ${decided} తనిఖీ`,
+                  `${plan.schemes.filter((x) => x.status === 'ELIGIBLE').length} आपको मिल सकती हैं · ${plan.schemes.length} में से ${decided} जाँची`,
+                )}
+              </span>
             </span>
-          </div>
-        </header>
-
-        <ChatPanel key={chatKey} profile={planProfile} plan={plan} lang={lang} policies={saved.policies} onProfile={(next) => setProfile({ ...next, enrolled: profile.enrolled, existingCover: undefined })} />
-
-        <section className="flex flex-col gap-3">
-          <h2 className="text-xl font-bold text-ink">{t(COPY.known)}</h2>
-          {known.length ? (
-            <ul className="flex flex-wrap gap-2">
-              {known.map(([key, field]) => {
-                const node = NODES.find((n) => n.fact === key)
-                return (
-                  <li key={key} className="inline-flex items-center gap-2 rounded-full border border-line bg-white py-1.5 pr-1.5 pl-3.5 text-base">
-                    <span className="text-muted">{node ? t(node.label) : key}:</span>
-                    <span className="font-semibold text-ink">{factValue(key, field.value, lang)}</span>
-                    <button
-                      type="button"
-                      onClick={() => removeFact(key)}
-                      aria-label={`${t(COPY.remove)} ${node ? t(node.label) : key}`}
-                      className="grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-line hover:text-ink"
-                    >
-                      <X className="h-4 w-4" aria-hidden />
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          ) : (
-            <p className="text-base text-muted">{t(COPY.nothingKnown)}</p>
-          )}
-        </section>
-
-        <section className="flex flex-col gap-3">
-          <h2 className="text-xl font-bold text-ink">{t(COPY.schemes)}</h2>
-          <ul className="flex flex-col gap-3">
+            <ChevronDown className="h-5 w-5 shrink-0 text-muted transition group-open:rotate-180" aria-hidden />
+          </summary>
+          <ul className="mt-3 flex flex-col gap-3">
             {plan.schemes.map((scheme) => {
               const style = STATUS_STYLE[scheme.status]
               const Icon = style.icon
@@ -273,24 +353,63 @@ export function LifePlanPage() {
               )
             })}
           </ul>
-        </section>
+          {plan.risks.length ? (
+            <section className="mt-4 flex flex-col gap-3">
+              <h2 className="text-xl font-bold text-ink">{t(COPY.risks)}</h2>
+              <ul className="flex flex-col gap-2">
+                {plan.risks.map((risk) => (
+                  <li key={risk.id} className="flex items-center justify-between gap-3 rounded-control border border-line bg-white px-4 py-3 text-base">
+                    <span className="text-ink">{t(risk.label)}</span>
+                    <span className="font-bold text-[#a33a1a] tabular-nums">{Math.round(risk.p * 100)}%</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
 
-        {plan.risks.length ? (
-          <section className="flex flex-col gap-3">
-            <h2 className="text-xl font-bold text-ink">{t(COPY.risks)}</h2>
-            <ul className="flex flex-col gap-2">
-              {plan.risks.map((risk) => (
-                <li key={risk.id} className="flex items-center justify-between gap-3 rounded-control border border-line bg-white px-4 py-3 text-base">
-                  <span className="text-ink">{t(risk.label)}</span>
-                  <span className="font-bold text-[#a33a1a] tabular-nums">{Math.round(risk.p * 100)}%</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
+        </details>
 
         <p className="text-sm text-muted">{t(COPY.offline)}</p>
       </div>
     </PageContainer>
+  )
+}
+
+/** A window over the page (a sheet from the bottom on phones). Closes with Esc or the close button. */
+function ChatDialog({ open, onClose, closeLabel, children }: { open: boolean; onClose: () => void; closeLabel: string; children: ReactNode }) {
+  const closeRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    document.addEventListener('keydown', onKey)
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    closeRef.current?.focus()
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = overflow
+    }
+  }, [open, onClose])
+  return (
+    <div className={cn('fixed inset-0 z-50', open ? 'flex' : 'hidden')} aria-hidden={!open}>
+      <button type="button" className="absolute inset-0 bg-ink/50" aria-label={closeLabel} tabIndex={-1} onClick={onClose} />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="chat-title"
+        className="relative mt-auto flex max-h-[92svh] w-full flex-col overflow-y-auto rounded-t-[1.5rem] bg-ivory p-4 shadow-2xl sm:m-auto sm:max-w-2xl sm:rounded-[1.5rem] sm:p-6"
+      >
+        <button
+          ref={closeRef}
+          type="button"
+          onClick={onClose}
+          aria-label={closeLabel}
+          className="absolute top-3 right-3 z-10 grid h-11 w-11 place-items-center rounded-full bg-white text-ink shadow-soft"
+        >
+          <X className="h-5 w-5" aria-hidden />
+        </button>
+        <div className="flex flex-col gap-5 pt-2">{children}</div>
+      </div>
+    </div>
   )
 }

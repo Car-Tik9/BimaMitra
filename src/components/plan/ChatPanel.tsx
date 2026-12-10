@@ -1,4 +1,5 @@
 
+import { detectGoal, GOAL_NAMES, type GoalKind } from '@/plan/goals'
 import { writtenBy } from '@/agent/writtenBy'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
@@ -126,6 +127,8 @@ type Props = {
   lang: Lang
   onProfile: (profile: Profile) => void
   policies: PolicySummary[] | null
+  /** "I want to buy a tractor": adds the goal to the planner. */
+  onGoal?: (kind: GoalKind) => void
 }
 
 export function ChatPanel({
@@ -134,6 +137,7 @@ export function ChatPanel({
   lang,
   onProfile,
   policies,
+  onGoal,
 }: Props) {
   const t = (x: Text) => x[lang]
 
@@ -210,6 +214,25 @@ export function ChatPanel({
       ...m,
       { id: id(), role: 'user', text: question },
     ])
+
+    // A goal ("buy a tractor", "drip irrigation") goes to the planner below; facts in the same sentence
+    // ("I have 3 acres") are still read as usual.
+    const goal = detectGoal(question)
+    if (goal && onGoal) {
+      onGoal(goal)
+      const name = GOAL_NAMES[goal]
+      setMessages((m) => [
+        ...m,
+        {
+          id: id(),
+          role: 'bot',
+          text: {
+            en: `Added your goal: ${name.en}. Below you will find the help you can get, what to save each month, and a calendar.`,
+            te: `మీ లక్ష్యం చేర్చాం: ${name.te}. కింద మీకు వచ్చే సహాయం, ప్రతి నెల ఎంత దాచాలో, క్యాలెండర్ ఉన్నాయి.`,
+          },
+        },
+      ])
+    }
 
     setBusy(true)
 
